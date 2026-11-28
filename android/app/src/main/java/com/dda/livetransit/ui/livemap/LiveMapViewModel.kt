@@ -3,6 +3,7 @@ package com.dda.livetransit.ui.livemap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.dda.livetransit.BuildConfig
+import com.dda.livetransit.core.transit.filter.Line42Filter
 import com.dda.livetransit.core.transit.model.FeedStatus
 import com.dda.livetransit.core.transit.model.TransitVehicle
 import com.dda.livetransit.core.transit.repository.TransitRepository
@@ -54,11 +55,14 @@ class LiveMapViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(loading = true, error = null)
             val (vehicles, status) = repository.fetchVehicles(BuildConfig.OVAPI_VEHICLE_POSITIONS_URL, "OVapi-NL")
-            val filter = _uiState.value.lineFilter?.trim()?.lowercase()
-            val filtered = if (filter.isNullOrBlank()) vehicles else vehicles.filter { v ->
-                val line = v.lineNumber?.lowercase()
-                val route = v.routeId?.lowercase()
-                line == filter || route?.endsWith(":$filter") == true || route?.contains(filter) == true
+            val filter = _uiState.value.lineFilter?.trim()
+            val filtered = when {
+                filter.isNullOrBlank() -> vehicles
+                filter == "42" -> Line42Filter.filter(vehicles)
+                else -> vehicles.filter { v ->
+                    val f = filter.lowercase()
+                    v.lineNumber?.lowercase() == f || v.routeId?.lowercase()?.contains(f) == true
+                }
             }
             _uiState.value = _uiState.value.copy(
                 vehicles = filtered,
