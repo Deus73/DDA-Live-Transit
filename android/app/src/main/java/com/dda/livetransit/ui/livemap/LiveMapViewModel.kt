@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.dda.livetransit.BuildConfig
 import com.dda.livetransit.core.transit.filter.Line42Filter
 import com.dda.livetransit.core.transit.model.FeedStatus
+import com.dda.livetransit.core.transit.model.TransitAlert
 import com.dda.livetransit.core.transit.model.TransitVehicle
 import com.dda.livetransit.core.transit.repository.TransitRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -19,6 +20,7 @@ import javax.inject.Inject
 
 data class LiveMapUiState(
     val vehicles: List<TransitVehicle> = emptyList(),
+    val alerts: List<TransitAlert> = emptyList(),
     val feedStatuses: List<FeedStatus> = emptyList(),
     val loading: Boolean = false,
     val error: String? = null,
@@ -54,21 +56,33 @@ class LiveMapViewModel @Inject constructor(
     fun refresh() {
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(loading = true, error = null)
-            val (vehicles, status) = repository.fetchVehicles(BuildConfig.OVAPI_VEHICLE_POSITIONS_URL, "OVapi-NL")
+
+            val results = mutableListOf<Pair<List<TransitVehicle>, FeedStatus>>()
+            results += repository.fetchVehicles(BuildConfig.OVAPI_VEHICLE_POSITIONS_URL, "OVapi-NL")
+
+            val backend = BuildConfig.BACKEND_BASE_URL.trim().trimEnd('/')
+            if (backend.isNotBlank()) {
+                results += repository.fetchVehicles("$backend/api/v1/feeds/delijn/vehicle-positions", "DeLijn")
+            }
+
+            val allVehicles = results.flatMap { it.first }
+            val statuses = results.map { it.second }
+            val alerts = repository.fetchAlerts(BuildConfig.OVAPI_ALERTS_URL, "OVapi-NL")
             val filter = _uiState.value.lineFilter?.trim()
             val filtered = when {
-                filter.isNullOrBlank() -> vehicles
-                filter == "42" -> Line42Filter.filter(vehicles)
-                else -> vehicles.filter { v ->
+                filter.isNullOrBlank() -> allVehicles
+                filter == "42" -> Line42Filter.filter(allVehicles)
+                else -> allVehicles.filter { v ->
                     val f = filter.lowercase()
                     v.lineNumber?.lowercase() == f || v.routeId?.lowercase()?.contains(f) == true
                 }
             }
             _uiState.value = _uiState.value.copy(
                 vehicles = filtered,
-                feedStatuses = listOf(status),
+                alerts = alerts,
+                feedStatuses = statuses,
                 loading = false,
-                error = status.lastError,
+                error = statuses.firstOrNull { !it.ok }?.lastError,
                 lastUpdateEpochSeconds = System.currentTimeMillis() / 1000,
             )
         }

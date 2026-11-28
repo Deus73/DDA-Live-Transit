@@ -3,6 +3,7 @@ package com.dda.livetransit.core.transit.repository
 import com.dda.livetransit.core.transit.api.GtfsRtApi
 import com.dda.livetransit.core.transit.gtfs.GtfsRealtimeParser
 import com.dda.livetransit.core.transit.model.FeedStatus
+import com.dda.livetransit.core.transit.model.TransitAlert
 import com.dda.livetransit.core.transit.model.TransitVehicle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -23,6 +24,16 @@ class TransitRepository(
         } catch (e: Exception) {
             Timber.e(e, "Failed fetching feed $source")
             emptyList<TransitVehicle>() to FeedStatus(source = source, ok = false, lastError = e.message ?: e.javaClass.simpleName)
+        }
+    }
+
+    suspend fun fetchAlerts(url: String, source: String): List<TransitAlert> = withContext(Dispatchers.IO) {
+        try {
+            val bytes = api.getFeed(url).bytes()
+            parser.parseAlerts(bytes, source)
+        } catch (e: Exception) {
+            Timber.e(e, "Failed fetching alerts $source")
+            emptyList()
         }
     }
 }

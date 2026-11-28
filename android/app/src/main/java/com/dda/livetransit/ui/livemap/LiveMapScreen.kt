@@ -116,16 +116,22 @@ fun LiveMapScreen(
 @Composable
 private fun StatusCard(state: LiveMapUiState) {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f))) {
-        Column(Modifier.padding(12.dp)) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(if (state.loading) "Laden..." else "Voertuigen: ${state.vehicles.size}", style = MaterialTheme.typography.titleSmall)
             val ts = state.lastUpdateEpochSeconds
             if (ts != null) {
                 val fmt = SimpleDateFormat("HH:mm:ss", Locale.getDefault())
                 Text("Update: ${fmt.format(Date(ts * 1000))}", style = MaterialTheme.typography.bodySmall)
             }
-            state.feedStatuses.firstOrNull()?.let { s ->
-                Text("Bron: ${s.source} ${if (s.ok) "✓" else "✗"}", style = MaterialTheme.typography.bodySmall)
-                s.lastError?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, maxLines = 2) }
+            state.feedStatuses.forEach { s ->
+                Text("${s.source}: ${if (s.ok) "✓ ${s.vehicleCount}" else "✗"}", style = MaterialTheme.typography.bodySmall)
+                s.lastError?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, maxLines = 1) }
+            }
+            if (state.alerts.isNotEmpty()) {
+                Text("Meldingen: ${state.alerts.size}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                state.alerts.take(2).forEach { a ->
+                    Text("• ${a.title}", style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                }
             }
         }
     }
