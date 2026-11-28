@@ -8,6 +8,8 @@ import com.dda.livetransit.core.transit.model.FeedStatus
 import com.dda.livetransit.core.transit.model.TransitAlert
 import com.dda.livetransit.core.transit.model.TransitVehicle
 import com.dda.livetransit.core.transit.repository.TransitRepository
+import com.dda.livetransit.ui.settings.AppSettings
+import com.dda.livetransit.ui.settings.SettingsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -32,15 +34,25 @@ data class LiveMapUiState(
 @HiltViewModel
 class LiveMapViewModel @Inject constructor(
     private val repository: TransitRepository,
+    private val settingsRepository: SettingsRepository,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(LiveMapUiState(loading = true))
     val uiState: StateFlow<LiveMapUiState> = _uiState.asStateFlow()
 
     private var pollJob: Job? = null
+    @Volatile private var currentSettings: AppSettings = AppSettings()
 
     init {
-        startPolling()
+        viewModelScope.launch {
+            var first = true
+            settingsRepository.settings.collect { s ->
+                val changed = first || s.refreshSeconds != currentSettings.refreshSeconds || s.backendBaseUrl != currentSettings.backendBaseUrl
+                currentSettings = s
+                if (changed) startPolling((s.refreshSeconds.coerceIn(5, 60) * 1000L))
+                first = false
+            }
+        }
     }
 
     fun startPolling(intervalMs: Long = 15_000L) {
@@ -60,7 +72,7 @@ class LiveMapViewModel @Inject constructor(
             val results = mutableListOf<Pair<List<TransitVehicle>, FeedStatus>>()
             results += repository.fetchVehicles(BuildConfig.OVAPI_VEHICLE_POSITIONS_URL, "OVapi-NL")
 
-            val backend = BuildConfig.BACKEND_BASE_URL.trim().trimEnd('/')
+            val backend = currentSettings.backendBaseUrl.trim().trimEnd('/').ifBlank { BuildConfig.BACKEND_BASE_URL.trim().trimEnd('/') }
             if (backend.isNotBlank()) {
                 results += repository.fetchVehicles("$backend/api/v1/feeds/delijn/vehicle-positions", "DeLijn")
             }

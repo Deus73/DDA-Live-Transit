@@ -20,6 +20,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.dda.livetransit.ui.livemap.LiveMapScreen
 import com.dda.livetransit.ui.screens.SimplePlaceholderScreen
+import com.dda.livetransit.ui.settings.SettingsScreen
 
 @Composable
 fun DdaApp() {
@@ -46,7 +47,7 @@ fun DdaApp() {
             1 -> SimplePlaceholderScreen("Lijnen", "Lijnbrowser en route 42-weergave worden hier geïntegreerd.", modifier = Modifier.padding(padding))
             2 -> SimplePlaceholderScreen("Haltes", "Haltezoeken, vertrektijden en favorieten worden hier geïntegreerd.", modifier = Modifier.padding(padding))
             3 -> SimplePlaceholderScreen("Favorieten", "Favoriete lijnen, haltes en routes.", modifier = Modifier.padding(padding))
-            4 -> SimplePlaceholderScreen("Instellingen", "Taal, verversing, kaartlagen, notificaties en privacy.", modifier = Modifier.padding(padding))
+            4 -> SettingsScreen(modifier = Modifier.padding(padding))
         }
     }
 }
