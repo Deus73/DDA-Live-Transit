@@ -21,6 +21,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -88,15 +89,22 @@ fun LiveMapScreen(
             onSelect = viewModel::selectVehicle,
         )
 
-        Column(Modifier.align(Alignment.TopStart).padding(12.dp)) {
+        Column(Modifier.align(Alignment.TopStart).padding(12.dp).fillMaxWidth(0.72f)) {
             StatusCard(state)
             Spacer(Modifier.padding(top = 8.dp))
-            Row {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 AssistChip(
                     onClick = { viewModel.setLineFilter(if (state.lineFilter == "42") null else "42") },
-                    label = { Text(if (state.lineFilter == "42") "Filter: Lijn 42" else "Filter: alle voertuigen") }
+                    label = { Text(if (state.lineFilter == "42") "Lijn 42" else "Alle") }
                 )
             }
+            OutlinedTextField(
+                value = state.lineFilter ?: "",
+                onValueChange = { viewModel.setLineFilter(it.ifBlank { null }) },
+                label = { Text("Lijnfilter") },
+                singleLine = true,
+                modifier = Modifier.padding(top = 4.dp)
+            )
         }
 
         FloatingActionButton(
