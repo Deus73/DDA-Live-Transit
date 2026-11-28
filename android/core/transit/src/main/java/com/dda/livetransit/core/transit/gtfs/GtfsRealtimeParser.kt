@@ -169,6 +169,82 @@ class GtfsRealtimeParser {
             directionId = directionId,
         )
     }
+
+    fun parseAlerts(bytes: ByteArray, source: String): List<com.dda.livetransit.core.transit.model.TransitAlert> {
+        val reader = ProtoReader(bytes)
+        val alerts = mutableListOf<com.dda.livetransit.core.transit.model.TransitAlert>()
+        while (!reader.eof()) {
+            val tag = reader.readTag(); if (tag==0) break
+            val field = tag ushr 3; val wire = tag and 0x7
+            if (field == 2) {
+                val entity = reader.readBytes()
+                parseAlertEntity(entity, source)?.let { alerts += it }
+            } else reader.skip(wire)
+        }
+        return alerts
+    }
+
+    private fun parseAlertEntity(bytes: ByteArray, source: String): com.dda.livetransit.core.transit.model.TransitAlert? {
+        val r = ProtoReader(bytes)
+        var id: String? = null
+        var header: String? = null
+        var desc: String? = null
+        var routeId: String? = null
+        var stopId: String? = null
+        while (!r.eof()) {
+            val tag = r.readTag(); if (tag==0) break
+            val field = tag ushr 3; val wire = tag and 0x7
+            when (field) {
+                1 -> id = r.readString()
+                5 -> { // Alert
+                    val a = ProtoReader(r.readBytes())
+                    while (!a.eof()) {
+                        val t=a.readTag(); if (t==0) break
+                        val af=t ushr 3; val aw=t and 0x7
+                        when (af) {
+                            5 -> { // informed_entity
+                                val ie = ProtoReader(a.readBytes())
+                                while (!ie.eof()) {
+                                    val it=ie.readTag(); if (it==0) break
+                                    when (it ushr 3) {
+                                        4 -> routeId = ie.readString()
+                                        5 -> stopId = ie.readString()
+                                        else -> ie.skip(it and 0x7)
+                                    }
+                                }
+                            }
+                            10 -> header = parseTranslatedString(a.readBytes()) ?: header
+                            11 -> desc = parseTranslatedString(a.readBytes()) ?: desc
+                            else -> a.skip(aw)
+                        }
+                    }
+                }
+                else -> r.skip(wire)
+            }
+        }
+        val title = header ?: return null
+        return com.dda.livetransit.core.transit.model.TransitAlert(
+            id = "$source:${id ?: title.hashCode()}",
+            routeId = routeId, stopId = stopId, title = title, description = desc, severity = null, source = source
+        )
+    }
+
+    private fun parseTranslatedString(bytes: ByteArray): String? {
+        val r = ProtoReader(bytes)
+        var text: String? = null
+        while (!r.eof()) {
+            val tag=r.readTag(); if (tag==0) break
+            val field=tag ushr 3; val wire=tag and 0x7
+            if (field == 1) { // translation
+                val tr = ProtoReader(r.readBytes())
+                while (!tr.eof()) {
+                    val t=tr.readTag(); if (t==0) break
+                    if ((t ushr 3) == 1) text = tr.readString() else tr.skip(t and 0x7)
+                }
+            } else r.skip(wire)
+        }
+        return text
+    }
 }
 
 private class ProtoReader(private val bytes: ByteArray) {

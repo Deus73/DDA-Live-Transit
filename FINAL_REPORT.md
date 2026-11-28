@@ -5,11 +5,11 @@ Er is een zelfstandig Android-project opgezet en geïmplementeerd in `DDA-Live-T
 
 ## Geïmplementeerde functionaliteit
 - **Android app**: Kotlin, Jetpack Compose, Material 3, MapLibre Native, OSM rasterstijl, Hilt, Retrofit/OkHttp, Coroutines/StateFlow, MVVM-structuur.
-- **Transit engine basis**: domeinmodellen (`TransitVehicle`, `TransitStop`, `TransitRoute`, `TransitAlert`, `FeedStatus`, `PositionType`), provider/repository-laag, GTFS-RT protobuf parser (vehicle positions).
+- **Transit engine basis**: domeinmodellen (`TransitVehicle`, `TransitStop`, `TransitRoute`, `TransitAlert`, `FeedStatus`, `PositionType`), provider/repository-laag, GTFS-RT protobuf parser (vehicle positions + alerts).
 - **OVapi realtime integratie**: haalt `https://gtfs.ovapi.nl/nl/vehiclePositions.pb` op en verwerkt echte voertuigposities.
 - **Kaart/UI**: live kaart, voertuigmarkers, selectie/detailkaart, refresh, lijnfilter (standaard 42), statuskaart met bron/update/foutmelding.
 - **Lijn 42 filter**: lijnnummer + geografische corridor (Brugge-Breskens) + operatorcheck om false positives te beperken.
-- **Backend skeleton**: Node.js/TypeScript/Fastify + Docker Compose, basis endpoints/health/providers.
+- **Backend**: Node.js/TypeScript/Fastify + Docker Compose; health/providers/status endpoints; OVapi en De Lijn GTFS-RT proxy endpoints. De Lijn-proxy stuurt `Ocp-Apim-Subscription-Key` wanneer `DELIJN_API_KEY` is ingesteld.
 - **Documentatie**: README, DEVELOPMENT_PLAN, TASKS, DATA_SOURCES, SECURITY, PRIVACY, INSTALL, CHANGELOG, LICENSE.
 - **Scripts**: setup/build/test/install scripts voor Linux/Windows.
 
@@ -32,14 +32,14 @@ Er is een zelfstandig Android-project opgezet en geïmplementeerd in `DDA-Live-T
 
 ## Testresultaten
 - Unit tests toegevoegd: `GtfsRealtimeParserTest`, `Line42FilterTest`.
-- `./gradlew test lint`: **BUILD SUCCESSFUL** (821 tasks: 422 executed, 164 from cache, 235 up-to-date).
+- `./gradlew test lint`: **BUILD SUCCESSFUL** (re-run: BUILD SUCCESSFUL; core:transit tests + assembleDebug successful).
 - Lint-rapporten: `android/app/build/reports/lint-results-debug.html` (en module-rapporten).
 - Instrumentatietests op emulator/apparaat niet uitgevoerd in deze omgeving (geen aangesloten device/emulator bevestigd).
 
 ## Compilatieresultaten
 - **Debug build:** SUCCESS (`BUILD SUCCESSFUL`, `:app:assembleDebug`).
 - **APK:** `releases/DDA-Live-Transit-v1.0.0-debug.apk` (60M).
-- **SHA-256:** `7be377bccf4e10d3d9c761a57b034e784b4c32d386acd6343230b15cb7982509`
+- **SHA-256:** `a674a18b3386726fd6390ecd04b99f7e7b3937af99d446b24d4a2d4a64196ebf`
 - **Checksum file:** `releases/DDA-Live-Transit-v1.0.0-debug.apk.sha256`
 - **Release APK/AAB:** niet ondertekend gegenereerd (geen geldige release-signingcredentials in omgeving). Debug APK is geleverd.
 
