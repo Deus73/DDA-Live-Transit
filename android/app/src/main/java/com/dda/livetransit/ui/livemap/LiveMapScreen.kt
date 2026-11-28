@@ -171,7 +171,7 @@ private fun TransitMap(
                         .target(LatLng(51.2093, 3.2247))
                         .zoom(10.5)
                         .build()
-                    map.addOnMarkerClickListener { marker ->
+                    map.setOnMarkerClickListener { marker ->
                         onSelect(marker.snippet)
                         true
                     }
@@ -226,8 +226,10 @@ private fun TransitMap(
         }
         selectedId?.let { id ->
             vehicles.firstOrNull { it.id == id }?.let { v ->
-                if (v.latitude != null && v.longitude != null) {
-                    map.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(v.latitude, v.longitude), 13.5))
+                val lat = v.latitude
+                val lon = v.longitude
+                if (lat != null && lon != null) {
+                    map.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(lat, lon), 13.5))
                 }
             }
         }
