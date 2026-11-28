@@ -1,0 +1,261 @@
+package com.dda.livetransit.ui.livemap
+
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.view.Gravity
+import android.widget.TextView
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.dda.livetransit.core.transit.model.PositionType
+import com.dda.livetransit.core.transit.model.TransitVehicle
+import org.maplibre.android.MapLibre
+import org.maplibre.android.annotations.IconFactory
+import org.maplibre.android.annotations.Marker
+import org.maplibre.android.annotations.MarkerOptions
+import org.maplibre.android.camera.CameraPosition
+import org.maplibre.android.camera.CameraUpdateFactory
+import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.maps.MapLibreMap
+import org.maplibre.android.maps.MapView
+import org.maplibre.android.maps.Style
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+private const val OSM_RASTER_STYLE = """
+{
+  "version": 8,
+  "name": "OSM Raster",
+  "sources": {
+    "osm": {
+      "type": "raster",
+      "tiles": ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
+      "tileSize": 256,
+      "attribution": "© OpenStreetMap contributors"
+    }
+  },
+  "layers": [
+    { "id": "osm", "type": "raster", "source": "osm" }
+  ]
+}
+"""
+
+@Composable
+fun LiveMapScreen(
+    modifier: Modifier = Modifier,
+    viewModel: LiveMapViewModel = hiltViewModel(),
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val selected = state.vehicles.firstOrNull { it.id == state.selectedVehicleId }
+
+    Box(modifier.fillMaxSize()) {
+        TransitMap(
+            vehicles = state.vehicles,
+            selectedId = state.selectedVehicleId,
+            onSelect = viewModel::selectVehicle,
+        )
+
+        Column(Modifier.align(Alignment.TopStart).padding(12.dp)) {
+            StatusCard(state)
+            Spacer(Modifier.padding(top = 8.dp))
+            Row {
+                AssistChip(
+                    onClick = { viewModel.setLineFilter(if (state.lineFilter == "42") null else "42") },
+                    label = { Text(if (state.lineFilter == "42") "Filter: Lijn 42" else "Filter: alle voertuigen") }
+                )
+            }
+        }
+
+        FloatingActionButton(
+            onClick = { viewModel.refresh() },
+            modifier = Modifier.align(Alignment.TopEnd).padding(12.dp)
+        ) { Icon(Icons.Default.Refresh, "Refresh") }
+
+        if (selected != null) {
+            VehicleDetailCard(
+                vehicle = selected,
+                modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun StatusCard(state: LiveMapUiState) {
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f))) {
+        Column(Modifier.padding(12.dp)) {
+            Text(if (state.loading) "Laden..." else "Voertuigen: ${state.vehicles.size}", style = MaterialTheme.typography.titleSmall)
+            val ts = state.lastUpdateEpochSeconds
+            if (ts != null) {
+                val fmt = SimpleDateFormat("HH:mm:ss", Locale.getDefault())
+                Text("Update: ${fmt.format(Date(ts * 1000))}", style = MaterialTheme.typography.bodySmall)
+            }
+            state.feedStatuses.firstOrNull()?.let { s ->
+                Text("Bron: ${s.source} ${if (s.ok) "✓" else "✗"}", style = MaterialTheme.typography.bodySmall)
+                s.lastError?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, maxLines = 2) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun VehicleDetailCard(vehicle: TransitVehicle, modifier: Modifier = Modifier) {
+    Card(modifier = modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f))) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text("Lijn ${vehicle.lineNumber ?: "?"} • ${vehicle.operator}", style = MaterialTheme.typography.titleMedium)
+            Text("Voertuig: ${vehicle.id.substringAfter(':', vehicle.id)}")
+            Text("Positie: ${vehicle.latitude?.let { "%.5f".format(it) } ?: "n/b"}, ${vehicle.longitude?.let { "%.5f".format(it) } ?: "n/b"}")
+            Text("Snelheid: ${vehicle.speedKmh?.let { "%.1f km/u".format(it) } ?: "n/b"}")
+            Text("Richting: ${vehicle.bearing?.let { "%.0f°".format(it) } ?: "n/b"}")
+            Text("Laatste update: ${vehicle.lastUpdateEpochSeconds?.let { SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date(it * 1000)) } ?: "n/b"}")
+            Text("Datakwaliteit: ${vehicle.positionType}", color = when (vehicle.positionType) {
+                PositionType.LIVE_GPS -> MaterialTheme.colorScheme.tertiary
+                PositionType.ESTIMATED -> MaterialTheme.colorScheme.secondary
+                PositionType.STALE -> MaterialTheme.colorScheme.outline
+                else -> MaterialTheme.colorScheme.error
+            })
+        }
+    }
+}
+
+@Composable
+private fun TransitMap(
+    vehicles: List<TransitVehicle>,
+    selectedId: String?,
+    onSelect: (String?) -> Unit,
+) {
+    val context = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    var mapLibreMap by remember { mutableStateOf<MapLibreMap?>(null) }
+    val markers = remember { mutableMapOf<String, Marker>() }
+
+    val mapView = remember {
+        MapLibre.getInstance(context)
+        MapView(context).apply {
+            getMapAsync { map ->
+                map.setStyle(Style.Builder().fromJson(OSM_RASTER_STYLE)) {
+                    map.cameraPosition = CameraPosition.Builder()
+                        .target(LatLng(51.2093, 3.2247))
+                        .zoom(10.5)
+                        .build()
+                    map.addOnMarkerClickListener { marker ->
+                        onSelect(marker.snippet)
+                        true
+                    }
+                    map.addOnMapClickListener { onSelect(null); true }
+                    mapLibreMap = map
+                }
+            }
+        }
+    }
+
+    DisposableEffect(lifecycle, mapView) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> mapView.onStart()
+                Lifecycle.Event.ON_RESUME -> mapView.onResume()
+                Lifecycle.Event.ON_PAUSE -> mapView.onPause()
+                Lifecycle.Event.ON_STOP -> mapView.onStop()
+                Lifecycle.Event.ON_DESTROY -> { /* handled by onDispose */ }
+                else -> Unit
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose {
+            lifecycle.removeObserver(observer)
+            mapView.onDestroy()
+        }
+    }
+
+    LaunchedEffect(vehicles, selectedId, mapLibreMap) {
+        val map = mapLibreMap ?: return@LaunchedEffect
+        markers.values.toList().forEach { map.removeMarker(it) }
+        markers.clear()
+        val iconFactory = IconFactory.getInstance(context)
+        vehicles.forEach { v ->
+            val lat = v.latitude ?: return@forEach
+            val lon = v.longitude ?: return@forEach
+            val color = when {
+                v.id == selectedId -> Color.parseColor("#00E676")
+                v.positionType == PositionType.STALE -> Color.parseColor("#9E9E9E")
+                v.positionType == PositionType.ESTIMATED -> Color.parseColor("#FFB300")
+                else -> Color.parseColor("#1E88E5")
+            }
+            val icon = iconFactory.fromBitmap(markerBitmap(context, v.lineNumber ?: "?", color))
+            val marker = map.addMarker(
+                MarkerOptions()
+                    .position(LatLng(lat, lon))
+                    .title("Lijn ${v.lineNumber ?: "?"}")
+                    .snippet(v.id)
+                    .icon(icon)
+            )
+            markers[v.id] = marker
+        }
+        selectedId?.let { id ->
+            vehicles.firstOrNull { it.id == id }?.let { v ->
+                if (v.latitude != null && v.longitude != null) {
+                    map.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(v.latitude, v.longitude), 13.5))
+                }
+            }
+        }
+    }
+
+    AndroidView(factory = { mapView }, modifier = Modifier.fillMaxSize())
+}
+
+private fun markerBitmap(context: android.content.Context, label: String, color: Int): android.graphics.Bitmap {
+    val tv = TextView(context).apply {
+        text = label
+        setTextColor(Color.WHITE)
+        textSize = 12f
+        setPadding(24, 12, 24, 12)
+        gravity = Gravity.CENTER
+        background = GradientDrawable().apply {
+            cornerRadius = 24f
+            setColor(color)
+            setStroke(3, Color.WHITE)
+        }
+    }
+    tv.measure(
+        android.view.View.MeasureSpec.makeMeasureSpec(0, android.view.View.MeasureSpec.UNSPECIFIED),
+        android.view.View.MeasureSpec.makeMeasureSpec(0, android.view.View.MeasureSpec.UNSPECIFIED)
+    )
+    tv.layout(0, 0, tv.measuredWidth, tv.measuredHeight)
+    val bmp = android.graphics.Bitmap.createBitmap(tv.measuredWidth, tv.measuredHeight, android.graphics.Bitmap.Config.ARGB_8888)
+    val canvas = android.graphics.Canvas(bmp)
+    tv.draw(canvas)
+    return bmp
+}

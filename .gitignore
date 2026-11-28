@@ -1,0 +1,43 @@
+# Android/Gradle
+**/.gradle/
+**/build/
+**/.idea/
+**/*.iml
+**/local.properties
+**/captures/
+**/.externalNativeBuild/
+**/.cxx/
+**/*.keystore
+**/*.jks
+**/keystore.properties
+**/release-signing.properties
+
+# Node/Backend
+**/node_modules/
+**/dist/
+**/.env
+**/.env.*
+!**/.env.example
+**/npm-debug.log*
+**/yarn-error.log*
+
+# OS/Editor
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.vscode/
+
+# Generated data/cache
+**/*.pb
+**/*.zip
+**/cache/
+**/tmp/
+**/.dfmt/
+
+# Keep release artifacts
+!releases/*.apk
+!releases/*.aab
+!releases/*.sha256
+
+**/.kotlin/
