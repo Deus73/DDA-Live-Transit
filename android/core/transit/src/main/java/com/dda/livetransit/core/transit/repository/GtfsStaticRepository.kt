@@ -29,14 +29,24 @@ class GtfsStaticRepository(
 
     suspend fun downloadIfNeeded(url: String, cacheFile: File, onProgress: ((bytesRead: Long, totalBytes: Long) -> Unit)? = null): File? = withContext(Dispatchers.IO) {
         try {
-            if (cacheFile.exists() && cacheFile.length() > 0) {
-                onProgress?.invoke(cacheFile.length(), cacheFile.length())
-                return@withContext cacheFile
-            }
             cacheFile.parentFile?.mkdirs()
-            val req = Request.Builder().url(url).header("User-Agent", "DDA-Live-Transit/1.0").build()
-            downloadClient.newCall(req).execute().use { resp ->
-                if (!resp.isSuccessful) { Timber.w("GTFS static download failed: ${resp.code} $url"); return@withContext null }
+            val etagFile = File(cacheFile.parentFile, cacheFile.name + ".etag")
+            val lmFile = File(cacheFile.parentFile, cacheFile.name + ".lastmod")
+            val hasCache = cacheFile.exists() && cacheFile.length() > 0
+            val reqBuilder = Request.Builder().url(url).header("User-Agent", "DDA-Live-Transit/1.0")
+            if (hasCache) {
+                if (etagFile.exists()) reqBuilder.header("If-None-Match", etagFile.readText().trim())
+                if (lmFile.exists()) reqBuilder.header("If-Modified-Since", lmFile.readText().trim())
+            }
+            downloadClient.newCall(reqBuilder.build()).execute().use { resp ->
+                if (resp.code == 304 && hasCache) {
+                    onProgress?.invoke(cacheFile.length(), cacheFile.length())
+                    return@withContext cacheFile
+                }
+                if (!resp.isSuccessful) {
+                    Timber.w("GTFS static download failed: ${resp.code} $url")
+                    return@withContext if (hasCache) cacheFile else null
+                }
                 val total = resp.body?.contentLength() ?: -1L
                 val tmp = File(cacheFile.parentFile, cacheFile.name + ".tmp")
                 resp.body?.byteStream()?.use { input ->
@@ -53,9 +63,14 @@ class GtfsStaticRepository(
                     }
                 }
                 if (tmp.exists()) tmp.renameTo(cacheFile)
+                resp.header("ETag")?.let { etagFile.writeText(it) }
+                resp.header("Last-Modified")?.let { lmFile.writeText(it) }
             }
             if (cacheFile.exists()) cacheFile else null
-        } catch (e: Exception) { Timber.e(e, "GTFS static download error"); null }
+        } catch (e: Exception) {
+            Timber.e(e, "GTFS static download error")
+            if (cacheFile.exists() && cacheFile.length() > 0) cacheFile else null
+        }
     }
 
     suspend fun loadLine42Subset(zipFile: File): GtfsStaticData = withContext(Dispatchers.IO) {

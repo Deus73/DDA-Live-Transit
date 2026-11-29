@@ -39,7 +39,7 @@ Er is een zelfstandig Android-project opgezet en geïmplementeerd in `DDA-Live-T
 ## Compilatieresultaten
 - **Debug build:** SUCCESS (`BUILD SUCCESSFUL`, `:app:assembleDebug`).
 - **APK:** `releases/DDA-Live-Transit-v1.0.0-debug.apk` (60M).
-- **SHA-256:** `a9bce749c44e5cedce5acacacaab22f8683d381eb60d72b129ed4d1ea562a9da`
+- **SHA-256:** `ac04ccdb0fc5017da5669dc31ad185fd902c22d274f666639d228b3e16a60403`
 - **Checksum file:** `releases/DDA-Live-Transit-v1.0.0-debug.apk.sha256`
 - **Release APK/AAB:** niet ondertekend gegenereerd (geen geldige release-signingcredentials in omgeving). Debug APK is geleverd.
 

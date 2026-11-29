@@ -235,7 +235,12 @@ private fun TransitMap(
                         .zoom(10.5)
                         .build()
                     map.setOnMarkerClickListener { marker ->
-                        onSelect(marker.snippet)
+                        val snip = marker.snippet
+                        if (snip != null && snip.startsWith("cluster:")) {
+                            map.animateCamera(CameraUpdateFactory.newLatLngZoom(marker.position, (map.cameraPosition.zoom + 2.0).coerceAtMost(16.0)))
+                        } else {
+                            onSelect(snip)
+                        }
                         true
                     }
                     map.addOnMapClickListener { onSelect(null); true }
@@ -297,24 +302,34 @@ private fun TransitMap(
         markers.values.toList().forEach { map.removeMarker(it) }
         markers.clear()
         val iconFactory = IconFactory.getInstance(context)
-        vehicles.forEach { v ->
-            val lat = v.latitude ?: return@forEach
-            val lon = v.longitude ?: return@forEach
-            val color = when {
-                v.id == selectedId -> Color.parseColor("#00E676")
-                v.positionType == PositionType.STALE -> Color.parseColor("#9E9E9E")
-                v.positionType == PositionType.ESTIMATED -> Color.parseColor("#FFB300")
-                else -> Color.parseColor("#1E88E5")
+        val zoom = map.cameraPosition.zoom
+        val clusterGrid = when {
+            zoom < 10.5 -> 0.04
+            zoom < 12.0 -> 0.02
+            zoom < 13.5 -> 0.01
+            else -> 0.0
+        }
+        val selected = vehicles.firstOrNull { it.id == selectedId }
+        val toRender = vehicles.filter { it.latitude != null && it.longitude != null }
+        if (clusterGrid > 0.0 && toRender.size > 20) {
+            data class Cell(val gx: Int, val gy: Int)
+            val grouped = toRender.groupBy { v -> Cell(((v.latitude!! / clusterGrid)).toInt(), ((v.longitude!! / clusterGrid)).toInt()) }
+            grouped.forEach { (cell, group) ->
+                val selInGroup = group.firstOrNull { it.id == selectedId }
+                if (selInGroup != null) {
+                    // render selected individually, cluster rest
+                    val rest = group.filter { it.id != selectedId }
+                    if (rest.size == 1) rest.forEach { v -> addVehicleMarker(map, iconFactory, context, v, selectedId, markers) }
+                    else if (rest.isNotEmpty()) addClusterMarker(map, iconFactory, context, rest, cell, markers)
+                    addVehicleMarker(map, iconFactory, context, selInGroup, selectedId, markers)
+                } else if (group.size == 1) {
+                    addVehicleMarker(map, iconFactory, context, group.first(), selectedId, markers)
+                } else {
+                    addClusterMarker(map, iconFactory, context, group, cell, markers)
+                }
             }
-            val icon = iconFactory.fromBitmap(markerBitmap(context, v.lineNumber ?: "?", color))
-            val marker = map.addMarker(
-                MarkerOptions()
-                    .position(LatLng(lat, lon))
-                    .title("Lijn ${v.lineNumber ?: "?"}")
-                    .snippet(v.id)
-                    .icon(icon)
-            )
-            markers[v.id] = marker
+        } else {
+            toRender.forEach { v -> addVehicleMarker(map, iconFactory, context, v, selectedId, markers) }
         }
         selectedId?.let { id ->
             vehicles.firstOrNull { it.id == id }?.let { v ->
@@ -328,6 +343,30 @@ private fun TransitMap(
     }
 
     AndroidView(factory = { mapView }, modifier = Modifier.fillMaxSize())
+}
+
+private fun addVehicleMarker(map: MapLibreMap, iconFactory: IconFactory, context: android.content.Context, v: TransitVehicle, selectedId: String?, markers: MutableMap<String, Marker>) {
+    val lat = v.latitude ?: return
+    val lon = v.longitude ?: return
+    val color = when {
+        v.id == selectedId -> Color.parseColor("#00E676")
+        v.positionType == PositionType.STALE -> Color.parseColor("#9E9E9E")
+        v.positionType == PositionType.ESTIMATED -> Color.parseColor("#FFB300")
+        else -> Color.parseColor("#1E88E5")
+    }
+    val icon = iconFactory.fromBitmap(markerBitmap(context, v.lineNumber ?: "?", color))
+    val marker = map.addMarker(MarkerOptions().position(LatLng(lat, lon)).title("Lijn ${v.lineNumber ?: "?"}").snippet(v.id).icon(icon))
+    markers[v.id] = marker
+}
+
+private fun addClusterMarker(map: MapLibreMap, iconFactory: IconFactory, context: android.content.Context, group: List<TransitVehicle>, cell: Any, markers: MutableMap<String, Marker>) {
+    val lat = group.mapNotNull { it.latitude }.average()
+    val lon = group.mapNotNull { it.longitude }.average()
+    val label = "${group.size}"
+    val icon = iconFactory.fromBitmap(markerBitmap(context, label, Color.parseColor("#6A1B9A")))
+    val id = "cluster:${lat}:${lon}:${group.size}"
+    val marker = map.addMarker(MarkerOptions().position(LatLng(lat, lon)).title("$label voertuigen").snippet(id).icon(icon))
+    markers[id] = marker
 }
 
 private fun markerBitmap(context: android.content.Context, label: String, color: Int): android.graphics.Bitmap {
