@@ -40,12 +40,31 @@ fun StopsScreen(
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
+        state.selectedStop?.let { stop ->
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Vertrektijden: ${stop.name ?: stop.stopId}", style = MaterialTheme.typography.titleMedium)
+                    if (state.departuresLoading) Text("Laden...")
+                    state.departuresMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                    state.departures.take(8).forEach { d ->
+                        val t = d.expectedTime?.takeLast(8)?.take(5) ?: d.plannedTime?.takeLast(8)?.take(5) ?: "?"
+                        val delay = d.delaySeconds?.let { if (it > 60) " +${it / 60}m" else if (it < -60) " ${it / 60}m" else "" } ?: ""
+                        val status = if (d.cancelled) " GEANNULEERD" else delay
+                        Text("Lijn ${d.line} → ${d.destination}  $t$status", style = MaterialTheme.typography.bodySmall)
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        androidx.compose.material3.TextButton(onClick = { viewModel.loadDepartures(stop) }) { Text("Ververs") }
+                        androidx.compose.material3.TextButton(onClick = { viewModel.selectStop(null) }) { Text("Sluit") }
+                    }
+                }
+            }
+        }
         state.message?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(state.stops, key = { "${it.source}:${it.stopId}" }) { stop ->
                 val favKey = "stop:${stop.source}:${stop.stopId}:${stop.name ?: ""}"
                 val isFav = favKey in favorites
-                Card(modifier = Modifier.fillMaxWidth()) {
+                Card(modifier = Modifier.fillMaxWidth(), onClick = { viewModel.selectStop(stop) }) {
                     Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Column(Modifier.weight(1f)) {
                             Text(stop.name ?: stop.stopId, style = MaterialTheme.typography.titleSmall)

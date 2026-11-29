@@ -19,12 +19,17 @@ data class StopsUiState(
     val stops: List<StopEntity> = emptyList(),
     val loading: Boolean = false,
     val message: String? = null,
+    val selectedStop: StopEntity? = null,
+    val departures: List<Departure> = emptyList(),
+    val departuresLoading: Boolean = false,
+    val departuresMessage: String? = null,
 )
 
 @HiltViewModel
 class StopsViewModel @Inject constructor(
     private val dao: StaticDao,
     private val favoritesRepository: FavoritesRepository,
+    private val departuresRepository: DeparturesRepository,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(StopsUiState(loading = true))
     val uiState: StateFlow<StopsUiState> = _uiState.asStateFlow()
@@ -39,6 +44,23 @@ class StopsViewModel @Inject constructor(
 
     fun toggleFavorite(stop: StopEntity) {
         viewModelScope.launch { favoritesRepository.toggle("stop:${stop.source}:${stop.stopId}:${stop.name ?: ""}") }
+    }
+
+    fun selectStop(stop: StopEntity?) {
+        _uiState.value = _uiState.value.copy(selectedStop = stop, departures = emptyList(), departuresMessage = null)
+        if (stop != null) loadDepartures(stop)
+    }
+
+    fun loadDepartures(stop: StopEntity) {
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(departuresLoading = true, departuresMessage = null)
+            val deps = departuresRepository.fetchOvapiDepartures(stop.stopId)
+            _uiState.value = _uiState.value.copy(
+                departures = deps,
+                departuresLoading = false,
+                departuresMessage = if (deps.isEmpty()) "Geen realtime vertrektijden gevonden voor deze halte (OVapi TPC/stopcode match). Sync GTFS en controleer stopcode." else null
+            )
+        }
     }
 
     fun load(query: String = _uiState.value.query) {
