@@ -77,7 +77,7 @@ class LiveMapViewModel @Inject constructor(
                 results += repository.fetchVehicles("$backend/api/v1/feeds/delijn/vehicle-positions", "DeLijn")
             }
 
-            val allVehicles = results.flatMap { it.first }
+            val allVehicles = dedupeVehicles(results.flatMap { it.first })
             val statuses = results.map { it.second }
             val allAlerts = mutableListOf<TransitAlert>()
             allAlerts += repository.fetchAlerts(BuildConfig.OVAPI_ALERTS_URL, "OVapi-NL")
@@ -111,5 +111,19 @@ class LiveMapViewModel @Inject constructor(
     fun setLineFilter(filter: String?) {
         _uiState.value = _uiState.value.copy(lineFilter = filter)
         refresh()
+    }
+
+    private fun dedupeVehicles(vehicles: List<TransitVehicle>): List<TransitVehicle> {
+        val byKey = LinkedHashMap<String, TransitVehicle>()
+        for (v in vehicles) {
+            val key = listOf(v.operator.lowercase(), v.tripId ?: "", v.routeId ?: "", v.lineNumber ?: "", v.directionId?.toString() ?: "").joinToString("|")
+            val existing = byKey[key]
+            if (existing == null) byKey[key] = v
+            else {
+                val newer = (v.lastUpdateEpochSeconds ?: 0L) >= (existing.lastUpdateEpochSeconds ?: 0L)
+                byKey[key] = if (newer) v else existing
+            }
+        }
+        return byKey.values.toList()
     }
 }

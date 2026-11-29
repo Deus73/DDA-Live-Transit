@@ -151,9 +151,10 @@ private fun VehicleDetailCard(vehicle: TransitVehicle, modifier: Modifier = Modi
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text("Lijn ${vehicle.lineNumber ?: "?"} • ${vehicle.operator}", style = MaterialTheme.typography.titleMedium)
             Text("Voertuig: ${vehicle.id.substringAfter(':', vehicle.id)}")
+            Text("Rit/route: ${vehicle.tripId ?: vehicle.routeId ?: "n/b"}")
+            Text("Richting: ${vehicle.directionId?.let { if (it == 0) "Heen (0)" else "Terug (1)" } ?: vehicle.bearing?.let { "%.0f°".format(it) } ?: "n/b"}")
             Text("Positie: ${vehicle.latitude?.let { "%.5f".format(it) } ?: "n/b"}, ${vehicle.longitude?.let { "%.5f".format(it) } ?: "n/b"}")
             Text("Snelheid: ${vehicle.speedKmh?.let { "%.1f km/u".format(it) } ?: "n/b"}")
-            Text("Richting: ${vehicle.bearing?.let { "%.0f°".format(it) } ?: "n/b"}")
             Text("Laatste update: ${vehicle.lastUpdateEpochSeconds?.let { SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date(it * 1000)) } ?: "n/b"}")
             Text("Datakwaliteit: ${vehicle.positionType}", color = when (vehicle.positionType) {
                 PositionType.LIVE_GPS -> MaterialTheme.colorScheme.tertiary
