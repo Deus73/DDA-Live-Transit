@@ -25,6 +25,7 @@ android {
         buildConfigField("String", "OVAPI_TRIP_UPDATES_URL", "\"https://gtfs.ovapi.nl/nl/tripUpdates.pb\"")
         buildConfigField("String", "OVAPI_ALERTS_URL", "\"https://gtfs.ovapi.nl/nl/alerts.pb\"")
         buildConfigField("String", "OVAPI_GTFS_STATIC_URL", "\"https://gtfs.ovapi.nl/nl/gtfs-nl.zip\"")
+        buildConfigField("String", "DELIJN_STATIC_GTFS_URL", "\"https://api.delijn.be/gtfs/static/v3/gtfs_transit.zip\"")
         buildConfigField("String", "DELIJN_BASE_URL", "\"\"")
         buildConfigField("String", "BACKEND_BASE_URL", "\"\"")
     }

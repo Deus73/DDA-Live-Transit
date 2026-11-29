@@ -5,9 +5,14 @@ import com.dda.livetransit.core.transit.api.GtfsRtApi
 import com.dda.livetransit.core.transit.gtfs.GtfsRealtimeParser
 import com.dda.livetransit.core.transit.repository.GtfsStaticRepository
 import com.dda.livetransit.core.transit.repository.TransitRepository
+import com.dda.livetransit.core.transit.staticdb.StaticDao
+import com.dda.livetransit.core.transit.staticdb.StaticDatabase
+import android.content.Context
+import androidx.room.Room
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
@@ -53,6 +58,13 @@ object AppModule {
         TransitRepository(api, parser)
 
     @Provides @Singleton
-    fun provideGtfsStaticRepository(client: OkHttpClient): GtfsStaticRepository =
-        GtfsStaticRepository(client)
+    fun provideStaticDatabase(@ApplicationContext context: Context): StaticDatabase =
+        Room.databaseBuilder(context, StaticDatabase::class.java, "dda-static.db").fallbackToDestructiveMigration().build()
+
+    @Provides @Singleton
+    fun provideStaticDao(db: StaticDatabase): StaticDao = db.dao()
+
+    @Provides @Singleton
+    fun provideGtfsStaticRepository(client: OkHttpClient, dao: StaticDao): GtfsStaticRepository =
+        GtfsStaticRepository(client, dao)
 }

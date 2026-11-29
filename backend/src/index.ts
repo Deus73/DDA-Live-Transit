@@ -72,4 +72,11 @@ app.get('/api/v1/feeds/delijn/alerts', async (_req, reply) => {
   reply.header('Content-Type', contentType).send(buffer);
 });
 
+app.get('/api/v1/feeds/delijn/static', async (_req, reply) => {
+  const url = process.env.DELIJN_STATIC_GTFS_URL?.trim();
+  if (!url) return reply.code(503).send({ error: 'DELIJN_STATIC_GTFS_URL not configured' });
+  const { buffer, contentType } = await fetchBuffer(url, delijnHeaders());
+  reply.header('Content-Type', contentType).send(buffer);
+});
+
 app.listen({ port: PORT, host: HOST }).catch((err) => { app.log.error(err); process.exit(1); });
