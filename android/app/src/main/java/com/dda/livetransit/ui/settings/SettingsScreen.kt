@@ -99,7 +99,7 @@ fun SettingsScreen(
         )
 
         Text("GTFS Static (Chunk 2)", style = MaterialTheme.typography.titleSmall)
-        Button(onClick = { viewModel.syncLine42Static() }) { Text("Sync lijn 42 static data") }
+        Button(onClick = { viewModel.syncStaticData() }) { Text("Sync regionale static data") }
         val progress = syncProgress
         if (progress != null) {
             LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())

@@ -107,8 +107,16 @@ private const val SATELLITE_RASTER_STYLE = """
 fun LiveMapScreen(
     modifier: Modifier = Modifier,
     viewModel: LiveMapViewModel = hiltViewModel(),
+    externalLineFilter: String? = null,
+    onExternalLineConsumed: () -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    LaunchedEffect(externalLineFilter) {
+        if (externalLineFilter != null) {
+            viewModel.setLineFilter(externalLineFilter)
+            onExternalLineConsumed()
+        }
+    }
     val selected = state.vehicles.firstOrNull { it.id == state.selectedVehicleId }
 
     Box(modifier.fillMaxSize()) {
@@ -132,8 +140,8 @@ fun LiveMapScreen(
                 StatusCard(state)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     AssistChip(
-                        onClick = { viewModel.setLineFilter(if (state.lineFilter == "42") null else "42") },
-                        label = { Text(if (state.lineFilter == "42") "Lijn 42" else "Alle") }
+                        onClick = { viewModel.setLineFilter(null) },
+                        label = { Text(if (state.lineFilter.isNullOrBlank()) "Alle ✓" else "Alle") }
                     )
                     AssistChip(onClick = { viewModel.toggleSatellite() }, label = { Text(if (state.useSatellite) "Sat ✓" else "Sat") })
                     AssistChip(onClick = { viewModel.toggle3D() }, label = { Text(if (state.use3D) "3D ✓" else "3D") })

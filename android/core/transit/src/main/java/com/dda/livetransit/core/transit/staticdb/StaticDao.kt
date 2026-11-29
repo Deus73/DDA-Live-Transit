@@ -21,6 +21,9 @@ interface StaticDao {
     @Query("DELETE FROM static_stop_times WHERE source=:source") suspend fun clearStopTimes(source:String)
 
     @Query("SELECT * FROM static_routes WHERE shortName=:shortName") suspend fun routesByShortName(shortName:String): List<RouteEntity>
+    @Query("SELECT * FROM static_routes") suspend fun allRoutes(): List<RouteEntity>
+    @Query("SELECT * FROM static_stops") suspend fun allStops(): List<StopEntity>
+    @Query("SELECT * FROM static_stops ORDER BY name LIMIT :limit") suspend fun allStopsLimited(limit: Int): List<StopEntity>
     @Query("SELECT * FROM static_stops WHERE name LIKE '%' || :q || '%' LIMIT 50") suspend fun searchStops(q:String): List<StopEntity>
     @Query("SELECT * FROM static_stops WHERE stopId IN (SELECT stopId FROM static_stop_times WHERE tripId IN (SELECT tripId FROM static_trips WHERE routeId IN (:routeIds)))") suspend fun stopsForRoutes(routeIds: List<String>): List<StopEntity>
     @Query("SELECT * FROM static_shapes WHERE shapeId IN (SELECT shapeId FROM static_trips WHERE routeId IN (:routeIds)) ORDER BY shapeId, sequence") suspend fun shapesForRoutes(routeIds: List<String>): List<ShapePointEntity>

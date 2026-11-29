@@ -12,6 +12,26 @@ class GtfsStaticParser {
         readEntry(zip, "routes.txt") { parseRoutes(it) }.orEmpty()
     }
 
+    fun parseStopsOnly(file: File): List<GtfsStop> = ZipFile(file).use { zip ->
+        readEntry(zip, "stops.txt") { parseStops(it, null) }.orEmpty()
+    }
+
+    fun parseTripsForRoutes(file: File, wantedRouteIds: Set<String>): List<GtfsTrip> = ZipFile(file).use { zip ->
+        readEntry(zip, "trips.txt") { parseTrips(it, wantedRouteIds) }.orEmpty()
+    }
+
+    fun parseStopIdsForTripIds(file: File, wantedTripIds: Set<String>): Set<String> = ZipFile(file).use { zip ->
+        val out = HashSet<String>()
+        readEntry(zip, "stop_times.txt") { input ->
+            readCsv(input) { m ->
+                val tripId = m["trip_id"] ?: return@readCsv null
+                if (tripId in wantedTripIds) m["stop_id"]?.let { out.add(it) }
+                null
+            }
+        }
+        out
+    }
+
     fun parse(file: File, wantedRouteIds: Set<String>? = null, onProgress: ((stage: String, fraction: Float) -> Unit)? = null): GtfsStaticData {
         ZipFile(file).use { zip ->
             onProgress?.invoke("routes", 0.1f)

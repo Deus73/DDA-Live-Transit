@@ -15,7 +15,7 @@
     <string name="stop_follow">Stop following</string>
     <string name="bus_alarm">Bus alarm</string>
     <string name="alarm_off">Alarm off</string>
-    <string name="line_42">Line 42</string>
+    <string name="line_42">All lines</string>
     <string name="all_vehicles">All vehicles</string>
     <string name="status_live_gps">Live GPS</string>
     <string name="status_estimated">Estimated</string>
@@ -25,7 +25,7 @@
     <string name="no_departures">No realtime departures found.</string>
     <string name="history_retention">History retention</string>
     <string name="offline_banner">No current connection - shown data may be stale.</string>
-    <string name="sync_static">Sync line 42 static data</string>
+    <string name="sync_static">Sync regional static data</string>
     <string name="loading">Loading...</string>
     <string name="vehicles_count">Vehicles: %1$d</string>
     <string name="outdated"> (stale)</string>

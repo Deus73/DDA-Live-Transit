@@ -23,7 +23,7 @@ class RoutesViewModel @Inject constructor(private val dao: StaticDao, private va
     val favorites: StateFlow<Set<String>> = favoritesRepository.favorites.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
     init { viewModelScope.launch {
         try {
-            val r = dao.routesByShortName("42")
+            val r = dao.allRoutes().sortedWith(compareBy({ it.source }, { it.shortName?.filter { c -> c.isDigit() }?.toIntOrNull() ?: Int.MAX_VALUE }, { it.shortName ?: "" }))
             _routes.value = r
             _msg.value = if (r.isEmpty()) "Geen routes gevonden. Sync eerst GTFS static in Instellingen." else null
         } catch (e: Exception) { _msg.value = e.message }

@@ -16,6 +16,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -32,6 +33,7 @@ import com.dda.livetransit.ui.stops.StopsScreen
 @Composable
 fun DdaApp() {
     var selectedTab by remember { mutableIntStateOf(0) }
+    var pendingLineFilter by remember { mutableStateOf<String?>(null) }
     val tabs = listOf(
         stringResource(R.string.tab_live_map),
         stringResource(R.string.tab_lines),
@@ -57,8 +59,8 @@ fun DdaApp() {
         }
     ) { padding ->
         when (selectedTab) {
-            0 -> LiveMapScreen(modifier = Modifier.padding(padding))
-            1 -> RoutesScreen(modifier = Modifier.padding(padding))
+            0 -> LiveMapScreen(modifier = Modifier.padding(padding), externalLineFilter = pendingLineFilter, onExternalLineConsumed = { pendingLineFilter = null })
+            1 -> RoutesScreen(modifier = Modifier.padding(padding), onRouteSelected = { line -> pendingLineFilter = line; selectedTab = 0 })
             2 -> StopsScreen(modifier = Modifier.padding(padding))
             3 -> FavoritesScreen(modifier = Modifier.padding(padding))
             4 -> HistoryScreen(modifier = Modifier.padding(padding))

@@ -15,7 +15,7 @@
     <string name="stop_follow">Folgen stoppen</string>
     <string name="bus_alarm">Busalarm</string>
     <string name="alarm_off">Alarm aus</string>
-    <string name="line_42">Linie 42</string>
+    <string name="line_42">Alle Linien</string>
     <string name="all_vehicles">Alle Fahrzeuge</string>
     <string name="status_live_gps">Live-GPS</string>
     <string name="status_estimated">Geschätzt</string>
@@ -25,7 +25,7 @@
     <string name="no_departures">Keine Echtzeit-Abfahrten gefunden.</string>
     <string name="history_retention">Verlauf-Aufbewahrung</string>
     <string name="offline_banner">Keine aktuelle Verbindung - angezeigte Daten können veraltet sein.</string>
-    <string name="sync_static">Linie 42 statische Daten synchronisieren</string>
+    <string name="sync_static">Regionale statische Daten synchronisieren</string>
     <string name="loading">Laden...</string>
     <string name="vehicles_count">Fahrzeuge: %1$d</string>
     <string name="outdated"> (veraltet)</string>

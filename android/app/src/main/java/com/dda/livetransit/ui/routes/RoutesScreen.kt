@@ -24,7 +24,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @Composable
-fun RoutesScreen(modifier: Modifier = Modifier, viewModel: RoutesViewModel = hiltViewModel()) {
+fun RoutesScreen(modifier: Modifier = Modifier, viewModel: RoutesViewModel = hiltViewModel(), onRouteSelected: (String) -> Unit = {}) {
     val routes by viewModel.routes.collectAsStateWithLifecycle()
     val msg by viewModel.msg.collectAsStateWithLifecycle()
     val favorites by viewModel.favorites.collectAsStateWithLifecycle()
@@ -35,7 +35,7 @@ fun RoutesScreen(modifier: Modifier = Modifier, viewModel: RoutesViewModel = hil
             items(routes, key={ "${it.source}:${it.routeId}" }) { r ->
                 val favKey = "route:${r.source}:${r.routeId}:${r.shortName ?: ""}"
                 val isFav = favKey in favorites
-                Card(Modifier.fillMaxWidth()) { Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Card(onClick = { r.shortName?.let(onRouteSelected) }, modifier = Modifier.fillMaxWidth()) { Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Column(Modifier.weight(1f)) {
                         Text("Lijn ${r.shortName ?: "?"} - ${r.longName ?: ""}", style = MaterialTheme.typography.titleSmall)
                         Text("Route ID: ${r.routeId}", style = MaterialTheme.typography.bodySmall)

@@ -36,32 +36,56 @@ class SettingsViewModel @Inject constructor(
     fun setHistoryRetentionHours(value: Int) { viewModelScope.launch { repo.setHistoryRetentionHours(value) } }
     fun setLocationEnabled(value: Boolean) { viewModelScope.launch { repo.setLocationEnabled(value) } }
 
-    fun syncLine42Static() {
+    fun syncStaticData() {
         viewModelScope.launch {
             try {
                 _syncProgress.value = 0f
                 _syncStatus.value = "Bezig met OVapi static..."
                 val ovapiFile = File(context.filesDir, "gtfs/gtfs-nl.zip")
-                val ovapi = staticRepo.syncSource("OVapi-NL", BuildConfig.OVAPI_GTFS_STATIC_URL, ovapiFile, onProgress = { read, total ->
+                val ovapiHosted = "https://raw.githubusercontent.com/Deus73/DDA-Live-Transit/main/gtfs-data/ovapi-zeeland.gtfs.zip"
+                var ovapi = staticRepo.syncSource("OVapi-NL", ovapiHosted, ovapiFile, onProgress = { read, total ->
                     _syncProgress.value = if (total > 0) (read.toFloat() / total.toFloat()).coerceIn(0f, 1f) else null
-                    _syncStatus.value = if (total > 0) "OVapi static: ${read / 1024 / 1024}MB / ${total / 1024 / 1024}MB" else "OVapi static: ${read / 1024 / 1024}MB"
+                    _syncStatus.value = if (total > 0) "OVapi hosted: ${read / 1024 / 1024}MB / ${total / 1024 / 1024}MB" else "OVapi hosted: ${read / 1024 / 1024}MB"
                 }, onParsing = { stage, fraction ->
                     _syncProgress.value = fraction
                     _syncStatus.value = "OVapi parsen: $stage (${(fraction * 100).toInt()}%)"
                 })
+                if (ovapi.routes.isEmpty()) {
+                    _syncProgress.value = 0f
+                    _syncStatus.value = "Hosted OVapi niet beschikbaar - fallback naar bron..."
+                    ovapi = staticRepo.syncSource("OVapi-NL", BuildConfig.OVAPI_GTFS_STATIC_URL, ovapiFile, onProgress = { read, total ->
+                        _syncProgress.value = if (total > 0) (read.toFloat() / total.toFloat()).coerceIn(0f, 1f) else null
+                        _syncStatus.value = if (total > 0) "OVapi static: ${read / 1024 / 1024}MB / ${total / 1024 / 1024}MB" else "OVapi static: ${read / 1024 / 1024}MB"
+                    }, onParsing = { stage, fraction ->
+                        _syncProgress.value = fraction
+                        _syncStatus.value = "OVapi parsen: $stage (${(fraction * 100).toInt()}%)"
+                    })
+                }
 
                 val backend = settings.value.backendBaseUrl.trim().trimEnd('/').ifBlank { BuildConfig.BACKEND_BASE_URL.trim().trimEnd('/') }
-                val delijnUrl = if (backend.isNotBlank()) "$backend/api/v1/feeds/delijn/static" else BuildConfig.DELIJN_STATIC_GTFS_URL
+                val delijnHosted = "https://raw.githubusercontent.com/Deus73/DDA-Live-Transit/main/gtfs-data/delijn-wov-oov.gtfs.zip"
+                val delijnFallback = if (backend.isNotBlank()) "$backend/api/v1/feeds/delijn/static" else BuildConfig.DELIJN_STATIC_GTFS_URL
                 _syncProgress.value = 0f
                 _syncStatus.value = "OVapi klaar (${ovapi.routes.size} routes). Bezig met De Lijn static..."
                 val delijnFile = File(context.filesDir, "gtfs/delijn-static.zip")
-                val delijn = staticRepo.syncSource("DeLijn", delijnUrl, delijnFile, onProgress = { read, total ->
+                var delijn = staticRepo.syncSource("DeLijn", delijnHosted, delijnFile, onProgress = { read, total ->
                     _syncProgress.value = if (total > 0) (read.toFloat() / total.toFloat()).coerceIn(0f, 1f) else null
-                    _syncStatus.value = if (total > 0) "De Lijn static: ${read / 1024 / 1024}MB / ${total / 1024 / 1024}MB" else "De Lijn static: ${read / 1024 / 1024}MB"
+                    _syncStatus.value = if (total > 0) "De Lijn hosted: ${read / 1024 / 1024}MB / ${total / 1024 / 1024}MB" else "De Lijn hosted: ${read / 1024 / 1024}MB"
                 }, onParsing = { stage, fraction ->
                     _syncProgress.value = fraction
                     _syncStatus.value = "De Lijn parsen: $stage (${(fraction * 100).toInt()}%)"
                 })
+                if (delijn.routes.isEmpty()) {
+                    _syncProgress.value = 0f
+                    _syncStatus.value = "Hosted De Lijn niet beschikbaar - fallback naar bron..."
+                    delijn = staticRepo.syncSource("DeLijn", delijnFallback, delijnFile, onProgress = { read, total ->
+                        _syncProgress.value = if (total > 0) (read.toFloat() / total.toFloat()).coerceIn(0f, 1f) else null
+                        _syncStatus.value = if (total > 0) "De Lijn static: ${read / 1024 / 1024}MB / ${total / 1024 / 1024}MB" else "De Lijn static: ${read / 1024 / 1024}MB"
+                    }, onParsing = { stage, fraction ->
+                        _syncProgress.value = fraction
+                        _syncStatus.value = "De Lijn parsen: $stage (${(fraction * 100).toInt()}%)"
+                    })
+                }
 
                 _syncProgress.value = null
                 _syncStatus.value = "OVapi: ${ovapi.routes.size} routes/${ovapi.stops.size} haltes. De Lijn: ${delijn.routes.size} routes/${delijn.stops.size} haltes."

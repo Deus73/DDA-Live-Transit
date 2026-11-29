@@ -6,6 +6,8 @@ import com.dda.livetransit.core.transit.staticdb.StaticDao
 import com.dda.livetransit.core.transit.staticdb.StopEntity
 import com.dda.livetransit.ui.favorites.FavoritesRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -34,12 +36,18 @@ class StopsViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(StopsUiState(loading = true))
     val uiState: StateFlow<StopsUiState> = _uiState.asStateFlow()
     val favorites: StateFlow<Set<String>> = favoritesRepository.favorites.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
+    private var searchJob: Job? = null
+    private var loadJob: Job? = null
 
     init { load() }
 
     fun setQuery(q: String) {
         _uiState.value = _uiState.value.copy(query = q)
-        load(q)
+        searchJob?.cancel()
+        searchJob = viewModelScope.launch {
+            delay(250)
+            load(q)
+        }
     }
 
     fun toggleFavorite(stop: StopEntity) {
@@ -64,14 +72,14 @@ class StopsViewModel @Inject constructor(
     }
 
     fun load(query: String = _uiState.value.query) {
-        viewModelScope.launch {
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
             _uiState.value = _uiState.value.copy(loading = true)
             try {
                 val stops = if (query.isBlank()) {
-                    val routeIds = dao.routesByShortName("42").map { it.routeId }
-                    if (routeIds.isEmpty()) emptyList() else dao.stopsForRoutes(routeIds).distinctBy { it.stopId }
+                    dao.allStopsLimited(300).distinctBy { it.stopId }
                 } else {
-                    dao.searchStops(query).distinctBy { it.stopId }
+                    dao.searchStops(query.trim()).distinctBy { it.stopId }
                 }
                 _uiState.value = _uiState.value.copy(
                     stops = stops,
@@ -79,6 +87,7 @@ class StopsViewModel @Inject constructor(
                     message = if (stops.isEmpty()) "Geen haltes gevonden. Sync eerst GTFS static in Instellingen." else null
                 )
             } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
                 _uiState.value = _uiState.value.copy(loading = false, message = e.message ?: "Fout bij laden")
             }
         }

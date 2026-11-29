@@ -1,5 +1,6 @@
 package com.dda.livetransit.core.transit.repository
 
+import com.dda.livetransit.core.transit.filter.RegionTransitFilter
 import com.dda.livetransit.core.transit.gtfs.GtfsStaticData
 import com.dda.livetransit.core.transit.gtfs.GtfsStaticParser
 import com.dda.livetransit.core.transit.staticdb.RouteEntity
@@ -15,6 +16,7 @@ import okhttp3.Request
 import timber.log.Timber
 import java.io.File
 import java.util.concurrent.TimeUnit
+import java.util.zip.ZipFile
 
 class GtfsStaticRepository(
     private val client: OkHttpClient,
@@ -73,19 +75,81 @@ class GtfsStaticRepository(
         }
     }
 
-    suspend fun loadLine42Subset(zipFile: File, onProgress: ((stage: String, fraction: Float) -> Unit)? = null): GtfsStaticData = withContext(Dispatchers.IO) {
+    suspend fun loadRegionSubset(source: String, zipFile: File, onProgress: ((stage: String, fraction: Float) -> Unit)? = null): GtfsStaticData = withContext(Dispatchers.IO) {
         try {
+            onProgress?.invoke("routes", 0.05f)
             val routes = parser.parseRoutesOnly(zipFile)
-            val line42RouteIds = routes.filter { r -> r.shortName?.trim() == "42" || r.shortName?.trim() == "N42" }.map { it.routeId }.toSet()
-            if (line42RouteIds.isEmpty()) return@withContext GtfsStaticData(routes = routes.filter { it.shortName == "42" || it.shortName == "N42" })
-            parser.parse(zipFile, line42RouteIds, onProgress)
+            onProgress?.invoke("stops", 0.15f)
+            val allStops = parser.parseStopsOnly(zipFile)
+            val stopsInRegion = allStops.filter { s ->
+                val lat = s.lat ?: return@filter false
+                val lon = s.lon ?: return@filter false
+                when {
+                    source.contains("delijn", ignoreCase = true) -> RegionTransitFilter.inWestOrEastFlanders(lat, lon)
+                    source.contains("ovapi", ignoreCase = true) || source.contains("nl", ignoreCase = true) -> RegionTransitFilter.inZeeland(lat, lon)
+                    else -> RegionTransitFilter.inServiceArea(lat, lon)
+                }
+            }
+            val regionStopIds = stopsInRegion.map { it.stopId }.toSet()
+            if (regionStopIds.isEmpty()) return@withContext GtfsStaticData()
+
+            onProgress?.invoke("trips", 0.30f)
+            val routeIdsByType = routes.filter { r ->
+                val type = r.type
+                val isBe = source.contains("delijn", ignoreCase = true)
+                if (isBe) true else type == null || type == 3 || type in 700..799 || type == 11
+            }.map { it.routeId }.toSet()
+            val candidateRoutes = if (routeIdsByType.isEmpty()) routes.map { it.routeId }.toSet() else routeIdsByType
+            val trips = parser.parseTripsForRoutes(zipFile, candidateRoutes)
+            onProgress?.invoke("stop_times", 0.45f)
+            val tripStopIds = parser.parseStopIdsForTripIds(zipFile, trips.map { it.tripId }.toSet())
+            val relevantStopIds = tripStopIds.intersect(regionStopIds)
+            if (relevantStopIds.isEmpty()) return@withContext GtfsStaticData()
+
+            // find routes that actually serve region stops
+            onProgress?.invoke("mapping", 0.60f)
+            val tripIdsServingRegion = HashSet<String>()
+            ZipFile(zipFile).use { zip ->
+                val entry = zip.entries().asSequence().firstOrNull { it.name.substringAfterLast('/').equals("stop_times.txt", ignoreCase = true) }
+                if (entry != null) {
+                    zip.getInputStream(entry).bufferedReader(Charsets.UTF_8).use { reader ->
+                        val header = reader.readLine() ?: return@use
+                        val headers = parseCsvHeader(header.removePrefix("\uFEFF"))
+                        val tripIdx = headers.indexOf("trip_id")
+                        val stopIdx = headers.indexOf("stop_id")
+                        if (tripIdx >= 0 && stopIdx >= 0) {
+                            reader.lineSequence().forEach { line ->
+                                if (line.isNotEmpty()) {
+                                    val cols = parseCsvLineFast(line)
+                                    val stopId = cols.getOrElse(stopIdx) { "" }
+                                    if (stopId in relevantStopIds) {
+                                        cols.getOrElse(tripIdx) { "" }.takeIf { it.isNotEmpty() }?.let { tripIdsServingRegion.add(it) }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            val selectedTrips = trips.filter { it.tripId in tripIdsServingRegion }
+            val selectedRouteIds = selectedTrips.map { it.routeId }.toSet()
+            if (selectedRouteIds.isEmpty()) return@withContext GtfsStaticData()
+
+            onProgress?.invoke("subset", 0.75f)
+            val data = parser.parse(zipFile, selectedRouteIds) { stage, frac ->
+                val mapped = 0.75f + (frac * 0.25f)
+                onProgress?.invoke(stage, mapped)
+            }
+            // keep only stops in region for performance
+            val regionStops = data.stops.filter { s -> s.lat != null && s.lon != null && regionStopIds.contains(s.stopId) }
+            data.copy(stops = regionStops)
         } catch (e: Exception) { Timber.e(e, "GTFS static parse error"); GtfsStaticData() }
     }
 
     suspend fun syncSource(source: String, url: String, cacheFile: File, onProgress: ((bytesRead: Long, totalBytes: Long) -> Unit)? = null, onParsing: ((stage: String, fraction: Float) -> Unit)? = null): GtfsStaticData = withContext(Dispatchers.IO) {
         val file = downloadIfNeeded(url, cacheFile, onProgress) ?: return@withContext GtfsStaticData()
         onParsing?.invoke("start", 0f)
-        val data = loadLine42Subset(file, onParsing)
+        val data = loadRegionSubset(source, file, onParsing)
         dao?.replaceSource(
             source,
             data.routes.map { RouteEntity(it.routeId, it.agencyId, it.shortName, it.longName, it.type, source) },
@@ -97,9 +161,33 @@ class GtfsStaticRepository(
         data
     }
 
-    suspend fun getLine42Stops(): List<StopEntity> = withContext(Dispatchers.IO) {
+    suspend fun getStopsForRegion(): List<StopEntity> = withContext(Dispatchers.IO) {
         val dao = dao ?: return@withContext emptyList()
-        val routeIds = dao.routesByShortName("42").map { it.routeId }
-        if (routeIds.isEmpty()) emptyList() else dao.stopsForRoutes(routeIds)
+        dao.allStops().filter { s ->
+            val lat = s.lat ?: return@filter false
+            val lon = s.lon ?: return@filter false
+            RegionTransitFilter.inServiceArea(lat, lon)
+        }
+    }
+
+    private fun parseCsvHeader(line: String): List<String> = parseCsvLineFast(line).map { it.trim() }
+
+    private fun parseCsvLineFast(line: String): List<String> {
+        val out = ArrayList<String>(8)
+        val cur = StringBuilder()
+        var inQuotes = false
+        var i = 0
+        while (i < line.length) {
+            val c = line[i]
+            when {
+                c == '"' && inQuotes && i + 1 < line.length && line[i + 1] == '"' -> { cur.append('"'); i++ }
+                c == '"' -> inQuotes = !inQuotes
+                c == ',' && !inQuotes -> { out.add(cur.toString()); cur.setLength(0) }
+                else -> cur.append(c)
+            }
+            i++
+        }
+        out.add(cur.toString())
+        return out
     }
 }

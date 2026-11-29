@@ -4,7 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.dda.livetransit.BuildConfig
-import com.dda.livetransit.core.transit.filter.Line42Filter
+import com.dda.livetransit.core.transit.filter.RegionTransitFilter
 import com.dda.livetransit.core.transit.model.FeedStatus
 import com.dda.livetransit.core.transit.model.TransitAlert
 import com.dda.livetransit.core.transit.model.TransitVehicle
@@ -37,7 +37,7 @@ data class LiveMapUiState(
     val selectedVehicleId: String? = null,
     val followSelected: Boolean = false,
     val alarmVehicleId: String? = null,
-    val lineFilter: String? = "42",
+    val lineFilter: String? = null,
     val lastUpdateEpochSeconds: Long? = null,
     val routeShapes: List<List<Pair<Double, Double>>> = emptyList(),
     val staticStops: List<StaticStop> = emptyList(),
@@ -77,20 +77,36 @@ class LiveMapViewModel @Inject constructor(
         }
     }
 
-    fun loadStaticOverlay() {
+    fun loadStaticOverlay(lineFilter: String? = _uiState.value.lineFilter) {
         viewModelScope.launch {
             runCatching {
-                val routeIds = staticDao.routesByShortName("42").map { it.routeId }
-                if (routeIds.isEmpty()) return@runCatching
-                val stops = staticDao.stopsForRoutes(routeIds).mapNotNull { s ->
+                val filter = lineFilter?.trim()?.takeIf { it.isNotBlank() }
+                val routeIds = if (filter != null) {
+                    val q = filter.lowercase()
+                    staticDao.allRoutes().filter { r ->
+                        r.shortName?.lowercase() == q || r.shortName?.lowercase()?.contains(q) == true || r.longName?.lowercase()?.contains(q) == true
+                    }.map { it.routeId }
+                } else emptyList()
+
+                val stops = if (routeIds.isNotEmpty()) {
+                    staticDao.stopsForRoutes(routeIds)
+                } else {
+                    staticDao.allStopsLimited(3000)
+                }.mapNotNull { s ->
                     val lat = s.lat ?: return@mapNotNull null
                     val lon = s.lon ?: return@mapNotNull null
+                    if (!RegionTransitFilter.inServiceArea(lat, lon)) return@mapNotNull null
                     StaticStop(s.name ?: s.stopId, lat, lon)
-                }.distinctBy { "${it.lat},${it.lon}" }
-                val shapes = staticDao.shapesForRoutes(routeIds)
-                    .groupBy { it.shapeId }
-                    .map { (_, pts) -> pts.sortedBy { it.sequence }.map { it.lat to it.lon } }
-                    .filter { it.size >= 2 }
+                }.distinctBy { "${it.lat},${it.lon}" }.take(1500)
+
+                val shapes = if (routeIds.isNotEmpty()) {
+                    staticDao.shapesForRoutes(routeIds)
+                        .groupBy { it.shapeId }
+                        .map { (_, pts) -> pts.sortedBy { it.sequence }.map { it.lat to it.lon } }
+                        .filter { it.size >= 2 }
+                        .take(60)
+                } else emptyList()
+
                 _uiState.value = _uiState.value.copy(routeShapes = shapes, staticStops = stops)
             }
         }
@@ -128,12 +144,12 @@ class LiveMapViewModel @Inject constructor(
                 allAlerts += repository.fetchAlerts("$backend/api/v1/feeds/delijn/alerts", "DeLijn")
             }
             val filter = _uiState.value.lineFilter?.trim()
+            val inRegion = RegionTransitFilter.filter(allVehicles)
             val filtered = when {
-                filter.isNullOrBlank() -> allVehicles
-                filter == "42" -> Line42Filter.filter(allVehicles)
-                else -> allVehicles.filter { v ->
+                filter.isNullOrBlank() -> inRegion
+                else -> inRegion.filter { v ->
                     val f = filter.lowercase()
-                    v.lineNumber?.lowercase() == f || v.routeId?.lowercase()?.contains(f) == true
+                    v.lineNumber?.lowercase() == f || v.routeId?.lowercase()?.contains(f) == true || v.destination?.lowercase()?.contains(f) == true
                 }
             }
             var alarmId = _uiState.value.alarmVehicleId
@@ -188,6 +204,7 @@ class LiveMapViewModel @Inject constructor(
 
     fun setLineFilter(filter: String?) {
         _uiState.value = _uiState.value.copy(lineFilter = filter)
+        loadStaticOverlay(filter)
         refresh()
     }
 

@@ -15,7 +15,7 @@
     <string name="stop_follow">Stop volgen</string>
     <string name="bus_alarm">Busalarm</string>
     <string name="alarm_off">Alarm uit</string>
-    <string name="line_42">Lijn 42</string>
+    <string name="line_42">Alle lijnen</string>
     <string name="all_vehicles">Alle voertuigen</string>
     <string name="status_live_gps">Actuele GPS</string>
     <string name="status_estimated">Geschat</string>
@@ -25,7 +25,7 @@
     <string name="no_departures">Geen realtime vertrektijden gevonden.</string>
     <string name="history_retention">Historie-retentie</string>
     <string name="offline_banner">Geen actuele verbinding - getoonde data kan verouderd zijn.</string>
-    <string name="sync_static">Sync lijn 42 static data</string>
+    <string name="sync_static">Sync regionale static data</string>
     <string name="loading">Laden...</string>
     <string name="vehicles_count">Voertuigen: %1$d</string>
     <string name="outdated"> (verouderd)</string>
