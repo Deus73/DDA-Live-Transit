@@ -14,18 +14,25 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import timber.log.Timber
 import java.io.File
+import java.util.concurrent.TimeUnit
 
 class GtfsStaticRepository(
     private val client: OkHttpClient,
     private val dao: StaticDao? = null,
     private val parser: GtfsStaticParser = GtfsStaticParser(),
 ) {
+    private val downloadClient: OkHttpClient = client.newBuilder()
+        .readTimeout(5, TimeUnit.MINUTES)
+        .writeTimeout(5, TimeUnit.MINUTES)
+        .callTimeout(0, TimeUnit.MILLISECONDS)
+        .build()
+
     suspend fun downloadIfNeeded(url: String, cacheFile: File): File? = withContext(Dispatchers.IO) {
         try {
             if (cacheFile.exists() && cacheFile.length() > 0) return@withContext cacheFile
             cacheFile.parentFile?.mkdirs()
             val req = Request.Builder().url(url).header("User-Agent", "DDA-Live-Transit/1.0").build()
-            client.newCall(req).execute().use { resp ->
+            downloadClient.newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful) { Timber.w("GTFS static download failed: ${resp.code} $url"); return@withContext null }
                 val tmp = File(cacheFile.parentFile, cacheFile.name + ".tmp")
                 resp.body?.byteStream()?.use { input -> tmp.outputStream().use { out -> input.copyTo(out) } }

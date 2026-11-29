@@ -21,4 +21,6 @@ class Line42FilterTest {
     @Test fun rejectsOtherLineInCorridor() { assertFalse(Line42Filter.isLine42(vehicle("41", 51.31, 3.22))) }
     @Test fun rejectsLine42FarAway() { assertFalse(Line42Filter.isLine42(vehicle("42", 52.37, 4.89, operator = "Unknown"))) }
     @Test fun acceptsAllowedOperatorEvenIfCoordsMissing() { assertTrue(Line42Filter.isLine42(vehicle("42", null, null, operator = "OVapi-NL"))) }
+    @Test fun acceptsN42Variant() { assertTrue(Line42Filter.isLine42(vehicle("N42", 51.31, 3.22))) }
+    @Test fun rejectsNon42Route() { assertFalse(Line42Filter.isLine42(vehicle("142", 51.31, 3.22))) }
 }
