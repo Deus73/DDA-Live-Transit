@@ -31,6 +31,7 @@ class SettingsViewModel @Inject constructor(
 
     fun setRefreshSeconds(value: Int) { viewModelScope.launch { repo.setRefreshSeconds(value) } }
     fun setBackendBaseUrl(value: String) { viewModelScope.launch { repo.setBackendBaseUrl(value) } }
+    fun setHistoryRetentionHours(value: Int) { viewModelScope.launch { repo.setHistoryRetentionHours(value) } }
 
     fun syncLine42Static() {
         viewModelScope.launch {

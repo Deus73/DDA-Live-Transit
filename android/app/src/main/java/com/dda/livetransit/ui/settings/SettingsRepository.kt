@@ -16,6 +16,7 @@ private val Context.settingsDataStore by preferencesDataStore("dda_settings")
 data class AppSettings(
     val refreshSeconds: Int = 15,
     val backendBaseUrl: String = "",
+    val historyRetentionHours: Int = 6,
 )
 
 @Singleton
@@ -24,11 +25,13 @@ class SettingsRepository @Inject constructor(
 ) {
     private val refreshKey = intPreferencesKey("refresh_seconds")
     private val backendKey = stringPreferencesKey("backend_base_url")
+    private val retentionKey = intPreferencesKey("history_retention_hours")
 
     val settings: Flow<AppSettings> = context.settingsDataStore.data.map { p ->
         AppSettings(
             refreshSeconds = p[refreshKey] ?: 15,
             backendBaseUrl = p[backendKey] ?: "",
+            historyRetentionHours = p[retentionKey] ?: 6,
         )
     }
 
@@ -38,5 +41,9 @@ class SettingsRepository @Inject constructor(
 
     suspend fun setBackendBaseUrl(value: String) {
         context.settingsDataStore.edit { it[backendKey] = value.trim() }
+    }
+
+    suspend fun setHistoryRetentionHours(value: Int) {
+        context.settingsDataStore.edit { it[retentionKey] = value.coerceIn(1, 24) }
     }
 }

@@ -47,6 +47,8 @@ import org.maplibre.android.MapLibre
 import org.maplibre.android.annotations.IconFactory
 import org.maplibre.android.annotations.Marker
 import org.maplibre.android.annotations.MarkerOptions
+import org.maplibre.android.annotations.Polyline
+import org.maplibre.android.annotations.PolylineOptions
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
@@ -88,6 +90,8 @@ fun LiveMapScreen(
             vehicles = state.vehicles,
             selectedId = state.selectedVehicleId,
             followSelected = state.followSelected,
+            routeShapes = state.routeShapes,
+            staticStops = state.staticStops,
             onSelect = viewModel::selectVehicle,
         )
 
@@ -135,7 +139,8 @@ private fun StatusCard(state: LiveMapUiState) {
             val ts = state.lastUpdateEpochSeconds
             if (ts != null) {
                 val fmt = SimpleDateFormat("HH:mm:ss", Locale.getDefault())
-                Text("Update: ${fmt.format(Date(ts * 1000))}", style = MaterialTheme.typography.bodySmall)
+                val age = (System.currentTimeMillis() / 1000) - ts
+                Text("Update: ${fmt.format(Date(ts * 1000))}${if (age > 90) " (verouderd)" else ""}", style = MaterialTheme.typography.bodySmall, color = if (age > 90) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
             }
             state.feedStatuses.forEach { s ->
                 Text("${s.source}: ${if (s.ok) "✓ ${s.vehicleCount}" else "✗"}", style = MaterialTheme.typography.bodySmall)
@@ -181,12 +186,16 @@ private fun TransitMap(
     vehicles: List<TransitVehicle>,
     selectedId: String?,
     followSelected: Boolean,
+    routeShapes: List<List<Pair<Double, Double>>>,
+    staticStops: List<StaticStop>,
     onSelect: (String?) -> Unit,
 ) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var mapLibreMap by remember { mutableStateOf<MapLibreMap?>(null) }
     val markers = remember { mutableMapOf<String, Marker>() }
+    val shapeLines = remember { mutableListOf<Polyline>() }
+    val stopMarkers = remember { mutableListOf<Marker>() }
 
     val mapView = remember {
         MapLibre.getInstance(context)
@@ -223,6 +232,25 @@ private fun TransitMap(
         onDispose {
             lifecycle.removeObserver(observer)
             mapView.onDestroy()
+        }
+    }
+
+    LaunchedEffect(routeShapes, staticStops, mapLibreMap) {
+        val map = mapLibreMap ?: return@LaunchedEffect
+        shapeLines.forEach { map.removePolyline(it) }
+        shapeLines.clear()
+        stopMarkers.forEach { map.removeMarker(it) }
+        stopMarkers.clear()
+        val iconFactory = IconFactory.getInstance(context)
+        routeShapes.forEach { pts ->
+            val opts = PolylineOptions().width(4f).color(Color.parseColor("#1976D2"))
+            pts.forEach { (lat, lon) -> opts.add(LatLng(lat, lon)) }
+            map.addPolyline(opts)?.let { shapeLines.add(it) }
+        }
+        staticStops.take(120).forEach { s ->
+            val icon = iconFactory.fromBitmap(markerBitmap(context, "•", Color.parseColor("#455A64")))
+            val m = map.addMarker(MarkerOptions().position(LatLng(s.lat, s.lon)).title(s.name).icon(icon))
+            stopMarkers.add(m)
         }
     }
 

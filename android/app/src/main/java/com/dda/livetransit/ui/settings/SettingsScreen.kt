@@ -46,6 +46,12 @@ fun SettingsScreen(
                 )
             }
         }
+        Text("Historie-retentie", style = MaterialTheme.typography.titleSmall)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(1, 6, 12, 24).forEach { h ->
+                AssistChip(onClick = { viewModel.setHistoryRetentionHours(h) }, label = { Text("${h}u${if (settings.historyRetentionHours == h) " ✓" else ""}") })
+            }
+        }
         OutlinedTextField(
             value = backendDraft,
             onValueChange = {

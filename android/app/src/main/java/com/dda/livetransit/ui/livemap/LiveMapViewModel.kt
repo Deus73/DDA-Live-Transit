@@ -9,6 +9,7 @@ import com.dda.livetransit.core.transit.model.FeedStatus
 import com.dda.livetransit.core.transit.model.TransitAlert
 import com.dda.livetransit.core.transit.model.TransitVehicle
 import com.dda.livetransit.core.transit.repository.TransitRepository
+import com.dda.livetransit.core.transit.staticdb.StaticDao
 import com.dda.livetransit.ui.settings.AppSettings
 import com.dda.livetransit.ui.alerts.NotificationHelper
 import com.dda.livetransit.ui.history.HistoryPoint
@@ -24,6 +25,8 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+data class StaticStop(val name: String, val lat: Double, val lon: Double)
+
 data class LiveMapUiState(
     val vehicles: List<TransitVehicle> = emptyList(),
     val alerts: List<TransitAlert> = emptyList(),
@@ -35,6 +38,8 @@ data class LiveMapUiState(
     val alarmVehicleId: String? = null,
     val lineFilter: String? = "42",
     val lastUpdateEpochSeconds: Long? = null,
+    val routeShapes: List<List<Pair<Double, Double>>> = emptyList(),
+    val staticStops: List<StaticStop> = emptyList(),
 )
 
 @HiltViewModel
@@ -43,6 +48,7 @@ class LiveMapViewModel @Inject constructor(
     private val repository: TransitRepository,
     private val settingsRepository: SettingsRepository,
     private val historyRepository: HistoryRepository,
+    private val staticDao: StaticDao,
 ) : AndroidViewModel(application) {
 
     private val _uiState = MutableStateFlow(LiveMapUiState(loading = true))
@@ -52,6 +58,7 @@ class LiveMapViewModel @Inject constructor(
     @Volatile private var currentSettings: AppSettings = AppSettings()
 
     init {
+        loadStaticOverlay()
         viewModelScope.launch {
             var first = true
             settingsRepository.settings.collect { s ->
@@ -59,6 +66,25 @@ class LiveMapViewModel @Inject constructor(
                 currentSettings = s
                 if (changed) startPolling((s.refreshSeconds.coerceIn(5, 60) * 1000L))
                 first = false
+            }
+        }
+    }
+
+    fun loadStaticOverlay() {
+        viewModelScope.launch {
+            runCatching {
+                val routeIds = staticDao.routesByShortName("42").map { it.routeId }
+                if (routeIds.isEmpty()) return@runCatching
+                val stops = staticDao.stopsForRoutes(routeIds).mapNotNull { s ->
+                    val lat = s.lat ?: return@mapNotNull null
+                    val lon = s.lon ?: return@mapNotNull null
+                    StaticStop(s.name ?: s.stopId, lat, lon)
+                }.distinctBy { "${it.lat},${it.lon}" }
+                val shapes = staticDao.shapesForRoutes(routeIds)
+                    .groupBy { it.shapeId }
+                    .map { (_, pts) -> pts.sortedBy { it.sequence }.map { it.lat to it.lon } }
+                    .filter { it.size >= 2 }
+                _uiState.value = _uiState.value.copy(routeShapes = shapes, staticStops = stops)
             }
         }
     }
@@ -115,7 +141,7 @@ class LiveMapViewModel @Inject constructor(
                 val lon = v.longitude ?: return@mapNotNull null
                 HistoryPoint(ts = v.lastUpdateEpochSeconds ?: nowTs, vehicleId = v.id, line = v.lineNumber, lat = lat, lon = lon, source = v.operator)
             }
-            if (historyPoints.isNotEmpty()) runCatching { historyRepository.append(historyPoints) }
+            if (historyPoints.isNotEmpty()) runCatching { historyRepository.append(historyPoints, currentSettings.historyRetentionHours) }
             _uiState.value = _uiState.value.copy(
                 vehicles = filtered,
                 alerts = allAlerts,
