@@ -40,6 +40,8 @@ data class LiveMapUiState(
     val lastUpdateEpochSeconds: Long? = null,
     val routeShapes: List<List<Pair<Double, Double>>> = emptyList(),
     val staticStops: List<StaticStop> = emptyList(),
+    val useSatellite: Boolean = false,
+    val use3D: Boolean = false,
 )
 
 @HiltViewModel
@@ -56,6 +58,7 @@ class LiveMapViewModel @Inject constructor(
 
     private var pollJob: Job? = null
     @Volatile private var currentSettings: AppSettings = AppSettings()
+    @Volatile private var backoffMs: Long = 0L
 
     init {
         loadStaticOverlay()
@@ -94,7 +97,9 @@ class LiveMapViewModel @Inject constructor(
         pollJob = viewModelScope.launch {
             while (isActive) {
                 refresh()
-                delay(intervalMs)
+                val allFailed = _uiState.value.feedStatuses.isNotEmpty() && _uiState.value.feedStatuses.none { it.ok }
+                backoffMs = if (allFailed) (if (backoffMs == 0L) intervalMs else (backoffMs * 2).coerceAtMost(120_000L)) else 0L
+                delay(intervalMs + backoffMs)
             }
         }
     }
@@ -172,6 +177,9 @@ class LiveMapViewModel @Inject constructor(
         _uiState.value = _uiState.value.copy(lineFilter = filter)
         refresh()
     }
+
+    fun toggleSatellite() { _uiState.value = _uiState.value.copy(useSatellite = !_uiState.value.useSatellite) }
+    fun toggle3D() { _uiState.value = _uiState.value.copy(use3D = !_uiState.value.use3D) }
 
     private fun dedupeVehicles(vehicles: List<TransitVehicle>): List<TransitVehicle> {
         val byKey = LinkedHashMap<String, TransitVehicle>()

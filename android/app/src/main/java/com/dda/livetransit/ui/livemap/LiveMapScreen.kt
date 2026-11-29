@@ -77,6 +77,24 @@ private const val OSM_RASTER_STYLE = """
 }
 """
 
+private const val SATELLITE_RASTER_STYLE = """
+{
+  "version": 8,
+  "name": "Satellite",
+  "sources": {
+    "sat": {
+      "type": "raster",
+      "tiles": ["https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],
+      "tileSize": 256,
+      "attribution": "Tiles © Esri"
+    }
+  },
+  "layers": [
+    { "id": "sat", "type": "raster", "source": "sat" }
+  ]
+}
+"""
+
 @Composable
 fun LiveMapScreen(
     modifier: Modifier = Modifier,
@@ -92,6 +110,8 @@ fun LiveMapScreen(
             followSelected = state.followSelected,
             routeShapes = state.routeShapes,
             staticStops = state.staticStops,
+            useSatellite = state.useSatellite,
+            use3D = state.use3D,
             onSelect = viewModel::selectVehicle,
         )
 
@@ -103,6 +123,8 @@ fun LiveMapScreen(
                     onClick = { viewModel.setLineFilter(if (state.lineFilter == "42") null else "42") },
                     label = { Text(if (state.lineFilter == "42") "Lijn 42" else "Alle") }
                 )
+                AssistChip(onClick = { viewModel.toggleSatellite() }, label = { Text(if (state.useSatellite) "Sat ✓" else "Sat") })
+                AssistChip(onClick = { viewModel.toggle3D() }, label = { Text(if (state.use3D) "3D ✓" else "3D") })
             }
             OutlinedTextField(
                 value = state.lineFilter ?: "",
@@ -191,6 +213,8 @@ private fun TransitMap(
     followSelected: Boolean,
     routeShapes: List<List<Pair<Double, Double>>>,
     staticStops: List<StaticStop>,
+    useSatellite: Boolean,
+    use3D: Boolean,
     onSelect: (String?) -> Unit,
 ) {
     val context = LocalContext.current
@@ -199,6 +223,7 @@ private fun TransitMap(
     val markers = remember { mutableMapOf<String, Marker>() }
     val shapeLines = remember { mutableListOf<Polyline>() }
     val stopMarkers = remember { mutableListOf<Marker>() }
+    var styleGen by remember { mutableStateOf(0) }
 
     val mapView = remember {
         MapLibre.getInstance(context)
@@ -238,7 +263,16 @@ private fun TransitMap(
         }
     }
 
-    LaunchedEffect(routeShapes, staticStops, mapLibreMap) {
+    LaunchedEffect(useSatellite, use3D, mapLibreMap) {
+        val map = mapLibreMap ?: return@LaunchedEffect
+        map.setStyle(Style.Builder().fromJson(if (useSatellite) SATELLITE_RASTER_STYLE else OSM_RASTER_STYLE)) {
+            markers.clear(); shapeLines.clear(); stopMarkers.clear()
+            styleGen++
+        }
+        map.cameraPosition = CameraPosition.Builder(map.cameraPosition).tilt(if (use3D) 45.0 else 0.0).build()
+    }
+
+    LaunchedEffect(routeShapes, staticStops, mapLibreMap, styleGen) {
         val map = mapLibreMap ?: return@LaunchedEffect
         shapeLines.forEach { map.removePolyline(it) }
         shapeLines.clear()
@@ -258,7 +292,7 @@ private fun TransitMap(
     }
 
     val selectedVehicle = vehicles.firstOrNull { it.id == selectedId }
-    LaunchedEffect(vehicles, selectedId, followSelected, selectedVehicle?.latitude, selectedVehicle?.longitude, mapLibreMap) {
+    LaunchedEffect(vehicles, selectedId, followSelected, selectedVehicle?.latitude, selectedVehicle?.longitude, mapLibreMap, styleGen) {
         val map = mapLibreMap ?: return@LaunchedEffect
         markers.values.toList().forEach { map.removeMarker(it) }
         markers.clear()
