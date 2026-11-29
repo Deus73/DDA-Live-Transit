@@ -18,7 +18,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.dda.livetransit.R
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
@@ -26,8 +28,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 fun FavoritesScreen(modifier: Modifier = Modifier, vm: FavoritesViewModel = hiltViewModel()) {
     val favs by vm.favorites.collectAsStateWithLifecycle()
     Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Favorieten", style = MaterialTheme.typography.headlineMedium)
-        if (favs.isEmpty()) Text("Nog geen favorieten. Gebruik de ster op Haltes of Lijnen.", style = MaterialTheme.typography.bodySmall)
+        Text(stringResource(R.string.favorites_title), style = MaterialTheme.typography.headlineMedium)
+        if (favs.isEmpty()) Text(stringResource(R.string.no_favorites), style = MaterialTheme.typography.bodySmall)
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(favs.toList(), key = { it }) { f ->
                 Card(Modifier.fillMaxWidth()) {

@@ -37,7 +37,7 @@
 
 ## Phase 4 - UI/Performance/i18n
 - [~] Dark/light, 2D/3D, layers, clustering (sat/3D, clustering-lite, GeoJson layers done; full style polish pending)
-- [~] i18n nl/en/fr/de (resource files present; full hardcoded-string externalization pending)
+- [~] i18n nl/en/fr/de (most UI strings externalized; remaining minor format/symbol strings pending)
 - [~] Dashboard/status panels
 - [~] Performance tuning (parsing, DB, rendering, network)
 

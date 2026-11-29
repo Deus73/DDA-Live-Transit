@@ -34,7 +34,7 @@ fun StopsScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val favorites by viewModel.favorites.collectAsStateWithLifecycle()
     Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Haltes", style = MaterialTheme.typography.headlineMedium)
+        Text(stringResource(R.string.stops_title), style = MaterialTheme.typography.headlineMedium)
         OutlinedTextField(
             value = state.query,
             onValueChange = viewModel::setQuery,
@@ -45,14 +45,14 @@ fun StopsScreen(
         state.selectedStop?.let { stop ->
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Vertrektijden: ${stop.name ?: stop.stopId}", style = MaterialTheme.typography.titleMedium)
-                    if (state.departuresLoading) Text("Laden...")
+                    Text(stringResource(R.string.departures_for, stop.name ?: stop.stopId), style = MaterialTheme.typography.titleMedium)
+                    if (state.departuresLoading) Text(stringResource(R.string.loading))
                     state.departuresMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                     state.departures.take(8).forEach { d ->
                         val t = d.expectedTime?.takeLast(8)?.take(5) ?: d.plannedTime?.takeLast(8)?.take(5) ?: "?"
                         val delay = d.delaySeconds?.let { if (it > 60) " +${it / 60}m" else if (it < -60) " ${it / 60}m" else "" } ?: ""
                         val status = if (d.cancelled) " GEANNULEERD" else delay
-                        Text("Lijn ${d.line} → ${d.destination}  $t$status", style = MaterialTheme.typography.bodySmall)
+                        Text(stringResource(R.string.departure_line, d.line, d.destination, t, status), style = MaterialTheme.typography.bodySmall)
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         androidx.compose.material3.TextButton(onClick = { viewModel.loadDepartures(stop) }) { Text(stringResource(R.string.refresh_btn)) }
@@ -70,9 +70,9 @@ fun StopsScreen(
                     Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Column(Modifier.weight(1f)) {
                             Text(stop.name ?: stop.stopId, style = MaterialTheme.typography.titleSmall)
-                            Text("ID: ${stop.stopId}", style = MaterialTheme.typography.bodySmall)
-                            Text("Locatie: ${stop.lat?.let { "%.5f".format(it) } ?: "n/b"}, ${stop.lon?.let { "%.5f".format(it) } ?: "n/b"}", style = MaterialTheme.typography.bodySmall)
-                            Text("Bron: ${stop.source}", style = MaterialTheme.typography.bodySmall)
+                            Text(stringResource(R.string.stop_id_label, stop.stopId), style = MaterialTheme.typography.bodySmall)
+                            Text(stringResource(R.string.stop_location_label, stop.lat?.let { "%.5f".format(it) } ?: "n/b", stop.lon?.let { "%.5f".format(it) } ?: "n/b"), style = MaterialTheme.typography.bodySmall)
+                            Text(stringResource(R.string.stop_source_label, stop.source), style = MaterialTheme.typography.bodySmall)
                         }
                         IconButton(onClick = { viewModel.toggleFavorite(stop) }) {
                             Icon(if (isFav) Icons.Filled.Star else Icons.Outlined.StarBorder, contentDescription = "Favoriet")

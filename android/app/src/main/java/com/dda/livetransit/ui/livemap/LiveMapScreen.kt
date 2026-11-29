@@ -183,17 +183,17 @@ private fun StatusCard(state: LiveMapUiState) {
             if (ts != null) {
                 val fmt = SimpleDateFormat("HH:mm:ss", Locale.getDefault())
                 val age = (System.currentTimeMillis() / 1000) - ts
-                Text("Update: ${fmt.format(Date(ts * 1000))}${if (age > 90) stringResource(R.string.outdated) else ""}", style = MaterialTheme.typography.bodySmall, color = if (age > 90) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+                Text(stringResource(R.string.update_at, fmt.format(Date(ts * 1000)), if (age > 90) stringResource(R.string.outdated) else ""), style = MaterialTheme.typography.bodySmall, color = if (age > 90) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
             }
             if (state.feedStatuses.isNotEmpty() && state.feedStatuses.none { it.ok } && !state.loading) {
                 Text(stringResource(R.string.offline_data), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
             }
             state.feedStatuses.forEach { s ->
-                Text("${s.source}: ${if (s.ok) "✓ ${s.vehicleCount}" else "✗"}", style = MaterialTheme.typography.bodySmall)
+                Text(if (s.ok) stringResource(R.string.feed_status_ok, s.source, s.vehicleCount) else stringResource(R.string.feed_status_err, s.source), style = MaterialTheme.typography.bodySmall)
                 s.lastError?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, maxLines = 1) }
             }
             if (state.alerts.isNotEmpty()) {
-                Text("Meldingen: ${state.alerts.size}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                Text(stringResource(R.string.alerts_count, state.alerts.size), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
                 state.alerts.take(2).forEach { a ->
                     Text("• ${a.title}", style = MaterialTheme.typography.bodySmall, maxLines = 1)
                 }
@@ -206,14 +206,14 @@ private fun StatusCard(state: LiveMapUiState) {
 private fun VehicleDetailCard(vehicle: TransitVehicle, follow: Boolean, alarmSet: Boolean, onToggleFollow: () -> Unit, onToggleAlarm: () -> Unit, modifier: Modifier = Modifier) {
     Card(modifier = modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f))) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text("Lijn ${vehicle.lineNumber ?: "?"} • ${vehicle.operator}", style = MaterialTheme.typography.titleMedium)
-            Text("Voertuig: ${vehicle.id.substringAfter(':', vehicle.id)}")
-            Text("Rit/route: ${vehicle.tripId ?: vehicle.routeId ?: "n/b"}")
-            Text("Richting: ${vehicle.directionId?.let { if (it == 0) "Heen (0)" else "Terug (1)" } ?: vehicle.bearing?.let { "%.0f°".format(it) } ?: "n/b"}")
-            Text("Positie: ${vehicle.latitude?.let { "%.5f".format(it) } ?: "n/b"}, ${vehicle.longitude?.let { "%.5f".format(it) } ?: "n/b"}")
-            Text("Snelheid: ${vehicle.speedKmh?.let { "%.1f km/u".format(it) } ?: "n/b"}")
-            Text("Laatste update: ${vehicle.lastUpdateEpochSeconds?.let { SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date(it * 1000)) } ?: "n/b"}")
-            Text("Datakwaliteit: ${vehicle.positionType}", color = when (vehicle.positionType) {
+            Text(stringResource(R.string.vehicle_line_operator, vehicle.lineNumber ?: "?", vehicle.operator), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.vehicle_id_label, vehicle.id.substringAfter(':', vehicle.id)))
+            Text(stringResource(R.string.trip_route_label, vehicle.tripId ?: vehicle.routeId ?: "n/b"))
+            Text(stringResource(R.string.direction_label, vehicle.directionId?.let { if (it == 0) "Heen (0)" else "Terug (1)" } ?: vehicle.bearing?.let { "%.0f°".format(it) } ?: "n/b"))
+            Text(stringResource(R.string.position_label, vehicle.latitude?.let { "%.5f".format(it) } ?: "n/b", vehicle.longitude?.let { "%.5f".format(it) } ?: "n/b"))
+            Text(stringResource(R.string.speed_label, vehicle.speedKmh?.let { "%.1f km/u".format(it) } ?: "n/b"))
+            Text(stringResource(R.string.last_update_label, vehicle.lastUpdateEpochSeconds?.let { SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date(it * 1000)) } ?: "n/b"))
+            Text(stringResource(R.string.data_quality_label, vehicle.positionType.toString()), color = when (vehicle.positionType) {
                 PositionType.LIVE_GPS -> MaterialTheme.colorScheme.tertiary
                 PositionType.ESTIMATED -> MaterialTheme.colorScheme.secondary
                 PositionType.STALE -> MaterialTheme.colorScheme.outline

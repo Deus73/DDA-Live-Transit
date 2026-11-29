@@ -23,9 +23,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import com.dda.livetransit.R
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.Manifest
@@ -45,8 +47,8 @@ fun SettingsScreen(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("Instellingen", style = MaterialTheme.typography.headlineMedium)
-        Text("Verversingsinterval", style = MaterialTheme.typography.titleSmall)
+        Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.headlineMedium)
+        Text(stringResource(R.string.refresh_interval), style = MaterialTheme.typography.titleSmall)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(5, 10, 15, 30, 60).forEach { sec ->
                 AssistChip(
@@ -55,7 +57,7 @@ fun SettingsScreen(
                 )
             }
         }
-        Text("Historie-retentie", style = MaterialTheme.typography.titleSmall)
+        Text(stringResource(R.string.history_retention), style = MaterialTheme.typography.titleSmall)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(1, 6, 12, 24).forEach { h ->
                 AssistChip(onClick = { viewModel.setHistoryRetentionHours(h) }, label = { Text("${h}u${if (settings.historyRetentionHours == h) " ✓" else ""}") })
@@ -68,8 +70,8 @@ fun SettingsScreen(
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f)) {
-                Text("Locatie", style = MaterialTheme.typography.titleSmall)
-                Text("Toon mijn locatie op de kaart (optioneel).", style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.location), style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(R.string.location_desc), style = MaterialTheme.typography.bodySmall)
             }
             Switch(checked = settings.locationEnabled, onCheckedChange = { enabled ->
                 if (enabled) {
@@ -88,8 +90,8 @@ fun SettingsScreen(
                 backendDraft = it
                 viewModel.setBackendBaseUrl(it)
             },
-            label = { Text("Backend base URL (optioneel)") },
-            placeholder = { Text("http://10.0.2.2:3000") },
+            label = { Text(stringResource(R.string.backend_url_label)) },
+            placeholder = { Text(stringResource(R.string.backend_url_hint)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
@@ -98,8 +100,8 @@ fun SettingsScreen(
             style = MaterialTheme.typography.bodySmall
         )
 
-        Text("GTFS Static (Chunk 2)", style = MaterialTheme.typography.titleSmall)
-        Button(onClick = { viewModel.syncStaticData() }) { Text("Sync regionale static data") }
+        Text(stringResource(R.string.gtfs_static_title), style = MaterialTheme.typography.titleSmall)
+        Button(onClick = { viewModel.syncStaticData() }) { Text(stringResource(R.string.sync_regional_data)) }
         val progress = syncProgress
         if (progress != null) {
             LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
@@ -108,7 +110,7 @@ fun SettingsScreen(
         }
         Text(syncStatus, style = MaterialTheme.typography.bodySmall)
 
-        Text("Databronnen: OVapi NL realtime actief; De Lijn via backend-proxy wanneer geconfigureerd.", style = MaterialTheme.typography.bodySmall)
-        Text("Locatie is optioneel. Geen advertenties/tracking.", style = MaterialTheme.typography.bodySmall)
+        Text(stringResource(R.string.data_sources_note), style = MaterialTheme.typography.bodySmall)
+        Text(stringResource(R.string.location_privacy_note), style = MaterialTheme.typography.bodySmall)
     }
 }

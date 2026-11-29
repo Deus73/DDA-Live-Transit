@@ -19,7 +19,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.dda.livetransit.R
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
@@ -29,7 +31,7 @@ fun RoutesScreen(modifier: Modifier = Modifier, viewModel: RoutesViewModel = hil
     val msg by viewModel.msg.collectAsStateWithLifecycle()
     val favorites by viewModel.favorites.collectAsStateWithLifecycle()
     Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Lijnen / Routes", style = MaterialTheme.typography.headlineMedium)
+        Text(stringResource(R.string.routes_title), style = MaterialTheme.typography.headlineMedium)
         msg?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(routes, key={ "${it.source}:${it.routeId}" }) { r ->
@@ -37,9 +39,9 @@ fun RoutesScreen(modifier: Modifier = Modifier, viewModel: RoutesViewModel = hil
                 val isFav = favKey in favorites
                 Card(onClick = { r.shortName?.let(onRouteSelected) }, modifier = Modifier.fillMaxWidth()) { Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Column(Modifier.weight(1f)) {
-                        Text("Lijn ${r.shortName ?: "?"} - ${r.longName ?: ""}", style = MaterialTheme.typography.titleSmall)
-                        Text("Route ID: ${r.routeId}", style = MaterialTheme.typography.bodySmall)
-                        Text("Agency: ${r.agencyId ?: "n/b"} | Bron: ${r.source}", style = MaterialTheme.typography.bodySmall)
+                        Text(stringResource(R.string.route_line_title, r.shortName ?: "?", r.longName ?: ""), style = MaterialTheme.typography.titleSmall)
+                        Text(stringResource(R.string.route_id_label, r.routeId), style = MaterialTheme.typography.bodySmall)
+                        Text(stringResource(R.string.route_agency_source, r.agencyId ?: "n/b", r.source), style = MaterialTheme.typography.bodySmall)
                     }
                     IconButton(onClick = { viewModel.toggleFavorite(r) }) { Icon(if (isFav) Icons.Filled.Star else Icons.Outlined.StarBorder, contentDescription = "Favoriet") }
                 } }
