@@ -19,7 +19,7 @@ object Line42Filter {
     fun isLine42(vehicle: TransitVehicle): Boolean {
         val line = vehicle.lineNumber?.trim()?.lowercase()
         val route = vehicle.routeId?.lowercase().orEmpty()
-        val lineMatch = line == "42" || route.endsWith(":42") || route.contains("line:42") || route.contains("route:42")
+        val lineMatch = line == "42" || line == "n42" || route.endsWith(":42") || route.endsWith(":n42") || route.contains("line:42") || route.contains("route:42")
         if (!lineMatch) return false
         val lat = vehicle.latitude
         val lon = vehicle.longitude

@@ -10,6 +10,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -30,6 +31,7 @@ fun SettingsScreen(
 ) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val syncStatus by viewModel.syncStatus.collectAsStateWithLifecycle()
+    val syncProgress by viewModel.syncProgress.collectAsStateWithLifecycle()
     var backendDraft by remember(settings.backendBaseUrl) { mutableStateOf(settings.backendBaseUrl) }
 
     Column(
@@ -70,6 +72,12 @@ fun SettingsScreen(
 
         Text("GTFS Static (Chunk 2)", style = MaterialTheme.typography.titleSmall)
         Button(onClick = { viewModel.syncLine42Static() }) { Text("Sync lijn 42 static data") }
+        val progress = syncProgress
+        if (progress != null) {
+            LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
+        } else if (syncStatus.startsWith("Bezig")) {
+            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+        }
         Text(syncStatus, style = MaterialTheme.typography.bodySmall)
 
         Text("Databronnen: OVapi NL realtime actief; De Lijn via backend-proxy wanneer geconfigureerd.", style = MaterialTheme.typography.bodySmall)

@@ -27,15 +27,31 @@ class GtfsStaticRepository(
         .callTimeout(0, TimeUnit.MILLISECONDS)
         .build()
 
-    suspend fun downloadIfNeeded(url: String, cacheFile: File): File? = withContext(Dispatchers.IO) {
+    suspend fun downloadIfNeeded(url: String, cacheFile: File, onProgress: ((bytesRead: Long, totalBytes: Long) -> Unit)? = null): File? = withContext(Dispatchers.IO) {
         try {
-            if (cacheFile.exists() && cacheFile.length() > 0) return@withContext cacheFile
+            if (cacheFile.exists() && cacheFile.length() > 0) {
+                onProgress?.invoke(cacheFile.length(), cacheFile.length())
+                return@withContext cacheFile
+            }
             cacheFile.parentFile?.mkdirs()
             val req = Request.Builder().url(url).header("User-Agent", "DDA-Live-Transit/1.0").build()
             downloadClient.newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful) { Timber.w("GTFS static download failed: ${resp.code} $url"); return@withContext null }
+                val total = resp.body?.contentLength() ?: -1L
                 val tmp = File(cacheFile.parentFile, cacheFile.name + ".tmp")
-                resp.body?.byteStream()?.use { input -> tmp.outputStream().use { out -> input.copyTo(out) } }
+                resp.body?.byteStream()?.use { input ->
+                    tmp.outputStream().use { out ->
+                        val buf = ByteArray(64 * 1024)
+                        var readTotal = 0L
+                        while (true) {
+                            val n = input.read(buf)
+                            if (n <= 0) break
+                            out.write(buf, 0, n)
+                            readTotal += n
+                            onProgress?.invoke(readTotal, total)
+                        }
+                    }
+                }
                 if (tmp.exists()) tmp.renameTo(cacheFile)
             }
             if (cacheFile.exists()) cacheFile else null
@@ -51,8 +67,8 @@ class GtfsStaticRepository(
         } catch (e: Exception) { Timber.e(e, "GTFS static parse error"); GtfsStaticData() }
     }
 
-    suspend fun syncSource(source: String, url: String, cacheFile: File): GtfsStaticData = withContext(Dispatchers.IO) {
-        val file = downloadIfNeeded(url, cacheFile) ?: return@withContext GtfsStaticData()
+    suspend fun syncSource(source: String, url: String, cacheFile: File, onProgress: ((bytesRead: Long, totalBytes: Long) -> Unit)? = null): GtfsStaticData = withContext(Dispatchers.IO) {
+        val file = downloadIfNeeded(url, cacheFile, onProgress) ?: return@withContext GtfsStaticData()
         val data = loadLine42Subset(file)
         dao?.replaceSource(
             source,
