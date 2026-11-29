@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DirectionsBus
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Settings
@@ -18,6 +19,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import com.dda.livetransit.ui.favorites.FavoritesScreen
+import com.dda.livetransit.ui.history.HistoryScreen
 import com.dda.livetransit.ui.livemap.LiveMapScreen
 import com.dda.livetransit.ui.routes.RoutesScreen
 import com.dda.livetransit.ui.screens.SimplePlaceholderScreen
@@ -27,8 +30,8 @@ import com.dda.livetransit.ui.stops.StopsScreen
 @Composable
 fun DdaApp() {
     var selectedTab by remember { mutableIntStateOf(0) }
-    val tabs = listOf("Live kaart", "Lijnen", "Haltes", "Favorieten", "Instellingen")
-    val icons = listOf(Icons.Default.Map, Icons.Default.DirectionsBus, Icons.Default.Place, Icons.Default.Favorite, Icons.Default.Settings)
+    val tabs = listOf("Live", "Lijnen", "Haltes", "Favorieten", "Historie", "Inst.")
+    val icons = listOf(Icons.Default.Map, Icons.Default.DirectionsBus, Icons.Default.Place, Icons.Default.Favorite, Icons.Default.History, Icons.Default.Settings)
 
     Scaffold(
         bottomBar = {
@@ -48,8 +51,9 @@ fun DdaApp() {
             0 -> LiveMapScreen(modifier = Modifier.padding(padding))
             1 -> RoutesScreen(modifier = Modifier.padding(padding))
             2 -> StopsScreen(modifier = Modifier.padding(padding))
-            3 -> SimplePlaceholderScreen("Favorieten", "Favoriete lijnen, haltes en routes.", modifier = Modifier.padding(padding))
-            4 -> SettingsScreen(modifier = Modifier.padding(padding))
+            3 -> FavoritesScreen(modifier = Modifier.padding(padding))
+            4 -> HistoryScreen(modifier = Modifier.padding(padding))
+            5 -> SettingsScreen(modifier = Modifier.padding(padding))
         }
     }
 }

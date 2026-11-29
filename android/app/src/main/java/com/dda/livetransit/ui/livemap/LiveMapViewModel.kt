@@ -11,6 +11,8 @@ import com.dda.livetransit.core.transit.model.TransitVehicle
 import com.dda.livetransit.core.transit.repository.TransitRepository
 import com.dda.livetransit.ui.settings.AppSettings
 import com.dda.livetransit.ui.alerts.NotificationHelper
+import com.dda.livetransit.ui.history.HistoryPoint
+import com.dda.livetransit.ui.history.HistoryRepository
 import com.dda.livetransit.ui.settings.SettingsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
@@ -40,6 +42,7 @@ class LiveMapViewModel @Inject constructor(
     private val application: Application,
     private val repository: TransitRepository,
     private val settingsRepository: SettingsRepository,
+    private val historyRepository: HistoryRepository,
 ) : AndroidViewModel(application) {
 
     private val _uiState = MutableStateFlow(LiveMapUiState(loading = true))
@@ -106,13 +109,20 @@ class LiveMapViewModel @Inject constructor(
                     alarmId = null
                 }
             }
+            val nowTs = System.currentTimeMillis() / 1000
+            val historyPoints = filtered.mapNotNull { v ->
+                val lat = v.latitude ?: return@mapNotNull null
+                val lon = v.longitude ?: return@mapNotNull null
+                HistoryPoint(ts = v.lastUpdateEpochSeconds ?: nowTs, vehicleId = v.id, line = v.lineNumber, lat = lat, lon = lon, source = v.operator)
+            }
+            if (historyPoints.isNotEmpty()) runCatching { historyRepository.append(historyPoints) }
             _uiState.value = _uiState.value.copy(
                 vehicles = filtered,
                 alerts = allAlerts,
                 feedStatuses = statuses,
                 loading = false,
                 error = statuses.firstOrNull { !it.ok }?.lastError,
-                lastUpdateEpochSeconds = System.currentTimeMillis() / 1000,
+                lastUpdateEpochSeconds = nowTs,
                 alarmVehicleId = alarmId,
             )
         }
