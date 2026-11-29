@@ -27,6 +27,7 @@ data class LiveMapUiState(
     val loading: Boolean = false,
     val error: String? = null,
     val selectedVehicleId: String? = null,
+    val followSelected: Boolean = false,
     val lineFilter: String? = "42",
     val lastUpdateEpochSeconds: Long? = null,
 )
@@ -105,7 +106,11 @@ class LiveMapViewModel @Inject constructor(
     }
 
     fun selectVehicle(vehicleId: String?) {
-        _uiState.value = _uiState.value.copy(selectedVehicleId = vehicleId)
+        _uiState.value = _uiState.value.copy(selectedVehicleId = vehicleId, followSelected = if (vehicleId == null) false else _uiState.value.followSelected)
+    }
+
+    fun toggleFollow() {
+        _uiState.value = _uiState.value.copy(followSelected = !_uiState.value.followSelected)
     }
 
     fun setLineFilter(filter: String?) {

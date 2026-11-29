@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FloatingActionButton
@@ -86,6 +87,7 @@ fun LiveMapScreen(
         TransitMap(
             vehicles = state.vehicles,
             selectedId = state.selectedVehicleId,
+            followSelected = state.followSelected,
             onSelect = viewModel::selectVehicle,
         )
 
@@ -115,6 +117,8 @@ fun LiveMapScreen(
         if (selected != null) {
             VehicleDetailCard(
                 vehicle = selected,
+                follow = state.followSelected,
+                onToggleFollow = viewModel::toggleFollow,
                 modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp)
             )
         }
@@ -146,7 +150,7 @@ private fun StatusCard(state: LiveMapUiState) {
 }
 
 @Composable
-private fun VehicleDetailCard(vehicle: TransitVehicle, modifier: Modifier = Modifier) {
+private fun VehicleDetailCard(vehicle: TransitVehicle, follow: Boolean, onToggleFollow: () -> Unit, modifier: Modifier = Modifier) {
     Card(modifier = modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f))) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text("Lijn ${vehicle.lineNumber ?: "?"} • ${vehicle.operator}", style = MaterialTheme.typography.titleMedium)
@@ -162,6 +166,7 @@ private fun VehicleDetailCard(vehicle: TransitVehicle, modifier: Modifier = Modi
                 PositionType.STALE -> MaterialTheme.colorScheme.outline
                 else -> MaterialTheme.colorScheme.error
             })
+            Button(onClick = onToggleFollow, modifier = Modifier.padding(top = 8.dp)) { Text(if (follow) "Stop volgen" else "Volg voertuig") }
         }
     }
 }
@@ -170,6 +175,7 @@ private fun VehicleDetailCard(vehicle: TransitVehicle, modifier: Modifier = Modi
 private fun TransitMap(
     vehicles: List<TransitVehicle>,
     selectedId: String?,
+    followSelected: Boolean,
     onSelect: (String?) -> Unit,
 ) {
     val context = LocalContext.current
@@ -215,7 +221,8 @@ private fun TransitMap(
         }
     }
 
-    LaunchedEffect(vehicles, selectedId, mapLibreMap) {
+    val selectedVehicle = vehicles.firstOrNull { it.id == selectedId }
+    LaunchedEffect(vehicles, selectedId, followSelected, selectedVehicle?.latitude, selectedVehicle?.longitude, mapLibreMap) {
         val map = mapLibreMap ?: return@LaunchedEffect
         markers.values.toList().forEach { map.removeMarker(it) }
         markers.clear()
