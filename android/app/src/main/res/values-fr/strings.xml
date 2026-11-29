@@ -26,4 +26,18 @@
     <string name="history_retention">Rétention historique</string>
     <string name="offline_banner">Pas de connexion actuelle - les données peuvent être obsolètes.</string>
     <string name="sync_static">Synchroniser données statiques ligne 42</string>
+    <string name="loading">Chargement...</string>
+    <string name="vehicles_count">Véhicules : %1$d</string>
+    <string name="outdated"> (obsolète)</string>
+    <string name="offline_data">Pas de connexion actuelle - les données peuvent être obsolètes.</string>
+    <string name="filter_line">Filtre ligne</string>
+    <string name="all">Toutes</string>
+    <string name="departures_title">Départs : %1$s</string>
+    <string name="refresh_btn">Actualiser</string>
+    <string name="close">Fermer</string>
+    <string name="no_departures_found">Aucun départ temps réel trouvé pour cet arrêt.</string>
+    <string name="search_stop">Rechercher un arrêt</string>
+    <string name="syncing">Synchronisation...</string>
+    <string name="location">Localisation</string>
+    <string name="location_desc">Afficher ma position sur la carte (optionnel).</string>
 </resources>

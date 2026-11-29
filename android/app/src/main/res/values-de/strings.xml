@@ -26,4 +26,18 @@
     <string name="history_retention">Verlauf-Aufbewahrung</string>
     <string name="offline_banner">Keine aktuelle Verbindung - angezeigte Daten können veraltet sein.</string>
     <string name="sync_static">Linie 42 statische Daten synchronisieren</string>
+    <string name="loading">Laden...</string>
+    <string name="vehicles_count">Fahrzeuge: %1$d</string>
+    <string name="outdated"> (veraltet)</string>
+    <string name="offline_data">Keine aktuelle Verbindung - Daten können veraltet sein.</string>
+    <string name="filter_line">Linienfilter</string>
+    <string name="all">Alle</string>
+    <string name="departures_title">Abfahrten: %1$s</string>
+    <string name="refresh_btn">Aktualisieren</string>
+    <string name="close">Schließen</string>
+    <string name="no_departures_found">Keine Echtzeit-Abfahrten für diese Haltestelle gefunden.</string>
+    <string name="search_stop">Haltestelle suchen</string>
+    <string name="syncing">Synchronisieren...</string>
+    <string name="location">Standort</string>
+    <string name="location_desc">Meinen Standort auf der Karte anzeigen (optional).</string>
 </resources>

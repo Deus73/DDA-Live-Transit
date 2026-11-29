@@ -26,4 +26,18 @@
     <string name="history_retention">Historie-retentie</string>
     <string name="offline_banner">Geen actuele verbinding - getoonde data kan verouderd zijn.</string>
     <string name="sync_static">Sync lijn 42 static data</string>
+    <string name="loading">Laden...</string>
+    <string name="vehicles_count">Voertuigen: %1$d</string>
+    <string name="outdated"> (verouderd)</string>
+    <string name="offline_data">Geen actuele verbinding - data kan verouderd zijn.</string>
+    <string name="filter_line">Lijnfilter</string>
+    <string name="all">Alle</string>
+    <string name="departures_title">Vertrektijden: %1$s</string>
+    <string name="refresh_btn">Ververs</string>
+    <string name="close">Sluit</string>
+    <string name="no_departures_found">Geen realtime vertrektijden gevonden voor deze halte.</string>
+    <string name="search_stop">Zoek halte</string>
+    <string name="syncing">Bezig met synchroniseren...</string>
+    <string name="location">Locatie</string>
+    <string name="location_desc">Toon mijn locatie op de kaart (optioneel).</string>
 </resources>

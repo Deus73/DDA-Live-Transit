@@ -20,7 +20,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.dda.livetransit.R
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
@@ -36,7 +38,7 @@ fun StopsScreen(
         OutlinedTextField(
             value = state.query,
             onValueChange = viewModel::setQuery,
-            label = { Text("Zoek halte") },
+            label = { Text(stringResource(R.string.search_stop)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
@@ -53,8 +55,8 @@ fun StopsScreen(
                         Text("Lijn ${d.line} → ${d.destination}  $t$status", style = MaterialTheme.typography.bodySmall)
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        androidx.compose.material3.TextButton(onClick = { viewModel.loadDepartures(stop) }) { Text("Ververs") }
-                        androidx.compose.material3.TextButton(onClick = { viewModel.selectStop(null) }) { Text("Sluit") }
+                        androidx.compose.material3.TextButton(onClick = { viewModel.loadDepartures(stop) }) { Text(stringResource(R.string.refresh_btn)) }
+                        androidx.compose.material3.TextButton(onClick = { viewModel.selectStop(null) }) { Text(stringResource(R.string.close)) }
                     }
                 }
             }

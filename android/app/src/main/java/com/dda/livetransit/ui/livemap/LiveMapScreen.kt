@@ -35,7 +35,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.dda.livetransit.R
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -139,7 +141,7 @@ fun LiveMapScreen(
                 OutlinedTextField(
                     value = state.lineFilter ?: "",
                     onValueChange = { viewModel.setLineFilter(it.ifBlank { null }) },
-                    label = { Text("Lijnfilter") },
+                    label = { Text(stringResource(R.string.filter_line)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -168,15 +170,15 @@ fun LiveMapScreen(
 private fun StatusCard(state: LiveMapUiState) {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.97f))) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(if (state.loading) "Laden..." else "Voertuigen: ${state.vehicles.size}", style = MaterialTheme.typography.titleSmall)
+            Text(if (state.loading) stringResource(R.string.loading) else stringResource(R.string.vehicles_count, state.vehicles.size), style = MaterialTheme.typography.titleSmall)
             val ts = state.lastUpdateEpochSeconds
             if (ts != null) {
                 val fmt = SimpleDateFormat("HH:mm:ss", Locale.getDefault())
                 val age = (System.currentTimeMillis() / 1000) - ts
-                Text("Update: ${fmt.format(Date(ts * 1000))}${if (age > 90) " (verouderd)" else ""}", style = MaterialTheme.typography.bodySmall, color = if (age > 90) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+                Text("Update: ${fmt.format(Date(ts * 1000))}${if (age > 90) stringResource(R.string.outdated) else ""}", style = MaterialTheme.typography.bodySmall, color = if (age > 90) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
             }
             if (state.feedStatuses.isNotEmpty() && state.feedStatuses.none { it.ok } && !state.loading) {
-                Text("Geen actuele verbinding - data kan verouderd zijn.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                Text(stringResource(R.string.offline_data), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
             }
             state.feedStatuses.forEach { s ->
                 Text("${s.source}: ${if (s.ok) "✓ ${s.vehicleCount}" else "✗"}", style = MaterialTheme.typography.bodySmall)

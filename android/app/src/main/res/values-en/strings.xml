@@ -26,4 +26,18 @@
     <string name="history_retention">History retention</string>
     <string name="offline_banner">No current connection - shown data may be stale.</string>
     <string name="sync_static">Sync line 42 static data</string>
+    <string name="loading">Loading...</string>
+    <string name="vehicles_count">Vehicles: %1$d</string>
+    <string name="outdated"> (stale)</string>
+    <string name="offline_data">No current connection - data may be stale.</string>
+    <string name="filter_line">Line filter</string>
+    <string name="all">All</string>
+    <string name="departures_title">Departures: %1$s</string>
+    <string name="refresh_btn">Refresh</string>
+    <string name="close">Close</string>
+    <string name="no_departures_found">No realtime departures found for this stop.</string>
+    <string name="search_stop">Search stop</string>
+    <string name="syncing">Syncing...</string>
+    <string name="location">Location</string>
+    <string name="location_desc">Show my location on the map (optional).</string>
 </resources>
