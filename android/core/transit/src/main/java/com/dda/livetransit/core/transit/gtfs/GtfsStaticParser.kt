@@ -1,0 +1,117 @@
+package com.dda.livetransit.core.transit.gtfs
+
+import java.io.BufferedReader
+import java.io.File
+import java.io.InputStream
+import java.io.InputStreamReader
+import java.util.zip.ZipFile
+
+class GtfsStaticParser {
+
+    fun parse(file: File, wantedRouteIds: Set<String>? = null): GtfsStaticData {
+        ZipFile(file).use { zip ->
+            val routes = readEntry(zip, "routes.txt") { parseRoutes(it) }.orEmpty()
+            val selectedRouteIds = wantedRouteIds ?: routes.map { it.routeId }.toSet()
+            val trips = readEntry(zip, "trips.txt") { parseTrips(it, selectedRouteIds) }.orEmpty()
+            val tripIds = trips.map { it.tripId }.toSet()
+            val shapeIds = trips.mapNotNull { it.shapeId }.toSet()
+            val stopTimes = readEntry(zip, "stop_times.txt") { parseStopTimes(it, tripIds.takeIf { wantedRouteIds != null }) }.orEmpty()
+            val stopIds = stopTimes.map { it.stopId }.toSet().ifEmpty { null }
+            val stops = readEntry(zip, "stops.txt") { parseStops(it, stopIds) }.orEmpty()
+            val shapes = readEntry(zip, "shapes.txt") { parseShapes(it, shapeIds.takeIf { wantedRouteIds != null }) }.orEmpty()
+            val calendar = readEntry(zip, "calendar.txt") { parseCalendar(it) }.orEmpty()
+            return GtfsStaticData(
+                routes = routes.filter { it.routeId in selectedRouteIds },
+                stops = stops,
+                trips = trips,
+                shapes = shapes,
+                stopTimes = stopTimes,
+                calendar = calendar,
+            )
+        }
+    }
+
+    private fun <T> readEntry(zip: ZipFile, name: String, block: (InputStream) -> T): T? {
+        val entry = zip.entries().asSequence().firstOrNull { it.name.substringAfterLast('/').equals(name, ignoreCase = true) } ?: return null
+        return zip.getInputStream(entry).use(block)
+    }
+
+    private fun parseRoutes(input: InputStream): List<GtfsRoute> = readCsv(input) { m ->
+        val id = m["route_id"] ?: return@readCsv null
+        GtfsRoute(id, m["agency_id"], m["route_short_name"], m["route_long_name"], m["route_type"]?.toIntOrNull())
+    }
+
+    private fun parseStops(input: InputStream, wantedStopIds: Set<String>? = null): List<GtfsStop> = readCsv(input) { m ->
+        val id = m["stop_id"] ?: return@readCsv null
+        if (wantedStopIds != null && id !in wantedStopIds) return@readCsv null
+        GtfsStop(id, m["stop_name"], m["stop_lat"]?.toDoubleOrNull(), m["stop_lon"]?.toDoubleOrNull())
+    }
+
+    private fun parseTrips(input: InputStream, wantedRouteIds: Set<String>): List<GtfsTrip> = readCsv(input) { m ->
+        val routeId = m["route_id"] ?: return@readCsv null
+        if (routeId !in wantedRouteIds) return@readCsv null
+        val tripId = m["trip_id"] ?: return@readCsv null
+        GtfsTrip(tripId, routeId, m["service_id"], m["trip_headsign"], m["direction_id"]?.toIntOrNull(), m["shape_id"])
+    }
+
+    private fun parseShapes(input: InputStream, wantedShapeIds: Set<String>?): List<GtfsShapePoint> = readCsv(input) { m ->
+        val id = m["shape_id"] ?: return@readCsv null
+        if (wantedShapeIds != null && id !in wantedShapeIds) return@readCsv null
+        val lat = m["shape_pt_lat"]?.toDoubleOrNull() ?: return@readCsv null
+        val lon = m["shape_pt_lon"]?.toDoubleOrNull() ?: return@readCsv null
+        val seq = m["shape_pt_sequence"]?.toIntOrNull() ?: return@readCsv null
+        GtfsShapePoint(id, lat, lon, seq)
+    }
+
+    private fun parseStopTimes(input: InputStream, wantedTripIds: Set<String>?): List<GtfsStopTime> = readCsv(input) { m ->
+        val tripId = m["trip_id"] ?: return@readCsv null
+        if (wantedTripIds != null && tripId !in wantedTripIds) return@readCsv null
+        val stopId = m["stop_id"] ?: return@readCsv null
+        val seq = m["stop_sequence"]?.toIntOrNull() ?: return@readCsv null
+        GtfsStopTime(tripId, stopId, m["arrival_time"], m["departure_time"], seq)
+    }
+
+    private fun parseCalendar(input: InputStream): List<GtfsCalendar> = readCsv(input) { m ->
+        val id = m["service_id"] ?: return@readCsv null
+        fun b(k: String) = m[k] == "1"
+        GtfsCalendar(id, b("monday"), b("tuesday"), b("wednesday"), b("thursday"), b("friday"), b("saturday"), b("sunday"), m["start_date"] ?: "", m["end_date"] ?: "")
+    }
+
+    private fun <T> readCsv(input: InputStream, map: (Map<String, String>) -> T?): List<T> {
+        BufferedReader(InputStreamReader(input, Charsets.UTF_8)).use { reader ->
+            val headerLine = reader.readLine() ?: return emptyList()
+            val headers = parseCsvLine(headerLine.removePrefix("\uFEFF")).map { it.trim() }
+            val out = ArrayList<T>(1024)
+            var line: String? = reader.readLine()
+            while (line != null) {
+                if (line.isNotEmpty()) {
+                    val cols = parseCsvLine(line)
+                    val row = HashMap<String, String>(headers.size)
+                    for (i in headers.indices) row[headers[i]] = cols.getOrElse(i) { "" }
+                    map(row)?.let { out.add(it) }
+                }
+                line = reader.readLine()
+            }
+            return out
+        }
+    }
+
+    private fun parseCsvLine(line: String): List<String> {
+        val out = ArrayList<String>(8)
+        val cur = StringBuilder()
+        var inQuotes = false
+        var i = 0
+        while (i < line.length) {
+            val c = line[i]
+            when {
+                c == '"' && inQuotes && i + 1 < line.length && line[i + 1] == '"' -> { cur.append('"'); i++ }
+                c == '"' -> inQuotes = !inQuotes
+                c == ',' && !inQuotes -> { out.add(cur.toString()); cur.setLength(0) }
+                else -> cur.append(c)
+            }
+            i++
+        }
+        out.add(cur.toString())
+        return out
+    }
+}

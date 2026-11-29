@@ -3,6 +3,7 @@ package com.dda.livetransit.di
 import com.dda.livetransit.BuildConfig
 import com.dda.livetransit.core.transit.api.GtfsRtApi
 import com.dda.livetransit.core.transit.gtfs.GtfsRealtimeParser
+import com.dda.livetransit.core.transit.repository.GtfsStaticRepository
 import com.dda.livetransit.core.transit.repository.TransitRepository
 import dagger.Module
 import dagger.Provides
@@ -50,4 +51,8 @@ object AppModule {
     @Provides @Singleton
     fun provideTransitRepository(api: GtfsRtApi, parser: GtfsRealtimeParser): TransitRepository =
         TransitRepository(api, parser)
+
+    @Provides @Singleton
+    fun provideGtfsStaticRepository(client: OkHttpClient): GtfsStaticRepository =
+        GtfsStaticRepository(client)
 }

@@ -6,7 +6,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -26,9 +29,13 @@ fun SettingsScreen(
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val syncStatus by viewModel.syncStatus.collectAsStateWithLifecycle()
     var backendDraft by remember(settings.backendBaseUrl) { mutableStateOf(settings.backendBaseUrl) }
 
-    Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(
+        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
         Text("Instellingen", style = MaterialTheme.typography.headlineMedium)
         Text("Verversingsinterval", style = MaterialTheme.typography.titleSmall)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -54,6 +61,11 @@ fun SettingsScreen(
             "Als de backend URL is ingesteld, haalt de app De Lijn-voertuigen via /api/v1/feeds/delijn/vehicle-positions. De API-key blijft op de backend.",
             style = MaterialTheme.typography.bodySmall
         )
+
+        Text("GTFS Static (Chunk 2)", style = MaterialTheme.typography.titleSmall)
+        Button(onClick = { viewModel.syncLine42Static() }) { Text("Sync lijn 42 static data") }
+        Text(syncStatus, style = MaterialTheme.typography.bodySmall)
+
         Text("Databronnen: OVapi NL realtime actief; De Lijn via backend-proxy wanneer geconfigureerd.", style = MaterialTheme.typography.bodySmall)
         Text("Locatie is optioneel. Geen advertenties/tracking.", style = MaterialTheme.typography.bodySmall)
     }
