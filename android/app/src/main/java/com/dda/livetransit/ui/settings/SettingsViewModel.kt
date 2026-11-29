@@ -42,7 +42,7 @@ class SettingsViewModel @Inject constructor(
                 _syncProgress.value = 0f
                 _syncStatus.value = "Bezig met OVapi static..."
                 val ovapiFile = File(context.filesDir, "gtfs/gtfs-nl.zip")
-                val ovapiHosted = "https://raw.githubusercontent.com/Deus73/DDA-Live-Transit/main/gtfs-data/ovapi-zeeland.gtfs.zip"
+                val ovapiHosted = "https://raw.githubusercontent.com/Deus73/DDA-Live-Transit/master/gtfs-data/ovapi-zeeland.gtfs.zip"
                 var ovapi = staticRepo.syncSource("OVapi-NL", ovapiHosted, ovapiFile, onProgress = { read, total ->
                     _syncProgress.value = if (total > 0) (read.toFloat() / total.toFloat()).coerceIn(0f, 1f) else null
                     _syncStatus.value = if (total > 0) "OVapi hosted: ${read / 1024 / 1024}MB / ${total / 1024 / 1024}MB" else "OVapi hosted: ${read / 1024 / 1024}MB"
@@ -63,7 +63,7 @@ class SettingsViewModel @Inject constructor(
                 }
 
                 val backend = settings.value.backendBaseUrl.trim().trimEnd('/').ifBlank { BuildConfig.BACKEND_BASE_URL.trim().trimEnd('/') }
-                val delijnHosted = "https://raw.githubusercontent.com/Deus73/DDA-Live-Transit/main/gtfs-data/delijn-wov-oov.gtfs.zip"
+                val delijnHosted = "https://raw.githubusercontent.com/Deus73/DDA-Live-Transit/master/gtfs-data/delijn-wov-oov.gtfs.zip"
                 val delijnFallback = if (backend.isNotBlank()) "$backend/api/v1/feeds/delijn/static" else BuildConfig.DELIJN_STATIC_GTFS_URL
                 _syncProgress.value = 0f
                 _syncStatus.value = "OVapi klaar (${ovapi.routes.size} routes). Bezig met De Lijn static..."
