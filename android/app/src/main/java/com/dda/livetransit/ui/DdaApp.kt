@@ -19,6 +19,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import com.dda.livetransit.R
 import com.dda.livetransit.ui.favorites.FavoritesScreen
 import com.dda.livetransit.ui.history.HistoryScreen
 import com.dda.livetransit.ui.livemap.LiveMapScreen
@@ -30,7 +32,14 @@ import com.dda.livetransit.ui.stops.StopsScreen
 @Composable
 fun DdaApp() {
     var selectedTab by remember { mutableIntStateOf(0) }
-    val tabs = listOf("Live", "Lijnen", "Haltes", "Favorieten", "Historie", "Inst.")
+    val tabs = listOf(
+        stringResource(R.string.tab_live_map),
+        stringResource(R.string.tab_lines),
+        stringResource(R.string.tab_stops),
+        stringResource(R.string.tab_favorites),
+        stringResource(R.string.tab_history),
+        stringResource(R.string.tab_settings),
+    )
     val icons = listOf(Icons.Default.Map, Icons.Default.DirectionsBus, Icons.Default.Place, Icons.Default.Favorite, Icons.Default.History, Icons.Default.Settings)
 
     Scaffold(

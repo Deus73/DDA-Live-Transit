@@ -1,0 +1,29 @@
+<resources>
+    <string name="app_name">DDA Live Transit</string>
+    <string name="tab_live_map">Live-Karte</string>
+    <string name="tab_lines">Linien</string>
+    <string name="tab_stops">Haltestellen</string>
+    <string name="tab_favorites">Favoriten</string>
+    <string name="tab_history">Verlauf</string>
+    <string name="tab_settings">Einstellungen</string>
+    <string name="search_hint">Haltestelle, Linie oder Ziel suchen</string>
+    <string name="refresh">Aktualisieren</string>
+    <string name="no_vehicles">Keine Fahrzeuge gefunden</string>
+    <string name="last_update">Letztes Update: %1$s</string>
+    <string name="data_source">Quelle: %1$s</string>
+    <string name="follow_vehicle">Fahrzeug folgen</string>
+    <string name="stop_follow">Folgen stoppen</string>
+    <string name="bus_alarm">Busalarm</string>
+    <string name="alarm_off">Alarm aus</string>
+    <string name="line_42">Linie 42</string>
+    <string name="all_vehicles">Alle Fahrzeuge</string>
+    <string name="status_live_gps">Live-GPS</string>
+    <string name="status_estimated">Geschätzt</string>
+    <string name="status_stale">Veraltet</string>
+    <string name="status_unavailable">Nicht verfügbar</string>
+    <string name="departures">Abfahrten</string>
+    <string name="no_departures">Keine Echtzeit-Abfahrten gefunden.</string>
+    <string name="history_retention">Verlauf-Aufbewahrung</string>
+    <string name="offline_banner">Keine aktuelle Verbindung - angezeigte Daten können veraltet sein.</string>
+    <string name="sync_static">Linie 42 statische Daten synchronisieren</string>
+</resources>

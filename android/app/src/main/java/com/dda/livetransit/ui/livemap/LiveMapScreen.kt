@@ -142,6 +142,9 @@ private fun StatusCard(state: LiveMapUiState) {
                 val age = (System.currentTimeMillis() / 1000) - ts
                 Text("Update: ${fmt.format(Date(ts * 1000))}${if (age > 90) " (verouderd)" else ""}", style = MaterialTheme.typography.bodySmall, color = if (age > 90) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
             }
+            if (state.feedStatuses.isNotEmpty() && state.feedStatuses.none { it.ok } && !state.loading) {
+                Text("Geen actuele verbinding - data kan verouderd zijn.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            }
             state.feedStatuses.forEach { s ->
                 Text("${s.source}: ${if (s.ok) "✓ ${s.vehicleCount}" else "✗"}", style = MaterialTheme.typography.bodySmall)
                 s.lastError?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, maxLines = 1) }
