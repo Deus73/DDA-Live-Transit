@@ -11,6 +11,7 @@ import com.dda.livetransit.core.transit.model.TransitVehicle
 import com.dda.livetransit.core.transit.repository.TransitRepository
 import com.dda.livetransit.core.transit.staticdb.StaticDao
 import com.dda.livetransit.ui.settings.AppSettings
+import com.dda.livetransit.ui.alerts.AlarmRepository
 import com.dda.livetransit.ui.alerts.NotificationHelper
 import com.dda.livetransit.ui.history.HistoryPoint
 import com.dda.livetransit.ui.history.HistoryRepository
@@ -52,6 +53,7 @@ class LiveMapViewModel @Inject constructor(
     private val settingsRepository: SettingsRepository,
     private val historyRepository: HistoryRepository,
     private val staticDao: StaticDao,
+    private val alarmRepository: AlarmRepository,
 ) : AndroidViewModel(application) {
 
     private val _uiState = MutableStateFlow(LiveMapUiState(loading = true))
@@ -172,7 +174,16 @@ class LiveMapViewModel @Inject constructor(
     fun toggleAlarmForSelected() {
         val selected = _uiState.value.selectedVehicleId ?: return
         val current = _uiState.value.alarmVehicleId
-        _uiState.value = _uiState.value.copy(alarmVehicleId = if (current == selected) null else selected)
+        val newId = if (current == selected) null else selected
+        _uiState.value = _uiState.value.copy(alarmVehicleId = newId)
+        viewModelScope.launch {
+            if (newId != null) {
+                val line = _uiState.value.vehicles.firstOrNull { it.id == newId }?.lineNumber
+                alarmRepository.setAlarm(newId, line)
+            } else {
+                alarmRepository.clear()
+            }
+        }
     }
 
     fun setLineFilter(filter: String?) {

@@ -134,6 +134,9 @@ dependencies {
     ksp(libs.room.compiler)
     implementation(libs.maplibre)
     implementation(libs.play.services.location)
+    implementation(libs.androidx.work.runtime)
+    implementation(libs.androidx.hilt.work)
+    ksp(libs.androidx.hilt.compiler)
     implementation(libs.timber)
 
     testImplementation(libs.junit)
