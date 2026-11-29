@@ -79,7 +79,11 @@ class LiveMapViewModel @Inject constructor(
 
             val allVehicles = results.flatMap { it.first }
             val statuses = results.map { it.second }
-            val alerts = repository.fetchAlerts(BuildConfig.OVAPI_ALERTS_URL, "OVapi-NL")
+            val allAlerts = mutableListOf<TransitAlert>()
+            allAlerts += repository.fetchAlerts(BuildConfig.OVAPI_ALERTS_URL, "OVapi-NL")
+            if (backend.isNotBlank()) {
+                allAlerts += repository.fetchAlerts("$backend/api/v1/feeds/delijn/alerts", "DeLijn")
+            }
             val filter = _uiState.value.lineFilter?.trim()
             val filtered = when {
                 filter.isNullOrBlank() -> allVehicles
@@ -91,7 +95,7 @@ class LiveMapViewModel @Inject constructor(
             }
             _uiState.value = _uiState.value.copy(
                 vehicles = filtered,
-                alerts = alerts,
+                alerts = allAlerts,
                 feedStatuses = statuses,
                 loading = false,
                 error = statuses.firstOrNull { !it.ok }?.lastError,
