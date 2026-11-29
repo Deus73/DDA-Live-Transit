@@ -7,6 +7,7 @@ import com.dda.livetransit.core.transit.model.TransitAlert
 import com.dda.livetransit.core.transit.model.TransitVehicle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import retrofit2.HttpException
 import timber.log.Timber
 
 class TransitRepository(
@@ -23,7 +24,12 @@ class TransitRepository(
             vehicles to FeedStatus(source = source, ok = true, lastSuccessEpochSeconds = now, vehicleCount = vehicles.size)
         } catch (e: Exception) {
             Timber.e(e, "Failed fetching feed $source")
-            emptyList<TransitVehicle>() to FeedStatus(source = source, ok = false, lastError = e.message ?: e.javaClass.simpleName)
+            val msg = when {
+                e is HttpException && e.code() == 429 -> "HTTP 429 rate limit - even wachten"
+                e is HttpException -> "HTTP ${e.code()}"
+                else -> e.message ?: e.javaClass.simpleName
+            }
+            emptyList<TransitVehicle>() to FeedStatus(source = source, ok = false, lastError = msg)
         }
     }
 

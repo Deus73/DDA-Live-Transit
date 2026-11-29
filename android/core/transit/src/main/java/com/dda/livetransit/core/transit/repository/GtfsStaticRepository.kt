@@ -73,18 +73,19 @@ class GtfsStaticRepository(
         }
     }
 
-    suspend fun loadLine42Subset(zipFile: File): GtfsStaticData = withContext(Dispatchers.IO) {
+    suspend fun loadLine42Subset(zipFile: File, onProgress: ((stage: String, fraction: Float) -> Unit)? = null): GtfsStaticData = withContext(Dispatchers.IO) {
         try {
-            val routes = parser.parse(zipFile).routes
+            val routes = parser.parseRoutesOnly(zipFile)
             val line42RouteIds = routes.filter { r -> r.shortName?.trim() == "42" || r.shortName?.trim() == "N42" }.map { it.routeId }.toSet()
-            if (line42RouteIds.isEmpty()) return@withContext GtfsStaticData(routes = routes.filter { it.shortName == "42" })
-            parser.parse(zipFile, line42RouteIds)
+            if (line42RouteIds.isEmpty()) return@withContext GtfsStaticData(routes = routes.filter { it.shortName == "42" || it.shortName == "N42" })
+            parser.parse(zipFile, line42RouteIds, onProgress)
         } catch (e: Exception) { Timber.e(e, "GTFS static parse error"); GtfsStaticData() }
     }
 
-    suspend fun syncSource(source: String, url: String, cacheFile: File, onProgress: ((bytesRead: Long, totalBytes: Long) -> Unit)? = null): GtfsStaticData = withContext(Dispatchers.IO) {
+    suspend fun syncSource(source: String, url: String, cacheFile: File, onProgress: ((bytesRead: Long, totalBytes: Long) -> Unit)? = null, onParsing: ((stage: String, fraction: Float) -> Unit)? = null): GtfsStaticData = withContext(Dispatchers.IO) {
         val file = downloadIfNeeded(url, cacheFile, onProgress) ?: return@withContext GtfsStaticData()
-        val data = loadLine42Subset(file)
+        onParsing?.invoke("start", 0f)
+        val data = loadLine42Subset(file, onParsing)
         dao?.replaceSource(
             source,
             data.routes.map { RouteEntity(it.routeId, it.agencyId, it.shortName, it.longName, it.type, source) },

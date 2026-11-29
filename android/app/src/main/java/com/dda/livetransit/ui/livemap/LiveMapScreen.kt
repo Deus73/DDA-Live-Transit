@@ -44,17 +44,23 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dda.livetransit.core.transit.model.PositionType
 import com.dda.livetransit.core.transit.model.TransitVehicle
 import org.maplibre.android.MapLibre
-import org.maplibre.android.annotations.IconFactory
-import org.maplibre.android.annotations.Marker
-import org.maplibre.android.annotations.MarkerOptions
-import org.maplibre.android.annotations.Polyline
-import org.maplibre.android.annotations.PolylineOptions
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
+import org.maplibre.android.style.expressions.Expression
+import org.maplibre.android.style.layers.CircleLayer
+import org.maplibre.android.style.layers.LineLayer
+import org.maplibre.android.style.layers.PropertyFactory
+import org.maplibre.android.style.layers.SymbolLayer
+import org.maplibre.android.style.sources.GeoJsonOptions
+import org.maplibre.android.style.sources.GeoJsonSource
+import org.maplibre.geojson.Feature
+import org.maplibre.geojson.FeatureCollection
+import org.maplibre.geojson.LineString
+import org.maplibre.geojson.Point
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -112,27 +118,32 @@ fun LiveMapScreen(
             staticStops = state.staticStops,
             useSatellite = state.useSatellite,
             use3D = state.use3D,
+            locationEnabled = state.locationEnabled,
             onSelect = viewModel::selectVehicle,
         )
 
-        Column(Modifier.align(Alignment.TopStart).padding(12.dp).fillMaxWidth(0.72f)) {
-            StatusCard(state)
-            Spacer(Modifier.padding(top = 8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AssistChip(
-                    onClick = { viewModel.setLineFilter(if (state.lineFilter == "42") null else "42") },
-                    label = { Text(if (state.lineFilter == "42") "Lijn 42" else "Alle") }
+        Card(
+            modifier = Modifier.align(Alignment.TopStart).padding(12.dp).fillMaxWidth(0.72f),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f))
+        ) {
+            Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                StatusCard(state)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AssistChip(
+                        onClick = { viewModel.setLineFilter(if (state.lineFilter == "42") null else "42") },
+                        label = { Text(if (state.lineFilter == "42") "Lijn 42" else "Alle") }
+                    )
+                    AssistChip(onClick = { viewModel.toggleSatellite() }, label = { Text(if (state.useSatellite) "Sat ✓" else "Sat") })
+                    AssistChip(onClick = { viewModel.toggle3D() }, label = { Text(if (state.use3D) "3D ✓" else "3D") })
+                }
+                OutlinedTextField(
+                    value = state.lineFilter ?: "",
+                    onValueChange = { viewModel.setLineFilter(it.ifBlank { null }) },
+                    label = { Text("Lijnfilter") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
                 )
-                AssistChip(onClick = { viewModel.toggleSatellite() }, label = { Text(if (state.useSatellite) "Sat ✓" else "Sat") })
-                AssistChip(onClick = { viewModel.toggle3D() }, label = { Text(if (state.use3D) "3D ✓" else "3D") })
             }
-            OutlinedTextField(
-                value = state.lineFilter ?: "",
-                onValueChange = { viewModel.setLineFilter(it.ifBlank { null }) },
-                label = { Text("Lijnfilter") },
-                singleLine = true,
-                modifier = Modifier.padding(top = 4.dp)
-            )
         }
 
         FloatingActionButton(
@@ -155,7 +166,7 @@ fun LiveMapScreen(
 
 @Composable
 private fun StatusCard(state: LiveMapUiState) {
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f))) {
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.97f))) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(if (state.loading) "Laden..." else "Voertuigen: ${state.vehicles.size}", style = MaterialTheme.typography.titleSmall)
             val ts = state.lastUpdateEpochSeconds
@@ -215,37 +226,40 @@ private fun TransitMap(
     staticStops: List<StaticStop>,
     useSatellite: Boolean,
     use3D: Boolean,
+    locationEnabled: Boolean,
     onSelect: (String?) -> Unit,
 ) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var mapLibreMap by remember { mutableStateOf<MapLibreMap?>(null) }
-    val markers = remember { mutableMapOf<String, Marker>() }
-    val shapeLines = remember { mutableListOf<Polyline>() }
-    val stopMarkers = remember { mutableListOf<Marker>() }
-    var styleGen by remember { mutableStateOf(0) }
+    var styleReady by remember { mutableStateOf(false) }
 
     val mapView = remember {
         MapLibre.getInstance(context)
         MapView(context).apply {
             getMapAsync { map ->
-                map.setStyle(Style.Builder().fromJson(OSM_RASTER_STYLE)) {
-                    map.cameraPosition = CameraPosition.Builder()
-                        .target(LatLng(51.2093, 3.2247))
-                        .zoom(10.5)
-                        .build()
-                    map.setOnMarkerClickListener { marker ->
-                        val snip = marker.snippet
-                        if (snip != null && snip.startsWith("cluster:")) {
-                            map.animateCamera(CameraUpdateFactory.newLatLngZoom(marker.position, (map.cameraPosition.zoom + 2.0).coerceAtMost(16.0)))
+                map.addOnMapClickListener { point ->
+                    val screen = map.projection.toScreenLocation(point)
+                    val vehicleHits = map.queryRenderedFeatures(screen, "vehicles-unclustered-layer", "vehicles-cluster-layer")
+                    val hit = vehicleHits.firstOrNull()
+                    if (hit != null) {
+                        val cluster = hit.getBooleanProperty("cluster")
+                        if (cluster) {
+                            val src = map.style?.getSourceAs<GeoJsonSource>("vehicles-source")
+                            val nextZoom = (src?.getClusterExpansionZoom(hit)?.toDouble() ?: (map.cameraPosition.zoom + 2.0))
+                            val geom = hit.geometry() as? Point
+                            val target = if (geom != null) LatLng(geom.latitude(), geom.longitude()) else point
+                            map.animateCamera(CameraUpdateFactory.newLatLngZoom(target, nextZoom))
                         } else {
-                            onSelect(snip)
+                            onSelect(hit.getStringProperty("id"))
                         }
-                        true
+                    } else {
+                        onSelect(null)
                     }
-                    map.addOnMapClickListener { onSelect(null); true }
-                    mapLibreMap = map
+                    true
                 }
+                mapLibreMap = map
+                applyStyle(map, useSatellite, use3D) { styleReady = true }
             }
         }
     }
@@ -257,7 +271,7 @@ private fun TransitMap(
                 Lifecycle.Event.ON_RESUME -> mapView.onResume()
                 Lifecycle.Event.ON_PAUSE -> mapView.onPause()
                 Lifecycle.Event.ON_STOP -> mapView.onStop()
-                Lifecycle.Event.ON_DESTROY -> { /* handled by onDispose */ }
+                Lifecycle.Event.ON_DESTROY -> { }
                 else -> Unit
             }
         }
@@ -270,125 +284,126 @@ private fun TransitMap(
 
     LaunchedEffect(useSatellite, use3D, mapLibreMap) {
         val map = mapLibreMap ?: return@LaunchedEffect
-        map.setStyle(Style.Builder().fromJson(if (useSatellite) SATELLITE_RASTER_STYLE else OSM_RASTER_STYLE)) {
-            markers.clear(); shapeLines.clear(); stopMarkers.clear()
-            styleGen++
-        }
-        map.cameraPosition = CameraPosition.Builder(map.cameraPosition).tilt(if (use3D) 45.0 else 0.0).build()
+        styleReady = false
+        applyStyle(map, useSatellite, use3D) { styleReady = true }
     }
 
-    LaunchedEffect(routeShapes, staticStops, mapLibreMap, styleGen) {
+    LaunchedEffect(routeShapes, staticStops, styleReady, mapLibreMap) {
         val map = mapLibreMap ?: return@LaunchedEffect
-        shapeLines.forEach { map.removePolyline(it) }
-        shapeLines.clear()
-        stopMarkers.forEach { map.removeMarker(it) }
-        stopMarkers.clear()
-        val iconFactory = IconFactory.getInstance(context)
-        routeShapes.forEach { pts ->
-            val opts = PolylineOptions().width(4f).color(Color.parseColor("#1976D2"))
-            pts.forEach { (lat, lon) -> opts.add(LatLng(lat, lon)) }
-            map.addPolyline(opts)?.let { shapeLines.add(it) }
+        if (!styleReady) return@LaunchedEffect
+        val style = map.style ?: return@LaunchedEffect
+        val routeFeatures = routeShapes.mapNotNull { pts ->
+            if (pts.size < 2) null else Feature.fromGeometry(LineString.fromLngLats(pts.map { (lat, lon) -> Point.fromLngLat(lon, lat) }))
         }
-        staticStops.take(120).forEach { s ->
-            val icon = iconFactory.fromBitmap(markerBitmap(context, "•", Color.parseColor("#455A64")))
-            val m = map.addMarker(MarkerOptions().position(LatLng(s.lat, s.lon)).title(s.name).icon(icon))
-            stopMarkers.add(m)
+        style.getSourceAs<GeoJsonSource>("routes-source")?.setGeoJson(FeatureCollection.fromFeatures(routeFeatures))
+        val stopFeatures = staticStops.map { s ->
+            Feature.fromGeometry(Point.fromLngLat(s.lon, s.lat)).apply { addStringProperty("name", s.name) }
         }
+        style.getSourceAs<GeoJsonSource>("stops-source")?.setGeoJson(FeatureCollection.fromFeatures(stopFeatures))
     }
 
     val selectedVehicle = vehicles.firstOrNull { it.id == selectedId }
-    LaunchedEffect(vehicles, selectedId, followSelected, selectedVehicle?.latitude, selectedVehicle?.longitude, mapLibreMap, styleGen) {
+    LaunchedEffect(vehicles, selectedId, followSelected, selectedVehicle?.latitude, selectedVehicle?.longitude, styleReady, mapLibreMap) {
         val map = mapLibreMap ?: return@LaunchedEffect
-        markers.values.toList().forEach { map.removeMarker(it) }
-        markers.clear()
-        val iconFactory = IconFactory.getInstance(context)
-        val zoom = map.cameraPosition.zoom
-        val clusterGrid = when {
-            zoom < 10.5 -> 0.04
-            zoom < 12.0 -> 0.02
-            zoom < 13.5 -> 0.01
-            else -> 0.0
+        if (!styleReady) return@LaunchedEffect
+        val style = map.style ?: return@LaunchedEffect
+        val features = vehicles.mapNotNull { v ->
+            val lat = v.latitude ?: return@mapNotNull null
+            val lon = v.longitude ?: return@mapNotNull null
+            Feature.fromGeometry(Point.fromLngLat(lon, lat)).apply {
+                addStringProperty("id", v.id)
+                addStringProperty("line", v.lineNumber ?: "?")
+                addStringProperty("status", v.positionType.name)
+                addBooleanProperty("selected", v.id == selectedId)
+            }
         }
-        val selected = vehicles.firstOrNull { it.id == selectedId }
-        val toRender = vehicles.filter { it.latitude != null && it.longitude != null }
-        if (clusterGrid > 0.0 && toRender.size > 20) {
-            data class Cell(val gx: Int, val gy: Int)
-            val grouped = toRender.groupBy { v -> Cell(((v.latitude!! / clusterGrid)).toInt(), ((v.longitude!! / clusterGrid)).toInt()) }
-            grouped.forEach { (cell, group) ->
-                val selInGroup = group.firstOrNull { it.id == selectedId }
-                if (selInGroup != null) {
-                    // render selected individually, cluster rest
-                    val rest = group.filter { it.id != selectedId }
-                    if (rest.size == 1) rest.forEach { v -> addVehicleMarker(map, iconFactory, context, v, selectedId, markers) }
-                    else if (rest.isNotEmpty()) addClusterMarker(map, iconFactory, context, rest, cell, markers)
-                    addVehicleMarker(map, iconFactory, context, selInGroup, selectedId, markers)
-                } else if (group.size == 1) {
-                    addVehicleMarker(map, iconFactory, context, group.first(), selectedId, markers)
-                } else {
-                    addClusterMarker(map, iconFactory, context, group, cell, markers)
+        style.getSourceAs<GeoJsonSource>("vehicles-source")?.setGeoJson(FeatureCollection.fromFeatures(features))
+        if (followSelected && selectedVehicle?.latitude != null && selectedVehicle.longitude != null) {
+            map.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(selectedVehicle.latitude!!, selectedVehicle.longitude!!), 14.0))
+        }
+    }
+
+    LaunchedEffect(locationEnabled, styleReady, mapLibreMap) {
+        val map = mapLibreMap ?: return@LaunchedEffect
+        if (!styleReady) return@LaunchedEffect
+        val style = map.style ?: return@LaunchedEffect
+        val fine = androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        val coarse = androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.ACCESS_COARSE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (locationEnabled && (fine || coarse)) {
+            runCatching {
+                val lc = map.locationComponent
+                if (!lc.isLocationComponentActivated) {
+                    lc.activateLocationComponent(org.maplibre.android.location.LocationComponentActivationOptions.builder(context, style).build())
                 }
+                lc.isLocationComponentEnabled = true
             }
         } else {
-            toRender.forEach { v -> addVehicleMarker(map, iconFactory, context, v, selectedId, markers) }
-        }
-        selectedId?.let { id ->
-            vehicles.firstOrNull { it.id == id }?.let { v ->
-                val lat = v.latitude
-                val lon = v.longitude
-                if (lat != null && lon != null) {
-                    map.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(lat, lon), 13.5))
-                }
-            }
+            runCatching { if (map.locationComponent.isLocationComponentActivated) map.locationComponent.isLocationComponentEnabled = false }
         }
     }
 
     AndroidView(factory = { mapView }, modifier = Modifier.fillMaxSize())
 }
 
-private fun addVehicleMarker(map: MapLibreMap, iconFactory: IconFactory, context: android.content.Context, v: TransitVehicle, selectedId: String?, markers: MutableMap<String, Marker>) {
-    val lat = v.latitude ?: return
-    val lon = v.longitude ?: return
-    val color = when {
-        v.id == selectedId -> Color.parseColor("#00E676")
-        v.positionType == PositionType.STALE -> Color.parseColor("#9E9E9E")
-        v.positionType == PositionType.ESTIMATED -> Color.parseColor("#FFB300")
-        else -> Color.parseColor("#1E88E5")
-    }
-    val icon = iconFactory.fromBitmap(markerBitmap(context, v.lineNumber ?: "?", color))
-    val marker = map.addMarker(MarkerOptions().position(LatLng(lat, lon)).title("Lijn ${v.lineNumber ?: "?"}").snippet(v.id).icon(icon))
-    markers[v.id] = marker
-}
+private fun applyStyle(map: MapLibreMap, useSatellite: Boolean, use3D: Boolean, onReady: () -> Unit) {
+    map.setStyle(Style.Builder().fromJson(if (useSatellite) SATELLITE_RASTER_STYLE else OSM_RASTER_STYLE)) { style ->
+        val routes = GeoJsonSource("routes-source", FeatureCollection.fromFeatures(emptyArray<Feature>()))
+        val stops = GeoJsonSource("stops-source", FeatureCollection.fromFeatures(emptyArray<Feature>()))
+        val vehicles = GeoJsonSource("vehicles-source", FeatureCollection.fromFeatures(emptyArray<Feature>()),
+            GeoJsonOptions().withCluster(true).withClusterRadius(40).withClusterMaxZoom(14)
+        )
+        style.addSource(routes)
+        style.addSource(stops)
+        style.addSource(vehicles)
 
-private fun addClusterMarker(map: MapLibreMap, iconFactory: IconFactory, context: android.content.Context, group: List<TransitVehicle>, cell: Any, markers: MutableMap<String, Marker>) {
-    val lat = group.mapNotNull { it.latitude }.average()
-    val lon = group.mapNotNull { it.longitude }.average()
-    val label = "${group.size}"
-    val icon = iconFactory.fromBitmap(markerBitmap(context, label, Color.parseColor("#6A1B9A")))
-    val id = "cluster:${lat}:${lon}:${group.size}"
-    val marker = map.addMarker(MarkerOptions().position(LatLng(lat, lon)).title("$label voertuigen").snippet(id).icon(icon))
-    markers[id] = marker
-}
+        style.addLayer(LineLayer("routes-layer", "routes-source").withProperties(
+            PropertyFactory.lineColor("#1976D2"),
+            PropertyFactory.lineWidth(3f),
+            PropertyFactory.lineOpacity(0.8f)
+        ))
+        style.addLayer(CircleLayer("stops-layer", "stops-source").withProperties(
+            PropertyFactory.circleColor("#455A64"),
+            PropertyFactory.circleRadius(3f),
+            PropertyFactory.circleOpacity(0.7f)
+        ))
+        style.addLayer(CircleLayer("vehicles-cluster-layer", "vehicles-source").withProperties(
+            PropertyFactory.circleColor("#6A1B9A"),
+            PropertyFactory.circleRadius(18f),
+            PropertyFactory.circleOpacity(0.85f)
+        ).withFilter(Expression.has("point_count")))
+        style.addLayer(SymbolLayer("vehicles-cluster-count-layer", "vehicles-source").withProperties(
+            PropertyFactory.textField(Expression.get("point_count_abbreviated")),
+            PropertyFactory.textSize(12f),
+            PropertyFactory.textColor("#FFFFFF"),
+            PropertyFactory.textIgnorePlacement(true),
+            PropertyFactory.textAllowOverlap(true)
+        ).withFilter(Expression.has("point_count")))
+        style.addLayer(CircleLayer("vehicles-unclustered-layer", "vehicles-source").withProperties(
+            PropertyFactory.circleColor(Expression.switchCase(
+                Expression.get("selected"), Expression.literal("#00E676"),
+                Expression.match(
+                    Expression.get("status"),
+                    Expression.literal("#1E88E5"),
+                    Expression.stop("STALE", "#9E9E9E"),
+                    Expression.stop("ESTIMATED", "#FFB300"),
+                    Expression.stop("LIVE_GPS", "#1E88E5")
+                )
+            )),
+            PropertyFactory.circleRadius(Expression.switchCase(Expression.get("selected"), Expression.literal(10f), Expression.literal(7f))),
+            PropertyFactory.circleStrokeWidth(Expression.switchCase(Expression.get("selected"), Expression.literal(3f), Expression.literal(1.5f))),
+            PropertyFactory.circleStrokeColor("#FFFFFF"),
+            PropertyFactory.circleOpacity(0.95f)
+        ).withFilter(Expression.not(Expression.has("point_count"))))
+        style.addLayer(SymbolLayer("vehicles-label-layer", "vehicles-source").withProperties(
+            PropertyFactory.textField(Expression.get("line")),
+            PropertyFactory.textSize(10f),
+            PropertyFactory.textColor("#FFFFFF"),
+            PropertyFactory.textOffset(arrayOf(0f, 1.2f)),
+            PropertyFactory.textIgnorePlacement(true),
+            PropertyFactory.textAllowOverlap(true)
+        ).withFilter(Expression.not(Expression.has("point_count"))))
 
-private fun markerBitmap(context: android.content.Context, label: String, color: Int): android.graphics.Bitmap {
-    val tv = TextView(context).apply {
-        text = label
-        setTextColor(Color.WHITE)
-        textSize = 12f
-        setPadding(24, 12, 24, 12)
-        gravity = Gravity.CENTER
-        background = GradientDrawable().apply {
-            cornerRadius = 24f
-            setColor(color)
-            setStroke(3, Color.WHITE)
-        }
+        onReady()
     }
-    tv.measure(
-        android.view.View.MeasureSpec.makeMeasureSpec(0, android.view.View.MeasureSpec.UNSPECIFIED),
-        android.view.View.MeasureSpec.makeMeasureSpec(0, android.view.View.MeasureSpec.UNSPECIFIED)
-    )
-    tv.layout(0, 0, tv.measuredWidth, tv.measuredHeight)
-    val bmp = android.graphics.Bitmap.createBitmap(tv.measuredWidth, tv.measuredHeight, android.graphics.Bitmap.Config.ARGB_8888)
-    val canvas = android.graphics.Canvas(bmp)
-    tv.draw(canvas)
-    return bmp
+    map.cameraPosition = CameraPosition.Builder(map.cameraPosition).tilt(if (use3D) 45.0 else 0.0).build()
 }

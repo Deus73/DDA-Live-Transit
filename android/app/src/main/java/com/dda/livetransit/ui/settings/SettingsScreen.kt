@@ -13,16 +13,23 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import android.Manifest
+import android.content.pm.PackageManager
 
 @Composable
 fun SettingsScreen(
@@ -53,6 +60,27 @@ fun SettingsScreen(
             listOf(1, 6, 12, 24).forEach { h ->
                 AssistChip(onClick = { viewModel.setHistoryRetentionHours(h) }, label = { Text("${h}u${if (settings.historyRetentionHours == h) " ✓" else ""}") })
             }
+        }
+        val context = LocalContext.current
+        val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
+            val ok = grants[Manifest.permission.ACCESS_FINE_LOCATION] == true || grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+            viewModel.setLocationEnabled(ok)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.weight(1f)) {
+                Text("Locatie", style = MaterialTheme.typography.titleSmall)
+                Text("Toon mijn locatie op de kaart (optioneel).", style = MaterialTheme.typography.bodySmall)
+            }
+            Switch(checked = settings.locationEnabled, onCheckedChange = { enabled ->
+                if (enabled) {
+                    val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                    val coarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                    if (fine || coarse) viewModel.setLocationEnabled(true)
+                    else permissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+                } else {
+                    viewModel.setLocationEnabled(false)
+                }
+            })
         }
         OutlinedTextField(
             value = backendDraft,

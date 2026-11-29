@@ -8,18 +8,29 @@ import java.util.zip.ZipFile
 
 class GtfsStaticParser {
 
-    fun parse(file: File, wantedRouteIds: Set<String>? = null): GtfsStaticData {
+    fun parseRoutesOnly(file: File): List<GtfsRoute> = ZipFile(file).use { zip ->
+        readEntry(zip, "routes.txt") { parseRoutes(it) }.orEmpty()
+    }
+
+    fun parse(file: File, wantedRouteIds: Set<String>? = null, onProgress: ((stage: String, fraction: Float) -> Unit)? = null): GtfsStaticData {
         ZipFile(file).use { zip ->
+            onProgress?.invoke("routes", 0.1f)
             val routes = readEntry(zip, "routes.txt") { parseRoutes(it) }.orEmpty()
             val selectedRouteIds = wantedRouteIds ?: routes.map { it.routeId }.toSet()
+            onProgress?.invoke("trips", 0.2f)
             val trips = readEntry(zip, "trips.txt") { parseTrips(it, selectedRouteIds) }.orEmpty()
             val tripIds = trips.map { it.tripId }.toSet()
             val shapeIds = trips.mapNotNull { it.shapeId }.toSet()
+            onProgress?.invoke("stop_times", 0.35f)
             val stopTimes = readEntry(zip, "stop_times.txt") { parseStopTimes(it, tripIds.takeIf { wantedRouteIds != null }) }.orEmpty()
             val stopIds = stopTimes.map { it.stopId }.toSet().ifEmpty { null }
+            onProgress?.invoke("stops", 0.7f)
             val stops = readEntry(zip, "stops.txt") { parseStops(it, stopIds) }.orEmpty()
+            onProgress?.invoke("shapes", 0.8f)
             val shapes = readEntry(zip, "shapes.txt") { parseShapes(it, shapeIds.takeIf { wantedRouteIds != null }) }.orEmpty()
+            onProgress?.invoke("calendar", 0.95f)
             val calendar = readEntry(zip, "calendar.txt") { parseCalendar(it) }.orEmpty()
+            onProgress?.invoke("done", 1f)
             return GtfsStaticData(
                 routes = routes.filter { it.routeId in selectedRouteIds },
                 stops = stops,

@@ -34,29 +34,41 @@ class SettingsViewModel @Inject constructor(
     fun setRefreshSeconds(value: Int) { viewModelScope.launch { repo.setRefreshSeconds(value) } }
     fun setBackendBaseUrl(value: String) { viewModelScope.launch { repo.setBackendBaseUrl(value) } }
     fun setHistoryRetentionHours(value: Int) { viewModelScope.launch { repo.setHistoryRetentionHours(value) } }
+    fun setLocationEnabled(value: Boolean) { viewModelScope.launch { repo.setLocationEnabled(value) } }
 
     fun syncLine42Static() {
         viewModelScope.launch {
-            _syncProgress.value = 0f
-            _syncStatus.value = "Bezig met OVapi static..."
-            val ovapiFile = File(context.filesDir, "gtfs/gtfs-nl.zip")
-            val ovapi = staticRepo.syncSource("OVapi-NL", BuildConfig.OVAPI_GTFS_STATIC_URL, ovapiFile) { read, total ->
-                _syncProgress.value = if (total > 0) (read.toFloat() / total.toFloat()).coerceIn(0f, 1f) else null
-                _syncStatus.value = if (total > 0) "OVapi static: ${read / 1024 / 1024}MB / ${total / 1024 / 1024}MB" else "OVapi static: ${read / 1024 / 1024}MB"
-            }
+            try {
+                _syncProgress.value = 0f
+                _syncStatus.value = "Bezig met OVapi static..."
+                val ovapiFile = File(context.filesDir, "gtfs/gtfs-nl.zip")
+                val ovapi = staticRepo.syncSource("OVapi-NL", BuildConfig.OVAPI_GTFS_STATIC_URL, ovapiFile, onProgress = { read, total ->
+                    _syncProgress.value = if (total > 0) (read.toFloat() / total.toFloat()).coerceIn(0f, 1f) else null
+                    _syncStatus.value = if (total > 0) "OVapi static: ${read / 1024 / 1024}MB / ${total / 1024 / 1024}MB" else "OVapi static: ${read / 1024 / 1024}MB"
+                }, onParsing = { stage, fraction ->
+                    _syncProgress.value = fraction
+                    _syncStatus.value = "OVapi parsen: $stage (${(fraction * 100).toInt()}%)"
+                })
 
-            val backend = settings.value.backendBaseUrl.trim().trimEnd('/').ifBlank { BuildConfig.BACKEND_BASE_URL.trim().trimEnd('/') }
-            val delijnUrl = if (backend.isNotBlank()) "$backend/api/v1/feeds/delijn/static" else BuildConfig.DELIJN_STATIC_GTFS_URL
-            _syncProgress.value = 0f
-            _syncStatus.value = "OVapi klaar (${ovapi.routes.size} routes). Bezig met De Lijn static..."
-            val delijnFile = File(context.filesDir, "gtfs/delijn-static.zip")
-            val delijn = staticRepo.syncSource("DeLijn", delijnUrl, delijnFile) { read, total ->
-                _syncProgress.value = if (total > 0) (read.toFloat() / total.toFloat()).coerceIn(0f, 1f) else null
-                _syncStatus.value = if (total > 0) "De Lijn static: ${read / 1024 / 1024}MB / ${total / 1024 / 1024}MB" else "De Lijn static: ${read / 1024 / 1024}MB"
-            }
+                val backend = settings.value.backendBaseUrl.trim().trimEnd('/').ifBlank { BuildConfig.BACKEND_BASE_URL.trim().trimEnd('/') }
+                val delijnUrl = if (backend.isNotBlank()) "$backend/api/v1/feeds/delijn/static" else BuildConfig.DELIJN_STATIC_GTFS_URL
+                _syncProgress.value = 0f
+                _syncStatus.value = "OVapi klaar (${ovapi.routes.size} routes). Bezig met De Lijn static..."
+                val delijnFile = File(context.filesDir, "gtfs/delijn-static.zip")
+                val delijn = staticRepo.syncSource("DeLijn", delijnUrl, delijnFile, onProgress = { read, total ->
+                    _syncProgress.value = if (total > 0) (read.toFloat() / total.toFloat()).coerceIn(0f, 1f) else null
+                    _syncStatus.value = if (total > 0) "De Lijn static: ${read / 1024 / 1024}MB / ${total / 1024 / 1024}MB" else "De Lijn static: ${read / 1024 / 1024}MB"
+                }, onParsing = { stage, fraction ->
+                    _syncProgress.value = fraction
+                    _syncStatus.value = "De Lijn parsen: $stage (${(fraction * 100).toInt()}%)"
+                })
 
-            _syncProgress.value = null
-            _syncStatus.value = "OVapi: ${ovapi.routes.size} routes/${ovapi.stops.size} haltes. De Lijn: ${delijn.routes.size} routes/${delijn.stops.size} haltes."
+                _syncProgress.value = null
+                _syncStatus.value = "OVapi: ${ovapi.routes.size} routes/${ovapi.stops.size} haltes. De Lijn: ${delijn.routes.size} routes/${delijn.stops.size} haltes."
+            } catch (e: Exception) {
+                _syncProgress.value = null
+                _syncStatus.value = "Sync mislukt: ${e.message ?: e.javaClass.simpleName}"
+            }
         }
     }
 }

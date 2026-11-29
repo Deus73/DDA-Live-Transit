@@ -42,6 +42,7 @@ data class LiveMapUiState(
     val staticStops: List<StaticStop> = emptyList(),
     val useSatellite: Boolean = false,
     val use3D: Boolean = false,
+    val locationEnabled: Boolean = false,
 )
 
 @HiltViewModel
@@ -67,6 +68,7 @@ class LiveMapViewModel @Inject constructor(
             settingsRepository.settings.collect { s ->
                 val changed = first || s.refreshSeconds != currentSettings.refreshSeconds || s.backendBaseUrl != currentSettings.backendBaseUrl
                 currentSettings = s
+                _uiState.value = _uiState.value.copy(locationEnabled = s.locationEnabled)
                 if (changed) startPolling((s.refreshSeconds.coerceIn(5, 60) * 1000L))
                 first = false
             }
