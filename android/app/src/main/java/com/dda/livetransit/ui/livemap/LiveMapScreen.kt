@@ -118,7 +118,9 @@ fun LiveMapScreen(
             VehicleDetailCard(
                 vehicle = selected,
                 follow = state.followSelected,
+                alarmSet = state.alarmVehicleId == selected.id,
                 onToggleFollow = viewModel::toggleFollow,
+                onToggleAlarm = viewModel::toggleAlarmForSelected,
                 modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp)
             )
         }
@@ -150,7 +152,7 @@ private fun StatusCard(state: LiveMapUiState) {
 }
 
 @Composable
-private fun VehicleDetailCard(vehicle: TransitVehicle, follow: Boolean, onToggleFollow: () -> Unit, modifier: Modifier = Modifier) {
+private fun VehicleDetailCard(vehicle: TransitVehicle, follow: Boolean, alarmSet: Boolean, onToggleFollow: () -> Unit, onToggleAlarm: () -> Unit, modifier: Modifier = Modifier) {
     Card(modifier = modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f))) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text("Lijn ${vehicle.lineNumber ?: "?"} • ${vehicle.operator}", style = MaterialTheme.typography.titleMedium)
@@ -166,7 +168,10 @@ private fun VehicleDetailCard(vehicle: TransitVehicle, follow: Boolean, onToggle
                 PositionType.STALE -> MaterialTheme.colorScheme.outline
                 else -> MaterialTheme.colorScheme.error
             })
-            Button(onClick = onToggleFollow, modifier = Modifier.padding(top = 8.dp)) { Text(if (follow) "Stop volgen" else "Volg voertuig") }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
+                Button(onClick = onToggleFollow) { Text(if (follow) "Stop volgen" else "Volg voertuig") }
+                Button(onClick = onToggleAlarm) { Text(if (alarmSet) "Alarm uit" else "Busalarm") }
+            }
         }
     }
 }

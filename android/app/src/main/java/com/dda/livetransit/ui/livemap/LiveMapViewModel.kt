@@ -1,6 +1,7 @@
 package com.dda.livetransit.ui.livemap
 
-import androidx.lifecycle.ViewModel
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.dda.livetransit.BuildConfig
 import com.dda.livetransit.core.transit.filter.Line42Filter
@@ -9,6 +10,7 @@ import com.dda.livetransit.core.transit.model.TransitAlert
 import com.dda.livetransit.core.transit.model.TransitVehicle
 import com.dda.livetransit.core.transit.repository.TransitRepository
 import com.dda.livetransit.ui.settings.AppSettings
+import com.dda.livetransit.ui.alerts.NotificationHelper
 import com.dda.livetransit.ui.settings.SettingsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
@@ -28,15 +30,17 @@ data class LiveMapUiState(
     val error: String? = null,
     val selectedVehicleId: String? = null,
     val followSelected: Boolean = false,
+    val alarmVehicleId: String? = null,
     val lineFilter: String? = "42",
     val lastUpdateEpochSeconds: Long? = null,
 )
 
 @HiltViewModel
 class LiveMapViewModel @Inject constructor(
+    private val application: Application,
     private val repository: TransitRepository,
     private val settingsRepository: SettingsRepository,
-) : ViewModel() {
+) : AndroidViewModel(application) {
 
     private val _uiState = MutableStateFlow(LiveMapUiState(loading = true))
     val uiState: StateFlow<LiveMapUiState> = _uiState.asStateFlow()
@@ -94,6 +98,14 @@ class LiveMapViewModel @Inject constructor(
                     v.lineNumber?.lowercase() == f || v.routeId?.lowercase()?.contains(f) == true
                 }
             }
+            var alarmId = _uiState.value.alarmVehicleId
+            if (alarmId != null) {
+                val hit = allVehicles.firstOrNull { it.id == alarmId }
+                if (hit != null) {
+                    NotificationHelper.notify(getApplication(), alarmId.hashCode(), "Busalarm", "Lijn ${hit.lineNumber ?: "?"} gezien (${hit.operator})")
+                    alarmId = null
+                }
+            }
             _uiState.value = _uiState.value.copy(
                 vehicles = filtered,
                 alerts = allAlerts,
@@ -101,6 +113,7 @@ class LiveMapViewModel @Inject constructor(
                 loading = false,
                 error = statuses.firstOrNull { !it.ok }?.lastError,
                 lastUpdateEpochSeconds = System.currentTimeMillis() / 1000,
+                alarmVehicleId = alarmId,
             )
         }
     }
@@ -111,6 +124,12 @@ class LiveMapViewModel @Inject constructor(
 
     fun toggleFollow() {
         _uiState.value = _uiState.value.copy(followSelected = !_uiState.value.followSelected)
+    }
+
+    fun toggleAlarmForSelected() {
+        val selected = _uiState.value.selectedVehicleId ?: return
+        val current = _uiState.value.alarmVehicleId
+        _uiState.value = _uiState.value.copy(alarmVehicleId = if (current == selected) null else selected)
     }
 
     fun setLineFilter(filter: String?) {
