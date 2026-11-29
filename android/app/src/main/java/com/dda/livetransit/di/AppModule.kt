@@ -17,6 +17,7 @@ import dagger.hilt.components.SingletonComponent
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
+import java.io.File
 import java.util.concurrent.TimeUnit
 import javax.inject.Singleton
 
@@ -54,8 +55,8 @@ object AppModule {
     fun provideParser(): GtfsRealtimeParser = GtfsRealtimeParser()
 
     @Provides @Singleton
-    fun provideTransitRepository(api: GtfsRtApi, parser: GtfsRealtimeParser): TransitRepository =
-        TransitRepository(api, parser)
+    fun provideTransitRepository(api: GtfsRtApi, parser: GtfsRealtimeParser, @ApplicationContext context: Context): TransitRepository =
+        TransitRepository(api, parser, File(context.cacheDir, "feeds"))
 
     @Provides @Singleton
     fun provideStaticDatabase(@ApplicationContext context: Context): StaticDatabase =
