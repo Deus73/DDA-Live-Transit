@@ -250,6 +250,7 @@ private fun VehicleDetailCard(vehicle: TransitVehicle, follow: Boolean, alarmSet
     }
 }
 
+@android.annotation.SuppressLint("MissingPermission")
 @Composable
 private fun TransitMap(
     vehicles: List<TransitVehicle>,
@@ -271,6 +272,7 @@ private fun TransitMap(
     var styleReady by remember { mutableStateOf(false) }
     var zoomedToUser by remember { mutableStateOf(false) }
     var lastFocusedNonce by remember { mutableStateOf(-1) }
+    var userLocation by remember { mutableStateOf<Pair<Double, Double>?>(null) }
 
     val mapView = remember {
         MapLibre.getInstance(context)
@@ -297,7 +299,6 @@ private fun TransitMap(
                     true
                 }
                 mapLibreMap = map
-                applyStyle(map, useSatellite, use3D) { styleReady = true }
             }
         }
     }
@@ -354,18 +355,13 @@ private fun TransitMap(
         }
     }
 
-    LaunchedEffect(lineFilter, routeShapes, locationEnabled, styleReady, mapLibreMap) {
-        val map = mapLibreMap ?: return@LaunchedEffect
-        if (lineFilter.isNullOrBlank() || routeShapes.isEmpty() || !locationEnabled || !styleReady) {
+    LaunchedEffect(lineFilter, routeShapes, userLocation) {
+        val loc = userLocation
+        if (lineFilter.isNullOrBlank() || routeShapes.isEmpty() || loc == null) {
             onUserRouteDistance(null)
             return@LaunchedEffect
         }
-        val fine = androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
-        val coarse = androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.ACCESS_COARSE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
-        if (!fine && !coarse) { onUserRouteDistance(null); return@LaunchedEffect }
-        val loc = runCatching { if (map.locationComponent.isLocationComponentActivated) map.locationComponent.lastKnownLocation else null }.getOrNull()
-        if (loc == null) { onUserRouteDistance(null); return@LaunchedEffect }
-        val dist = RouteProximity.minDistanceMetersToRoute(loc.latitude, loc.longitude, routeShapes)
+        val dist = RouteProximity.minDistanceMetersToRoute(loc.first, loc.second, routeShapes)
         onUserRouteDistance(dist)
     }
 
@@ -397,40 +393,52 @@ private fun TransitMap(
         }
     }
 
-    LaunchedEffect(locationEnabled, styleReady, mapLibreMap) {
-        val map = mapLibreMap ?: return@LaunchedEffect
-        if (!styleReady) return@LaunchedEffect
-        val style = map.style ?: return@LaunchedEffect
+    DisposableEffect(locationEnabled, styleReady, mapLibreMap) {
+        val map = mapLibreMap
         val fine = androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
         val coarse = androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.ACCESS_COARSE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
-        if (locationEnabled && (fine || coarse)) {
-            runCatching {
-                val lc = map.locationComponent
-                if (!lc.isLocationComponentActivated) {
-                    lc.activateLocationComponent(org.maplibre.android.location.LocationComponentActivationOptions.builder(context, style).build())
-                }
-                lc.isLocationComponentEnabled = true
-                if (!zoomedToUser) {
-                    val last = lc.lastKnownLocation
-                    if (last != null) {
-                        map.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(last.latitude, last.longitude), 15.0))
+        if (map == null || !locationEnabled || !styleReady || !(fine || coarse)) {
+            userLocation = null
+            zoomedToUser = false
+            onDispose { }
+        } else {
+            val lm = context.getSystemService(android.content.Context.LOCATION_SERVICE) as android.location.LocationManager
+            val listener = object : android.location.LocationListener {
+                override fun onLocationChanged(loc: android.location.Location) {
+                    userLocation = loc.latitude to loc.longitude
+                    if (!zoomedToUser) {
+                        map.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(loc.latitude, loc.longitude), 15.0))
                         zoomedToUser = true
-                    } else {
-                        lc.locationEngine?.getLastLocation(object : org.maplibre.android.location.engine.LocationEngineCallback<org.maplibre.android.location.engine.LocationEngineResult> {
-                            override fun onSuccess(result: org.maplibre.android.location.engine.LocationEngineResult?) {
-                                val loc = result?.lastLocation ?: return
-                                map.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(loc.latitude, loc.longitude), 15.0))
-                                zoomedToUser = true
-                            }
-                            override fun onFailure(exception: Exception) { }
-                        })
                     }
                 }
             }
-        } else {
-            zoomedToUser = false
-            runCatching { if (map.locationComponent.isLocationComponentActivated) map.locationComponent.isLocationComponentEnabled = false }
+            val providers = listOf(android.location.LocationManager.GPS_PROVIDER, android.location.LocationManager.NETWORK_PROVIDER, android.location.LocationManager.FUSED_PROVIDER)
+                .filter { runCatching { lm.isProviderEnabled(it) }.getOrDefault(false) }
+            runCatching {
+                val last = providers.firstNotNullOfOrNull { p -> runCatching { lm.getLastKnownLocation(p) }.getOrNull() }
+                if (last != null) {
+                    userLocation = last.latitude to last.longitude
+                    if (!zoomedToUser) {
+                        map.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(last.latitude, last.longitude), 15.0))
+                        zoomedToUser = true
+                    }
+                }
+            }
+            providers.forEach { p ->
+                runCatching { lm.requestLocationUpdates(p, 5_000L, 5f, listener, android.os.Looper.getMainLooper()) }
+            }
+            onDispose { runCatching { lm.removeUpdates(listener) } }
         }
+    }
+
+    LaunchedEffect(userLocation, styleReady, mapLibreMap) {
+        val map = mapLibreMap ?: return@LaunchedEffect
+        if (!styleReady) return@LaunchedEffect
+        val style = map.style ?: return@LaunchedEffect
+        val loc = userLocation
+        val feature = if (loc != null) Feature.fromGeometry(Point.fromLngLat(loc.second, loc.first)) else null
+        val collection = if (feature != null) FeatureCollection.fromFeature(feature) else FeatureCollection.fromFeatures(emptyArray<Feature>())
+        style.getSourceAs<GeoJsonSource>("user-location-source")?.setGeoJson(collection)
     }
 
     AndroidView(factory = { mapView }, modifier = Modifier.fillMaxSize())
@@ -474,20 +482,17 @@ private fun applyLineSelectionStyle(style: Style, lineSelected: Boolean) {
 
 private fun applyStyle(map: MapLibreMap, useSatellite: Boolean, use3D: Boolean, onReady: () -> Unit) {
     val currentZoom = map.cameraPosition.zoom
-    runCatching {
-        if (map.locationComponent.isLocationComponentActivated) {
-            map.locationComponent.isLocationComponentEnabled = false
-        }
-    }
     map.setStyle(Style.Builder().fromJson(if (useSatellite) SATELLITE_RASTER_STYLE else OSM_RASTER_STYLE)) { style ->
         val routes = GeoJsonSource("routes-source", FeatureCollection.fromFeatures(emptyArray<Feature>()))
         val stops = GeoJsonSource("stops-source", FeatureCollection.fromFeatures(emptyArray<Feature>()))
         val vehicles = GeoJsonSource("vehicles-source", FeatureCollection.fromFeatures(emptyArray<Feature>()),
             GeoJsonOptions().withCluster(true).withClusterRadius(40).withClusterMaxZoom(14)
         )
+        val userLocation = GeoJsonSource("user-location-source", FeatureCollection.fromFeatures(emptyArray<Feature>()))
         style.addSource(routes)
         style.addSource(stops)
         style.addSource(vehicles)
+        style.addSource(userLocation)
 
         style.addLayer(LineLayer("routes-layer", "routes-source").withProperties(
             PropertyFactory.lineColor("#1976D2"),
@@ -538,7 +543,23 @@ private fun applyStyle(map: MapLibreMap, useSatellite: Boolean, use3D: Boolean, 
             PropertyFactory.textAllowOverlap(true)
         ).withFilter(Expression.not(Expression.has("point_count"))))
 
-        onReady()
+        style.addLayer(CircleLayer("user-location-halo-layer", "user-location-source").withProperties(
+            PropertyFactory.circleColor("#2196F3"),
+            PropertyFactory.circleRadius(14f),
+            PropertyFactory.circleOpacity(0.2f),
+            PropertyFactory.circleStrokeWidth(0f)
+        ))
+        style.addLayer(CircleLayer("user-location-layer", "user-location-source").withProperties(
+            PropertyFactory.circleColor("#2196F3"),
+            PropertyFactory.circleRadius(7f),
+            PropertyFactory.circleOpacity(1f),
+            PropertyFactory.circleStrokeColor("#FFFFFF"),
+            PropertyFactory.circleStrokeWidth(2.5f)
+        ))
+
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+            if (map.style?.isFullyLoaded == true) onReady()
+        }, 400)
     }
     val targetZoom = if (currentZoom < 4.0) 10.0 else currentZoom
     val targetCenter = if (currentZoom < 4.0) LatLng(51.25, 3.55) else map.cameraPosition.target ?: LatLng(51.25, 3.55)
