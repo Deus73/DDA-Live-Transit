@@ -72,6 +72,7 @@ data class LiveMapUiState(
     val nextDepartures: List<NextDeparture> = emptyList(),
     val selectedStop: StaticStop? = null,
     val stopDepartures: List<StopDeparture> = emptyList(),
+    val showVehicleRoutes: Boolean = false,
 )
 
 @HiltViewModel
@@ -112,14 +113,22 @@ class LiveMapViewModel @Inject constructor(
         overlayJob = viewModelScope.launch {
             runCatching {
                 val filter = lineFilter?.trim()?.takeIf { it.isNotBlank() }
+                val showRoutes = _uiState.value.showVehicleRoutes
+                val vehicleHints = if (filter == null && showRoutes) _uiState.value.vehicles.mapNotNull { it.lineNumber?.trim()?.lowercase() }.distinct().take(40) else emptyList()
                 val nowTime = java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss"))
                 val (routeIds, rawStops, rawShapes, nextDeps) = withContext(Dispatchers.IO) {
-                    val routeIds = if (filter != null) {
-                        val q = filter.lowercase()
-                        staticDao.allRoutes().filter { r ->
-                            r.shortName?.lowercase() == q || r.shortName?.lowercase()?.contains(q) == true || r.longName?.lowercase()?.contains(q) == true
-                        }.map { it.routeId }
-                    } else emptyList()
+                    val allRoutes = if (filter != null || vehicleHints.isNotEmpty()) staticDao.allRoutes() else emptyList()
+                    val routeIds = when {
+                        filter != null -> {
+                            val q = filter.lowercase()
+                            allRoutes.filter { r -> r.shortName?.lowercase() == q || r.shortName?.lowercase()?.contains(q) == true || r.longName?.lowercase()?.contains(q) == true }.map { it.routeId }
+                        }
+                        vehicleHints.isNotEmpty() -> {
+                            val hintSet = vehicleHints.toSet()
+                            allRoutes.filter { r -> val sn = r.shortName?.lowercase(); sn != null && (sn in hintSet || hintSet.any { h -> sn.contains(h) || h.contains(sn) }) }.take(30).map { it.routeId }
+                        }
+                        else -> emptyList()
+                    }
                     val stops = if (routeIds.isNotEmpty()) staticDao.stopsForRoutes(routeIds) else staticDao.allStopsLimited(3000)
                     val shapes = if (routeIds.isNotEmpty()) staticDao.shapesForRoutes(routeIds) else emptyList()
                     val next = if (routeIds.isNotEmpty()) {
@@ -254,6 +263,7 @@ class LiveMapViewModel @Inject constructor(
                     lastUpdateEpochSeconds = nowTs,
                     alarmVehicleId = processed.alarmId,
                 )
+                if (_uiState.value.showVehicleRoutes && _uiState.value.lineFilter.isNullOrBlank()) loadStaticOverlay()
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(loading = false, error = e.message ?: "Refresh failed")
             } finally {
@@ -358,6 +368,11 @@ class LiveMapViewModel @Inject constructor(
 
     fun toggleSatellite() { _uiState.value = _uiState.value.copy(useSatellite = !_uiState.value.useSatellite) }
     fun toggle3D() { _uiState.value = _uiState.value.copy(use3D = !_uiState.value.use3D) }
+    fun toggleShowVehicleRoutes() {
+        val next = !_uiState.value.showVehicleRoutes
+        _uiState.value = _uiState.value.copy(showVehicleRoutes = next)
+        loadStaticOverlay()
+    }
 
     private fun dedupeVehicles(vehicles: List<TransitVehicle>): List<TransitVehicle> {
         val byKey = LinkedHashMap<String, TransitVehicle>()

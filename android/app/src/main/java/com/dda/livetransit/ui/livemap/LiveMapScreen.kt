@@ -168,6 +168,7 @@ fun LiveMapScreen(
                         AssistChip(onClick = { viewModel.setLineFilter(null) }, label = { Text(if (state.lineFilter.isNullOrBlank()) "Alle ✓" else "Alle") })
                         AssistChip(onClick = { viewModel.toggleSatellite() }, label = { Text(if (state.useSatellite) "Sat ✓" else "Sat") })
                         AssistChip(onClick = { viewModel.toggle3D() }, label = { Text(if (state.use3D) "3D ✓" else "3D") })
+                        AssistChip(onClick = { viewModel.toggleShowVehicleRoutes() }, label = { Text(if (state.showVehicleRoutes) "Routes ✓" else "Routes") })
                     }
                     OutlinedTextField(
                         value = state.lineFilter ?: "",
