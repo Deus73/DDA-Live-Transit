@@ -4,8 +4,8 @@ import maplibregl, { GeoJSONSource } from 'maplibre-gl'
 type Vehicle = { id:string; operator:string; lineNumber?:string; latitude:number; longitude:number; bearing?:number; nextStop?:string; lastUpdateEpochSeconds?:number; positionType?:string; routeId?:string; tripId?:string; destination?:string }
 
 const API = import.meta.env.VITE_API_BASE || (typeof window !== 'undefined' && window.location.hostname === 'transit.dda.network' ? 'https://api.transit.dda.network' : 'http://localhost:3000')
-const OSM: any = { version: 8, glyphs: 'https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf', sources: { osm: { type: 'raster', tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], tileSize: 256, attribution: '© OpenStreetMap' } }, layers: [{ id:'osm', type:'raster', source:'osm' }] }
-const SAT: any = { version: 8, glyphs: 'https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf', sources: { sat: { type: 'raster', tiles: ['https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], tileSize: 256, attribution: 'Tiles © Esri' } }, layers: [{ id:'sat', type:'raster', source:'sat' }] }
+const OSM: any = { version: 8, glyphs: 'https://fonts.openmaptiles.org/{fontstack}/{range}.pbf', sources: { osm: { type: 'raster', tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], tileSize: 256, attribution: '© OpenStreetMap' } }, layers: [{ id:'osm', type:'raster', source:'osm' }] }
+const SAT: any = { version: 8, glyphs: 'https://fonts.openmaptiles.org/{fontstack}/{range}.pbf', sources: { sat: { type: 'raster', tiles: ['https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], tileSize: 256, attribution: 'Tiles © Esri' } }, layers: [{ id:'sat', type:'raster', source:'sat' }] }
 
 export default function App() {
   const mapRef = useRef<maplibregl.Map|null>(null)
@@ -46,15 +46,15 @@ export default function App() {
 
   function addVehicleLayers(map: maplibregl.Map) {
     if (map.getSource('vehicles')) return
-    map.addSource('vehicles', { type:'geojson', data: empty(), cluster:true, clusterRadius:35, clusterMaxZoom:12 } as any)
+    map.addSource('vehicles', { type:'geojson', data: empty(), cluster:true, clusterRadius:30, clusterMaxZoom:10 } as any)
     map.addLayer({ id:'clusters', type:'circle', source:'vehicles', filter:['has','point_count'], paint:{'circle-color':'#6A1B9A','circle-radius':20,'circle-opacity':0.85} })
-    map.addLayer({ id:'cluster-count', type:'symbol', source:'vehicles', filter:['has','point_count'], layout:{'text-field':['get','point_count_abbreviated'],'text-size':12,'text-font':['Noto Sans Medium']}, paint:{'text-color':'#fff'} })
+    map.addLayer({ id:'cluster-count', type:'symbol', source:'vehicles', filter:['has','point_count'], layout:{'text-field':['get','point_count_abbreviated'],'text-size':12,'text-font':['Noto Sans Regular']}, paint:{'text-color':'#fff'} })
     map.addLayer({ id:'unclustered', type:'symbol', source:'vehicles', filter:['!', ['has','point_count']], layout:{
       'icon-image': ['case', ['==',['get','operator'],'DeLijn'], 'bus-delijn', 'bus-zeeland'],
       'icon-size': ['interpolate',['linear'],['zoom'],8,0.07,11,0.10,13,0.14,15,0.18,18,0.24],
       'icon-rotate': ['coalesce',['get','bearing'],0],
       'icon-rotation-alignment':'map','icon-allow-overlap':true,'icon-ignore-placement':true,
-      'text-field':['get','line'],'text-size':11,'text-offset':[0,1.8],'text-anchor':'top','text-font':['Noto Sans Medium']
+      'text-field':['get','line'],'text-size':11,'text-offset':[0,1.8],'text-anchor':'top','text-font':['Noto Sans Regular']
     }, paint:{ 'text-color':'#fff','text-halo-color':['case',['==',['get','operator'],'DeLijn'],'#7A5A00','#1B5E20'],'text-halo-width':1.5, 'icon-opacity':['case',['==',['get','selected'],true],1,0.95] } })
     map.on('click','unclustered',(e:any)=>{ const f=e.features?.[0]; const id=f?.properties?.id; if(!id) return; setSelected(p=>p?.id===id?null:vehiclesRef.current.find(v=>v.id===id)||null) })
     map.on('click','clusters',(e:any)=>{ const features=map.queryRenderedFeatures(e.point,{layers:['clusters']}); const clusterId=features[0]?.properties?.cluster_id; const src=map.getSource('vehicles') as GeoJSONSource; if(clusterId==null) return; src.getClusterExpansionZoom(clusterId).then((zoom)=>{ const geom:any=features[0].geometry; map.easeTo({center:geom.coordinates,zoom}); }).catch(()=>{}); })
