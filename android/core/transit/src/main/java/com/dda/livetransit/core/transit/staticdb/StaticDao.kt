@@ -51,6 +51,17 @@ interface StaticDao {
     @Query("SELECT * FROM static_calendar_dates WHERE serviceId IN (:serviceIds) AND date = :date")
     suspend fun calendarDatesForServices(serviceIds: List<String>, date: String): List<CalendarDateEntity>
 
+    @Query("""
+        SELECT st.departureTime AS departureTime, t.headsign AS headsign, t.serviceId AS serviceId, r.shortName AS routeShortName, r.longName AS routeLongName
+        FROM static_stop_times st
+        JOIN static_trips t ON st.tripId = t.tripId
+        JOIN static_routes r ON t.routeId = r.routeId
+        WHERE st.stopId = :stopId AND st.departureTime >= :afterTime
+        ORDER BY st.departureTime
+        LIMIT :limit
+    """)
+    suspend fun departuresForStop(stopId: String, afterTime: String, limit: Int = 30): List<StopDepartureRow>
+
     @Transaction
     suspend fun replaceSource(source:String, routes:List<RouteEntity>, stops:List<StopEntity>, trips:List<TripEntity>, shapes:List<ShapePointEntity>, stopTimes:List<StopTimeEntity>, calendar:List<CalendarEntity> = emptyList(), calendarDates:List<CalendarDateEntity> = emptyList()) {
         clearCalendarDates(source); clearCalendar(source); clearStopTimes(source); clearShapes(source); clearTrips(source); clearStops(source); clearRoutes(source)
@@ -68,6 +79,14 @@ data class NextDepartureRow(
     val stopLon: Double?,
     val headsign: String?,
     val tripId: String,
+    val serviceId: String?,
+    val routeShortName: String?,
+    val routeLongName: String?,
+)
+
+data class StopDepartureRow(
+    val departureTime: String?,
+    val headsign: String?,
     val serviceId: String?,
     val routeShortName: String?,
     val routeLongName: String?,

@@ -39,6 +39,12 @@ data class NextDeparture(
     val routeShortName: String?,
 )
 
+data class StopDeparture(
+    val departureTime: String,
+    val headsign: String?,
+    val routeShortName: String?,
+)
+
 private data class Quad<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
 
 data class LiveMapUiState(
@@ -60,6 +66,8 @@ data class LiveMapUiState(
     val routeFocusNonce: Int = 0,
     val userRouteDistanceMeters: Double? = null,
     val nextDepartures: List<NextDeparture> = emptyList(),
+    val selectedStop: StaticStop? = null,
+    val stopDepartures: List<StopDeparture> = emptyList(),
 )
 
 @HiltViewModel
@@ -237,7 +245,42 @@ class LiveMapViewModel @Inject constructor(
     )
 
     fun selectVehicle(vehicleId: String?) {
-        _uiState.value = _uiState.value.copy(selectedVehicleId = vehicleId, followSelected = if (vehicleId == null) false else _uiState.value.followSelected)
+        _uiState.value = _uiState.value.copy(selectedVehicleId = vehicleId, selectedStop = null, stopDepartures = emptyList(), followSelected = if (vehicleId == null) false else _uiState.value.followSelected)
+    }
+
+    fun selectStop(stop: StaticStop?) {
+        if (stop == null) { _uiState.value = _uiState.value.copy(selectedStop = null, stopDepartures = emptyList()); return }
+        _uiState.value = _uiState.value.copy(selectedStop = stop, selectedVehicleId = null, followSelected = false, stopDepartures = emptyList())
+        viewModelScope.launch {
+            val deps = withContext(Dispatchers.IO) {
+                val nowTime = java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss"))
+                val rows = staticDao.departuresForStop(stop.stopId, nowTime, 40)
+                val serviceIds = rows.mapNotNull { it.serviceId }.distinct()
+                val today = java.time.LocalDate.now()
+                val ymd = today.format(java.time.format.DateTimeFormatter.BASIC_ISO_DATE)
+                val dow = today.dayOfWeek.value
+                val cal = if (serviceIds.isNotEmpty()) staticDao.calendarForServices(serviceIds).groupBy { it.serviceId } else emptyMap()
+                val calDates = if (serviceIds.isNotEmpty()) staticDao.calendarDatesForServices(serviceIds, ymd).groupBy { it.serviceId } else emptyMap()
+                val hasCalendarData = cal.isNotEmpty() || calDates.isNotEmpty()
+                rows.filter { r ->
+                    val sid = r.serviceId ?: return@filter true
+                    if (!hasCalendarData) return@filter true
+                    val exceptions = calDates[sid].orEmpty()
+                    if (exceptions.any { it.exceptionType == 1 }) return@filter true
+                    if (exceptions.any { it.exceptionType == 2 }) return@filter false
+                    val entries = cal[sid].orEmpty()
+                    if (entries.isEmpty()) return@filter !hasCalendarData
+                    entries.any { e ->
+                        val inRange = ymd >= e.startDate && ymd <= e.endDate
+                        val dayOk = when (dow) { 1 -> e.monday; 2 -> e.tuesday; 3 -> e.wednesday; 4 -> e.thursday; 5 -> e.friday; 6 -> e.saturday; else -> e.sunday }
+                        inRange && dayOk
+                    }
+                }.mapNotNull { r -> r.departureTime?.let { StopDeparture(it.take(5), r.headsign, r.routeShortName) } }.take(15)
+            }
+            if (_uiState.value.selectedStop?.stopId == stop.stopId) {
+                _uiState.value = _uiState.value.copy(stopDepartures = deps)
+            }
+        }
     }
 
     fun toggleFollow() {

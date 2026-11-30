@@ -123,6 +123,7 @@ fun LiveMapScreen(
     val selected = state.vehicles.firstOrNull { it.id == state.selectedVehicleId }
     var selectedNextDeparture by remember { mutableStateOf<NextDeparture?>(null) }
     LaunchedEffect(state.lineFilter) { selectedNextDeparture = null }
+    LaunchedEffect(state.selectedStop?.stopId) { if (state.selectedStop != null) selectedNextDeparture = null }
 
     Box(modifier.fillMaxSize()) {
         TransitMap(
@@ -140,7 +141,8 @@ fun LiveMapScreen(
             selectedNextDepartureId = selectedNextDeparture?.departureTime?.let { t -> "${t}_${selectedNextDeparture?.stopName}" },
             onSelect = { viewModel.selectVehicle(it); selectedNextDeparture = null },
             onUserRouteDistance = viewModel::reportUserRouteDistance,
-            onSelectNextDeparture = { selectedNextDeparture = it },
+            onSelectNextDeparture = { selectedNextDeparture = it; if (it != null) viewModel.selectStop(null) },
+            onSelectStop = { viewModel.selectStop(it) },
         )
 
         Card(
@@ -190,6 +192,8 @@ fun LiveMapScreen(
             modifier = Modifier.align(Alignment.TopEnd).padding(12.dp)
         ) { Icon(Icons.Default.Refresh, "Refresh") }
 
+        val ndSel = selectedNextDeparture
+        val stopSel = state.selectedStop
         if (selected != null) {
             VehicleDetailCard(
                 vehicle = selected,
@@ -199,17 +203,36 @@ fun LiveMapScreen(
                 onToggleAlarm = viewModel::toggleAlarmForSelected,
                 modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp)
             )
-        } else selectedNextDeparture?.let { nd ->
+        } else if (ndSel != null) {
             Card(
                 modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp).fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.97f))
             ) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("🚌 Eerstvolgende rit", style = MaterialTheme.typography.titleSmall)
-                    Text("Vertrekt: ${nd.departureTime}", style = MaterialTheme.typography.bodyMedium)
-                    Text("Vanaf: ${nd.stopName}", style = MaterialTheme.typography.bodySmall)
-                    nd.headsign?.takeIf { it.isNotBlank() }?.let { Text("Richting: $it", style = MaterialTheme.typography.bodySmall) }
-                    nd.routeShortName?.let { Text("Lijn: $it", style = MaterialTheme.typography.bodySmall) }
+                    Text("Vertrekt: ${ndSel.departureTime}", style = MaterialTheme.typography.bodyMedium)
+                    Text("Vanaf: ${ndSel.stopName}", style = MaterialTheme.typography.bodySmall)
+                    ndSel.headsign?.takeIf { it.isNotBlank() }?.let { Text("Richting: $it", style = MaterialTheme.typography.bodySmall) }
+                    ndSel.routeShortName?.let { Text("Lijn: $it", style = MaterialTheme.typography.bodySmall) }
+                }
+            }
+        } else if (stopSel != null) {
+            Card(
+                modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp).fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.97f))
+            ) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("🚏 ${stopSel.name}", style = MaterialTheme.typography.titleSmall)
+                    if (state.stopDepartures.isEmpty()) {
+                        Text("Geen komende vertrekken gevonden in statische data.", style = MaterialTheme.typography.bodySmall)
+                    } else {
+                        Text("Komende vertrekken", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                        state.stopDepartures.take(8).forEach { d ->
+                            val head = d.headsign?.takeIf { it.isNotBlank() }?.let { " → $it" } ?: ""
+                            val line = d.routeShortName?.let { "Lijn $it" } ?: "Lijn ?"
+                            Text("${d.departureTime}  $line$head", style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
                 }
             }
         }
@@ -295,6 +318,7 @@ private fun TransitMap(
     onSelect: (String?) -> Unit,
     onUserRouteDistance: (Double?) -> Unit,
     onSelectNextDeparture: (NextDeparture?) -> Unit,
+    onSelectStop: (StaticStop?) -> Unit,
 ) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -306,6 +330,8 @@ private fun TransitMap(
     val latestNextDepartures by rememberUpdatedState(nextDepartures)
     val latestOnSelectNextDeparture by rememberUpdatedState(onSelectNextDeparture)
     val latestOnSelect by rememberUpdatedState(onSelect)
+    val latestStaticStops by rememberUpdatedState(staticStops)
+    val latestOnSelectStop by rememberUpdatedState(onSelectStop)
 
     val mapView = remember {
         MapLibre.getInstance(context)
@@ -319,6 +345,7 @@ private fun TransitMap(
                         val ndid = ndHit.getStringProperty("ndid")
                         val nd = latestNextDepartures.firstOrNull { idxNd -> "${latestNextDepartures.indexOf(idxNd)}_${idxNd.departureTime}_${idxNd.stopName}" == ndid }
                         latestOnSelectNextDeparture(nd)
+                        latestOnSelectStop(null)
                         latestOnSelect(null)
                         return@addOnMapClickListener true
                     }
@@ -334,11 +361,23 @@ private fun TransitMap(
                             map.animateCamera(CameraUpdateFactory.newLatLngZoom(target, nextZoom))
                         } else {
                             latestOnSelectNextDeparture(null)
+                            latestOnSelectStop(null)
                             latestOnSelect(hit.getStringProperty("id"))
                         }
                     } else {
-                        latestOnSelectNextDeparture(null)
-                        latestOnSelect(null)
+                        val stopHits = map.queryRenderedFeatures(screen, "stops-layer")
+                        val stopHit = stopHits.firstOrNull()
+                        if (stopHit != null) {
+                            val sid = stopHit.getStringProperty("stopId")
+                            val st = latestStaticStops.firstOrNull { it.stopId == sid }
+                            latestOnSelectNextDeparture(null)
+                            latestOnSelect(null)
+                            latestOnSelectStop(st)
+                        } else {
+                            latestOnSelectNextDeparture(null)
+                            latestOnSelectStop(null)
+                            latestOnSelect(null)
+                        }
                     }
                     true
                 }
@@ -380,7 +419,7 @@ private fun TransitMap(
         }
         style.getSourceAs<GeoJsonSource>("routes-source")?.setGeoJson(FeatureCollection.fromFeatures(routeFeatures))
         val stopFeatures = staticStops.map { s ->
-            Feature.fromGeometry(Point.fromLngLat(s.lon, s.lat)).apply { addStringProperty("name", s.name) }
+            Feature.fromGeometry(Point.fromLngLat(s.lon, s.lat)).apply { addStringProperty("stopId", s.stopId); addStringProperty("name", s.name) }
         }
         style.getSourceAs<GeoJsonSource>("stops-source")?.setGeoJson(FeatureCollection.fromFeatures(stopFeatures))
     }
