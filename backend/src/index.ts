@@ -1,18 +1,24 @@
 import Fastify from 'fastify';
 import cors from '@fastify/cors';
 import 'dotenv/config';
+import { parseVehiclePositions, parseAlerts } from './gtfsrt.js';
 
 const app = Fastify({ logger: true });
-await app.register(cors, { origin: process.env.CORS_ORIGINS?.split(',').map(s => s.trim()).filter(Boolean) ?? false });
+const allowed = process.env.CORS_ORIGINS?.split(',').map(s => s.trim()).filter(Boolean) ?? [];
+await app.register(cors, { origin: allowed.length ? allowed : true });
 
 const PORT = Number(process.env.BACKEND_PORT || 3000);
 const HOST = process.env.BACKEND_HOST || '0.0.0.0';
+
+type Cache<T> = { ts: number; data: T };
+const vehicleCache = new Map<string, Cache<any[]>>();
+const alertCache = new Map<string, Cache<any[]>>();
+const TTL_MS = 15_000;
 
 function delijnHeaders(): Record<string, string> {
   const key = process.env.DELIJN_API_KEY?.trim();
   return key ? { 'Ocp-Apim-Subscription-Key': key, 'Accept': 'application/x-protobuf,application/octet-stream,*/*' } : {};
 }
-
 function delijnStaticHeaders(): Record<string, string> {
   const key = (process.env.DELIJN_STATIC_API_KEY || process.env.DELIJN_API_KEY)?.trim();
   return key ? { 'Ocp-Apim-Subscription-Key': key, 'Accept': 'application/zip,application/octet-stream,*/*' } : {};
@@ -23,6 +29,52 @@ async function fetchBuffer(url: string, headers: Record<string,string> = {}) {
   if (!res.ok) throw new Error(`Upstream ${res.status} ${res.statusText}`);
   const ab = await res.arrayBuffer();
   return { buffer: Buffer.from(ab), contentType: res.headers.get('content-type') || 'application/octet-stream', status: res.status };
+}
+
+async function getVehicles(source: 'ovapi'|'delijn') {
+  const key = source;
+  const cached = vehicleCache.get(key);
+  if (cached && Date.now() - cached.ts < TTL_MS) return { vehicles: cached.data, stale: false };
+  try {
+    if (source === 'ovapi') {
+      const { buffer } = await fetchBuffer('https://gtfs.ovapi.nl/nl/vehiclePositions.pb');
+      const vehicles = parseVehiclePositions(new Uint8Array(buffer), 'OVapi-NL');
+      vehicleCache.set(key, { ts: Date.now(), data: vehicles });
+      return { vehicles, stale: false };
+    } else {
+      const url = process.env.DELIJN_VEHICLE_POSITIONS_URL?.trim();
+      if (!url) return { vehicles: cached?.data ?? [], stale: true, error: 'DELIJN_VEHICLE_POSITIONS_URL not configured' };
+      const { buffer } = await fetchBuffer(url, delijnHeaders());
+      const vehicles = parseVehiclePositions(new Uint8Array(buffer), 'DeLijn');
+      vehicleCache.set(key, { ts: Date.now(), data: vehicles });
+      return { vehicles, stale: false };
+    }
+  } catch (e: any) {
+    return { vehicles: cached?.data ?? [], stale: true, error: e?.message || String(e) };
+  }
+}
+
+async function getAlerts(source: 'ovapi'|'delijn') {
+  const key = source;
+  const cached = alertCache.get(key);
+  if (cached && Date.now() - cached.ts < TTL_MS) return { alerts: cached.data, stale: false };
+  try {
+    if (source === 'ovapi') {
+      const { buffer } = await fetchBuffer('https://gtfs.ovapi.nl/nl/alerts.pb');
+      const alerts = parseAlerts(new Uint8Array(buffer), 'OVapi-NL');
+      alertCache.set(key, { ts: Date.now(), data: alerts });
+      return { alerts, stale: false };
+    } else {
+      const url = process.env.DELIJN_ALERTS_URL?.trim();
+      if (!url) return { alerts: cached?.data ?? [], stale: true, error: 'DELIJN_ALERTS_URL not configured' };
+      const { buffer } = await fetchBuffer(url, delijnHeaders());
+      const alerts = parseAlerts(new Uint8Array(buffer), 'DeLijn');
+      alertCache.set(key, { ts: Date.now(), data: alerts });
+      return { alerts, stale: false };
+    }
+  } catch (e: any) {
+    return { alerts: cached?.data ?? [], stale: true, error: e?.message || String(e) };
+  }
 }
 
 app.get('/api/v1/health', async () => ({ status: 'ok', time: new Date().toISOString() }));
@@ -40,11 +92,38 @@ app.get('/api/v1/providers/status', async () => ({
   generatedAt: new Date().toISOString()
 }));
 
-app.get('/api/v1/vehicles', async () => ({ vehicles: [], note: 'Use /api/v1/feeds/* for raw GTFS-RT proxy; aggregation pending' }));
-app.get('/api/v1/routes', async () => ({ routes: [] }));
-app.get('/api/v1/stops', async () => ({ stops: [] }));
-app.get('/api/v1/alerts', async () => ({ alerts: [] }));
+// JSON aggregation endpoints for webapp / lightweight clients
+app.get('/api/v1/transit/vehicles', async () => {
+  const [ovapi, delijn] = await Promise.all([getVehicles('ovapi'), getVehicles('delijn')]);
+  return {
+    vehicles: [...ovapi.vehicles, ...delijn.vehicles],
+    sources: {
+      ovapi: { count: ovapi.vehicles.length, stale: ovapi.stale, error: ovapi.error },
+      delijn: { count: delijn.vehicles.length, stale: delijn.stale, error: delijn.error },
+    },
+    generatedAt: new Date().toISOString(),
+  };
+});
 
+app.get('/api/v1/transit/alerts', async () => {
+  const [ovapi, delijn] = await Promise.all([getAlerts('ovapi'), getAlerts('delijn')]);
+  return {
+    alerts: [...ovapi.alerts, ...delijn.alerts],
+    sources: {
+      ovapi: { count: ovapi.alerts.length, stale: ovapi.stale, error: ovapi.error },
+      delijn: { count: delijn.alerts.length, stale: delijn.stale, error: delijn.error },
+    },
+    generatedAt: new Date().toISOString(),
+  };
+});
+
+app.get('/api/v1/transit/status', async () => {
+  const [v, a] = await Promise.all([getVehicles('ovapi'), getAlerts('ovapi')]);
+  const [dv, da] = await Promise.all([getVehicles('delijn'), getAlerts('delijn')]);
+  return { ok: true, ovapi: { vehicles: v.vehicles.length, stale: v.stale }, delijn: { vehicles: dv.vehicles.length, stale: dv.stale }, generatedAt: new Date().toISOString() };
+});
+
+// Raw GTFS-RT proxies (existing)
 app.get('/api/v1/feeds/ovapi/vehicle-positions', async (_req, reply) => {
   const { buffer, contentType } = await fetchBuffer('https://gtfs.ovapi.nl/nl/vehiclePositions.pb');
   reply.header('Content-Type', contentType).send(buffer);
@@ -57,7 +136,6 @@ app.get('/api/v1/feeds/ovapi/alerts', async (_req, reply) => {
   const { buffer, contentType } = await fetchBuffer('https://gtfs.ovapi.nl/nl/alerts.pb');
   reply.header('Content-Type', contentType).send(buffer);
 });
-
 app.get('/api/v1/feeds/delijn/vehicle-positions', async (_req, reply) => {
   const url = process.env.DELIJN_VEHICLE_POSITIONS_URL?.trim();
   if (!url) return reply.code(503).send({ error: 'DELIJN_VEHICLE_POSITIONS_URL not configured' });
@@ -76,12 +154,21 @@ app.get('/api/v1/feeds/delijn/alerts', async (_req, reply) => {
   const { buffer, contentType } = await fetchBuffer(url, delijnHeaders());
   reply.header('Content-Type', contentType).send(buffer);
 });
-
 app.get('/api/v1/feeds/delijn/static', async (_req, reply) => {
   const url = process.env.DELIJN_STATIC_GTFS_URL?.trim();
   if (!url) return reply.code(503).send({ error: 'DELIJN_STATIC_GTFS_URL not configured' });
   const { buffer, contentType } = await fetchBuffer(url, delijnStaticHeaders());
   reply.header('Content-Type', contentType).send(buffer);
+});
+
+// GitHub-hosted GTFS static passthrough (no origin burden)
+app.get('/api/v1/gtfs/ovapi-zeeland.zip', async (_req, reply) => {
+  const { buffer, contentType } = await fetchBuffer('https://raw.githubusercontent.com/Deus73/DDA-Live-Transit/master/gtfs-data/ovapi-zeeland.gtfs.zip');
+  reply.header('Content-Type', contentType).header('Cache-Control', 'public, max-age=3600').send(buffer);
+});
+app.get('/api/v1/gtfs/delijn-wov-oov.zip', async (_req, reply) => {
+  const { buffer, contentType } = await fetchBuffer('https://raw.githubusercontent.com/Deus73/DDA-Live-Transit/master/gtfs-data/delijn-wov-oov.gtfs.zip');
+  reply.header('Content-Type', contentType).header('Cache-Control', 'public, max-age=3600').send(buffer);
 });
 
 app.listen({ port: PORT, host: HOST }).catch((err) => { app.log.error(err); process.exit(1); });
