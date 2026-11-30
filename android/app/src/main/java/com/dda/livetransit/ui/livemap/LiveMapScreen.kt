@@ -297,7 +297,7 @@ private fun TransitMap(
                     true
                 }
                 mapLibreMap = map
-                applyStyle(map, useSatellite, use3D, !lineFilter.isNullOrBlank()) { styleReady = true }
+                applyStyle(map, useSatellite, use3D) { styleReady = true }
             }
         }
     }
@@ -320,10 +320,10 @@ private fun TransitMap(
         }
     }
 
-    LaunchedEffect(useSatellite, use3D, lineFilter, mapLibreMap) {
+    LaunchedEffect(useSatellite, use3D, mapLibreMap) {
         val map = mapLibreMap ?: return@LaunchedEffect
         styleReady = false
-        applyStyle(map, useSatellite, use3D, !lineFilter.isNullOrBlank()) { styleReady = true }
+        applyStyle(map, useSatellite, use3D) { styleReady = true }
     }
 
     LaunchedEffect(routeShapes, staticStops, styleReady, mapLibreMap) {
@@ -367,6 +367,13 @@ private fun TransitMap(
         if (loc == null) { onUserRouteDistance(null); return@LaunchedEffect }
         val dist = RouteProximity.minDistanceMetersToRoute(loc.latitude, loc.longitude, routeShapes)
         onUserRouteDistance(dist)
+    }
+
+    LaunchedEffect(lineFilter, styleReady, mapLibreMap) {
+        val map = mapLibreMap ?: return@LaunchedEffect
+        if (!styleReady) return@LaunchedEffect
+        val style = map.style ?: return@LaunchedEffect
+        applyLineSelectionStyle(style, !lineFilter.isNullOrBlank())
     }
 
     val selectedVehicle = vehicles.firstOrNull { it.id == selectedId }
@@ -430,7 +437,42 @@ private fun TransitMap(
 }
 
 @android.annotation.SuppressLint("MissingPermission")
-private fun applyStyle(map: MapLibreMap, useSatellite: Boolean, use3D: Boolean, lineSelected: Boolean, onReady: () -> Unit) {
+private fun applyLineSelectionStyle(style: Style, lineSelected: Boolean) {
+    style.getLayerAs<LineLayer>("routes-layer")?.setProperties(
+        PropertyFactory.lineColor(if (lineSelected) "#0D47A1" else "#1976D2"),
+        PropertyFactory.lineWidth(if (lineSelected) 6f else 3f),
+        PropertyFactory.lineOpacity(if (lineSelected) 0.95f else 0.8f),
+    )
+    style.getLayerAs<CircleLayer>("stops-layer")?.setProperties(
+        PropertyFactory.circleColor(if (lineSelected) "#1565C0" else "#455A64"),
+        PropertyFactory.circleRadius(if (lineSelected) 4.5f else 3f),
+        PropertyFactory.circleOpacity(if (lineSelected) 0.9f else 0.7f),
+    )
+    style.getLayerAs<CircleLayer>("vehicles-cluster-layer")?.setProperties(
+        PropertyFactory.circleColor(if (lineSelected) "#00695C" else "#6A1B9A"),
+    )
+    style.getLayerAs<CircleLayer>("vehicles-unclustered-layer")?.setProperties(
+        PropertyFactory.circleColor(Expression.switchCase(
+            Expression.get("selected"), Expression.literal("#00E676"),
+            Expression.match(
+                Expression.get("status"),
+                Expression.literal(if (lineSelected) "#FF5722" else "#1E88E5"),
+                Expression.stop("STALE", "#9E9E9E"),
+                Expression.stop("ESTIMATED", "#FFB300"),
+                Expression.stop("LIVE_GPS", if (lineSelected) "#FF5722" else "#1E88E5")
+            )
+        )),
+        PropertyFactory.circleRadius(Expression.switchCase(Expression.get("selected"), Expression.literal(11f), Expression.literal(if (lineSelected) 9f else 7f))),
+        PropertyFactory.circleStrokeWidth(Expression.switchCase(Expression.get("selected"), Expression.literal(3f), Expression.literal(2f))),
+    )
+    style.getLayerAs<SymbolLayer>("vehicles-label-layer")?.setProperties(
+        PropertyFactory.textSize(if (lineSelected) 12f else 10f),
+        PropertyFactory.textHaloColor(if (lineSelected) "#BF360C" else "#0D47A1"),
+        PropertyFactory.textHaloWidth(if (lineSelected) 1.2f else 0.8f),
+    )
+}
+
+private fun applyStyle(map: MapLibreMap, useSatellite: Boolean, use3D: Boolean, onReady: () -> Unit) {
     val currentZoom = map.cameraPosition.zoom
     runCatching {
         if (map.locationComponent.isLocationComponentActivated) {
@@ -441,24 +483,24 @@ private fun applyStyle(map: MapLibreMap, useSatellite: Boolean, use3D: Boolean, 
         val routes = GeoJsonSource("routes-source", FeatureCollection.fromFeatures(emptyArray<Feature>()))
         val stops = GeoJsonSource("stops-source", FeatureCollection.fromFeatures(emptyArray<Feature>()))
         val vehicles = GeoJsonSource("vehicles-source", FeatureCollection.fromFeatures(emptyArray<Feature>()),
-            GeoJsonOptions().withCluster(true).withClusterRadius(if (lineSelected) 30 else 40).withClusterMaxZoom(14)
+            GeoJsonOptions().withCluster(true).withClusterRadius(40).withClusterMaxZoom(14)
         )
         style.addSource(routes)
         style.addSource(stops)
         style.addSource(vehicles)
 
         style.addLayer(LineLayer("routes-layer", "routes-source").withProperties(
-            PropertyFactory.lineColor(if (lineSelected) "#0D47A1" else "#1976D2"),
-            PropertyFactory.lineWidth(if (lineSelected) 6f else 3f),
-            PropertyFactory.lineOpacity(if (lineSelected) 0.95f else 0.8f)
+            PropertyFactory.lineColor("#1976D2"),
+            PropertyFactory.lineWidth(3f),
+            PropertyFactory.lineOpacity(0.8f)
         ))
         style.addLayer(CircleLayer("stops-layer", "stops-source").withProperties(
-            PropertyFactory.circleColor(if (lineSelected) "#1565C0" else "#455A64"),
-            PropertyFactory.circleRadius(if (lineSelected) 4.5f else 3f),
-            PropertyFactory.circleOpacity(if (lineSelected) 0.9f else 0.7f)
+            PropertyFactory.circleColor("#455A64"),
+            PropertyFactory.circleRadius(3f),
+            PropertyFactory.circleOpacity(0.7f)
         ))
         style.addLayer(CircleLayer("vehicles-cluster-layer", "vehicles-source").withProperties(
-            PropertyFactory.circleColor(if (lineSelected) "#00695C" else "#6A1B9A"),
+            PropertyFactory.circleColor("#6A1B9A"),
             PropertyFactory.circleRadius(18f),
             PropertyFactory.circleOpacity(0.85f)
         ).withFilter(Expression.has("point_count")))
@@ -474,23 +516,23 @@ private fun applyStyle(map: MapLibreMap, useSatellite: Boolean, use3D: Boolean, 
                 Expression.get("selected"), Expression.literal("#00E676"),
                 Expression.match(
                     Expression.get("status"),
-                    Expression.literal(if (lineSelected) "#FF5722" else "#1E88E5"),
+                    Expression.literal("#1E88E5"),
                     Expression.stop("STALE", "#9E9E9E"),
                     Expression.stop("ESTIMATED", "#FFB300"),
-                    Expression.stop("LIVE_GPS", if (lineSelected) "#FF5722" else "#1E88E5")
+                    Expression.stop("LIVE_GPS", "#1E88E5")
                 )
             )),
-            PropertyFactory.circleRadius(Expression.switchCase(Expression.get("selected"), Expression.literal(11f), Expression.literal(if (lineSelected) 9f else 7f))),
+            PropertyFactory.circleRadius(Expression.switchCase(Expression.get("selected"), Expression.literal(11f), Expression.literal(7f))),
             PropertyFactory.circleStrokeWidth(Expression.switchCase(Expression.get("selected"), Expression.literal(3f), Expression.literal(2f))),
             PropertyFactory.circleStrokeColor("#FFFFFF"),
             PropertyFactory.circleOpacity(0.95f)
         ).withFilter(Expression.not(Expression.has("point_count"))))
         style.addLayer(SymbolLayer("vehicles-label-layer", "vehicles-source").withProperties(
             PropertyFactory.textField(Expression.get("line")),
-            PropertyFactory.textSize(if (lineSelected) 12f else 10f),
+            PropertyFactory.textSize(10f),
             PropertyFactory.textColor("#FFFFFF"),
-            PropertyFactory.textHaloColor(if (lineSelected) "#BF360C" else "#0D47A1"),
-            PropertyFactory.textHaloWidth(if (lineSelected) 1.2f else 0.8f),
+            PropertyFactory.textHaloColor("#0D47A1"),
+            PropertyFactory.textHaloWidth(0.8f),
             PropertyFactory.textOffset(arrayOf(0f, 1.4f)),
             PropertyFactory.textIgnorePlacement(true),
             PropertyFactory.textAllowOverlap(true)
