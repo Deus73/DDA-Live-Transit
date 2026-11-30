@@ -3,8 +3,8 @@ import maplibregl, { GeoJSONSource } from 'maplibre-gl'
 
 type Vehicle = { id:string; operator:string; lineNumber?:string; latitude:number; longitude:number; bearing?:number; nextStop?:string; lastUpdateEpochSeconds?:number; positionType?:string; routeId?:string; tripId?:string }
 
-const API = import.meta.env.VITE_API_BASE || 'http://localhost:3000'
-const STYLE: any = { version: 8, sources: { osm: { type: 'raster', tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], tileSize: 256, attribution: '© OpenStreetMap' } }, layers: [{ id:'osm', type:'raster', source:'osm' }] }
+const API = import.meta.env.VITE_API_BASE || (typeof window !== 'undefined' && window.location.hostname === 'transit.dda.network' ? 'https://api.transit.dda.network' : 'http://localhost:3000')
+const STYLE: any = { version: 8, glyphs: 'https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf', sources: { osm: { type: 'raster', tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], tileSize: 256, attribution: '© OpenStreetMap' } }, layers: [{ id:'osm', type:'raster', source:'osm' }] }
 
 export default function App() {
   const mapRef = useRef<maplibregl.Map|null>(null)
