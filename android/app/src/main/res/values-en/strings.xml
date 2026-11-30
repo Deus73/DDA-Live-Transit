@@ -91,4 +91,7 @@
     <string name="rate_limited">Rate-limited — temporarily delayed, try later</string>
     <string name="access_denied">Access denied — check backend/key</string>
     <string name="sync_needed">Static data not synced yet. Go to Settings and sync.</string>
+    <string name="vehicles_on_line">%1$d bus(es) visible on this line</string>
+    <string name="line_prefix">Line %1$s</string>
+    <string name="line_unknown">Line ?</string>
 </resources>

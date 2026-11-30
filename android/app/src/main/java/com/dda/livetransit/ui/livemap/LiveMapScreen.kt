@@ -181,7 +181,7 @@ fun LiveMapScreen(
                             else -> "📍 ${"%.1f".format(dist / 1000.0)} km van deze lijn"
                         }
                         Text(proximity, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
-                        Text("${state.vehicles.size} bus(sen) op deze lijn zichtbaar", style = MaterialTheme.typography.bodySmall)
+                        Text(stringResource(R.string.vehicles_on_line, state.vehicles.size), style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
@@ -229,8 +229,8 @@ fun LiveMapScreen(
                         Text(stringResource(R.string.upcoming_departures), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                         state.stopDepartures.take(8).forEach { d ->
                             val head = d.headsign?.takeIf { it.isNotBlank() }?.let { " → $it" } ?: ""
-                            val line = d.routeShortName?.let { "Lijn $it" } ?: "Lijn ?"
-                            Text("${d.departureTime}  $line$head", style = MaterialTheme.typography.bodySmall)
+                            val line = d.routeShortName?.let { stringResource(R.string.line_prefix, it) } ?: stringResource(R.string.line_unknown)
+                            Text(stringResource(R.string.departure_row, d.departureTime, line, head), style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }
@@ -260,6 +260,9 @@ private fun StatusCard(state: LiveMapUiState) {
             }
             if (state.feedStatuses.isNotEmpty() && state.feedStatuses.none { it.ok } && !state.loading) {
                 Text(stringResource(R.string.offline_data), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            }
+            if (state.staticStops.isEmpty() && state.routeShapes.isEmpty() && !state.loading) {
+                Text(stringResource(R.string.sync_needed), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
             }
             state.feedStatuses.forEach { s ->
                 Text(if (s.ok) stringResource(R.string.feed_status_ok, s.source, s.vehicleCount) else stringResource(R.string.feed_status_err, s.source), style = MaterialTheme.typography.bodySmall)

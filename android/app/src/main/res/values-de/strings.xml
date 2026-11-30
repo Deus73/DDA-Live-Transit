@@ -91,4 +91,7 @@
     <string name="rate_limited">Rate-limited — vorübergehend verzögert, später erneut versuchen</string>
     <string name="access_denied">Zugriff verweigert — Backend/Key prüfen</string>
     <string name="sync_needed">Statische Daten noch nicht synchronisiert. Gehen Sie zu Einstellungen und synchronisieren Sie.</string>
+    <string name="vehicles_on_line">%1$d Bus(se) auf dieser Linie sichtbar</string>
+    <string name="line_prefix">Linie %1$s</string>
+    <string name="line_unknown">Linie ?</string>
 </resources>

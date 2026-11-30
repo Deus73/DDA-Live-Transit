@@ -91,4 +91,7 @@
     <string name="rate_limited">Rate-limited — tijdelijk vertraagd, probeer later</string>
     <string name="access_denied">Toegang geweigerd — controleer backend/key</string>
     <string name="sync_needed">Statische data nog niet gesynchroniseerd. Ga naar Instellingen en sync.</string>
+    <string name="vehicles_on_line">%1$d bus(sen) op deze lijn zichtbaar</string>
+    <string name="line_prefix">Lijn %1$s</string>
+    <string name="line_unknown">Lijn ?</string>
 </resources>

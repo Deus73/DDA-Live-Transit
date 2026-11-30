@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.dda.livetransit.BuildConfig
 import com.dda.livetransit.core.transit.filter.RegionTransitFilter
+import com.dda.livetransit.core.transit.filter.ServiceCalendarFilter
 import com.dda.livetransit.core.transit.model.FeedStatus
 import com.dda.livetransit.core.transit.model.TransitAlert
 import com.dda.livetransit.core.transit.model.TransitVehicle
@@ -124,23 +125,11 @@ class LiveMapViewModel @Inject constructor(
                         val cal = if (serviceIds.isNotEmpty()) staticDao.calendarForServices(serviceIds).groupBy { it.serviceId } else emptyMap()
                         val calDates = if (serviceIds.isNotEmpty()) staticDao.calendarDatesForServices(serviceIds, ymd).groupBy { it.serviceId } else emptyMap()
                         val hasCalendarData = cal.isNotEmpty() || calDates.isNotEmpty()
-                        rows.filter { r ->
-                            val sid = r.serviceId ?: return@filter true
-                            if (!hasCalendarData) return@filter true
-                            val exceptions = calDates[sid].orEmpty()
-                            if (exceptions.any { it.exceptionType == 1 }) return@filter true
-                            if (exceptions.any { it.exceptionType == 2 }) return@filter false
-                            val entries = cal[sid].orEmpty()
-                            if (entries.isEmpty()) return@filter !hasCalendarData
-                            entries.any { e ->
-                                val inRange = ymd >= e.startDate && ymd <= e.endDate
-                                val dayOk = when (dow) { 1 -> e.monday; 2 -> e.tuesday; 3 -> e.wednesday; 4 -> e.thursday; 5 -> e.friday; 6 -> e.saturday; else -> e.sunday }
-                                inRange && dayOk
-                            }
-                        }.mapNotNull { r ->
-                            val dep = r.departureTime ?: return@mapNotNull null
-                            NextDeparture(dep.take(5), r.stopName ?: r.stopId, r.stopLat, r.stopLon, r.headsign, r.routeShortName)
-                        }.take(8)
+                        rows.filter { r -> ServiceCalendarFilter.isActiveOn(r.serviceId, ymd, dow, cal, calDates, hasCalendarData) }
+                            .mapNotNull { r ->
+                                val dep = r.departureTime ?: return@mapNotNull null
+                                NextDeparture(dep.take(5), r.stopName ?: r.stopId, r.stopLat, r.stopLon, r.headsign, r.routeShortName)
+                            }.take(8)
                     } else emptyList()
                     Quad(routeIds, stops, shapes, next)
                 }
@@ -262,20 +251,8 @@ class LiveMapViewModel @Inject constructor(
                 val cal = if (serviceIds.isNotEmpty()) staticDao.calendarForServices(serviceIds).groupBy { it.serviceId } else emptyMap()
                 val calDates = if (serviceIds.isNotEmpty()) staticDao.calendarDatesForServices(serviceIds, ymd).groupBy { it.serviceId } else emptyMap()
                 val hasCalendarData = cal.isNotEmpty() || calDates.isNotEmpty()
-                rows.filter { r ->
-                    val sid = r.serviceId ?: return@filter true
-                    if (!hasCalendarData) return@filter true
-                    val exceptions = calDates[sid].orEmpty()
-                    if (exceptions.any { it.exceptionType == 1 }) return@filter true
-                    if (exceptions.any { it.exceptionType == 2 }) return@filter false
-                    val entries = cal[sid].orEmpty()
-                    if (entries.isEmpty()) return@filter !hasCalendarData
-                    entries.any { e ->
-                        val inRange = ymd >= e.startDate && ymd <= e.endDate
-                        val dayOk = when (dow) { 1 -> e.monday; 2 -> e.tuesday; 3 -> e.wednesday; 4 -> e.thursday; 5 -> e.friday; 6 -> e.saturday; else -> e.sunday }
-                        inRange && dayOk
-                    }
-                }.mapNotNull { r -> r.departureTime?.let { StopDeparture(it.take(5), r.headsign, r.routeShortName) } }.take(15)
+                rows.filter { r -> ServiceCalendarFilter.isActiveOn(r.serviceId, ymd, dow, cal, calDates, hasCalendarData) }
+                    .mapNotNull { r -> r.departureTime?.let { StopDeparture(it.take(5), r.headsign, r.routeShortName) } }.take(15)
             }
             if (_uiState.value.selectedStop?.stopId == stop.stopId) {
                 _uiState.value = _uiState.value.copy(stopDepartures = deps)
