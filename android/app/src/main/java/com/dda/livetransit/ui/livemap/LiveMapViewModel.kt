@@ -26,6 +26,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
@@ -85,6 +87,8 @@ class LiveMapViewModel @Inject constructor(
     val uiState: StateFlow<LiveMapUiState> = _uiState.asStateFlow()
 
     private var pollJob: Job? = null
+    private var overlayJob: Job? = null
+    private val refreshMutex = Mutex()
     @Volatile private var currentSettings: AppSettings = AppSettings()
     @Volatile private var backoffMs: Long = 0L
 
@@ -103,7 +107,8 @@ class LiveMapViewModel @Inject constructor(
     }
 
     fun loadStaticOverlay(lineFilter: String? = _uiState.value.lineFilter) {
-        viewModelScope.launch {
+        overlayJob?.cancel()
+        overlayJob = viewModelScope.launch {
             runCatching {
                 val filter = lineFilter?.trim()?.takeIf { it.isNotBlank() }
                 val nowTime = java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss"))
@@ -148,7 +153,9 @@ class LiveMapViewModel @Inject constructor(
                     } else emptyList()
                     stops to shapes
                 }
-                _uiState.value = _uiState.value.copy(routeShapes = shapes, staticStops = stops, nextDepartures = nextDeps)
+                if (isActive) {
+                    _uiState.value = _uiState.value.copy(routeShapes = shapes, staticStops = stops, nextDepartures = nextDeps)
+                }
             }
         }
     }
@@ -167,59 +174,66 @@ class LiveMapViewModel @Inject constructor(
 
     fun refresh() {
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(loading = true, error = null)
+            if (!refreshMutex.tryLock()) return@launch
+            try {
+                _uiState.value = _uiState.value.copy(loading = true, error = null)
 
-            val backend = currentSettings.backendBaseUrl.trim().trimEnd('/').ifBlank { BuildConfig.BACKEND_BASE_URL.trim().trimEnd('/') }
-            val ovapiVehicles = repository.fetchVehicles(BuildConfig.OVAPI_VEHICLE_POSITIONS_URL, "OVapi-NL")
-            val delijnVehicles = if (backend.isNotBlank()) repository.fetchVehicles("$backend/api/v1/feeds/delijn/vehicle-positions", "DeLijn") else null
-            val ovapiAlerts = repository.fetchAlerts(BuildConfig.OVAPI_ALERTS_URL, "OVapi-NL")
-            val delijnAlerts = if (backend.isNotBlank()) repository.fetchAlerts("$backend/api/v1/feeds/delijn/alerts", "DeLijn") else emptyList()
+                val backend = currentSettings.backendBaseUrl.trim().trimEnd('/').ifBlank { BuildConfig.BACKEND_BASE_URL.trim().trimEnd('/') }
+                val ovapiVehicles = repository.fetchVehicles(BuildConfig.OVAPI_VEHICLE_POSITIONS_URL, "OVapi-NL")
+                val delijnVehicles = if (backend.isNotBlank()) repository.fetchVehicles("$backend/api/v1/feeds/delijn/vehicle-positions", "DeLijn") else null
+                val ovapiAlerts = repository.fetchAlerts(BuildConfig.OVAPI_ALERTS_URL, "OVapi-NL")
+                val delijnAlerts = if (backend.isNotBlank()) repository.fetchAlerts("$backend/api/v1/feeds/delijn/alerts", "DeLijn") else emptyList()
 
-            val results = listOfNotNull(ovapiVehicles, delijnVehicles)
-            val currentFilter = _uiState.value.lineFilter?.trim()
-            val currentAlarmId = _uiState.value.alarmVehicleId
-            val nowTs = System.currentTimeMillis() / 1000
+                val results = listOfNotNull(ovapiVehicles, delijnVehicles)
+                val currentFilter = _uiState.value.lineFilter?.trim()
+                val currentAlarmId = _uiState.value.alarmVehicleId
+                val nowTs = System.currentTimeMillis() / 1000
 
-            val processed = withContext(Dispatchers.Default) {
-                val allVehicles = dedupeVehicles(results.flatMap { it.first })
-                val statuses = results.map { it.second }
-                val allAlerts = (ovapiAlerts + delijnAlerts).distinctBy { it.id }
-                val inRegion = RegionTransitFilter.filter(allVehicles)
-                val filtered = when {
-                    currentFilter.isNullOrBlank() -> inRegion
-                    else -> inRegion.filter { v ->
-                        val f = currentFilter.lowercase()
-                        v.lineNumber?.lowercase() == f || v.routeId?.lowercase()?.contains(f) == true || v.destination?.lowercase()?.contains(f) == true
+                val processed = withContext(Dispatchers.Default) {
+                    val allVehicles = dedupeVehicles(results.flatMap { it.first })
+                    val statuses = results.map { it.second }
+                    val allAlerts = (ovapiAlerts + delijnAlerts).distinctBy { it.id }
+                    val inRegion = RegionTransitFilter.filter(allVehicles)
+                    val filtered = when {
+                        currentFilter.isNullOrBlank() -> inRegion
+                        else -> inRegion.filter { v ->
+                            val f = currentFilter.lowercase()
+                            v.lineNumber?.lowercase() == f || v.routeId?.lowercase()?.contains(f) == true || v.destination?.lowercase()?.contains(f) == true
+                        }
                     }
+                    var alarmId = currentAlarmId
+                    var triggeredAlarmId: String? = null
+                    if (alarmId != null) {
+                        val hit = allVehicles.firstOrNull { it.id == alarmId }
+                        if (hit != null) { triggeredAlarmId = alarmId; alarmId = null }
+                    }
+                    val historyPoints = filtered.mapNotNull { v ->
+                        val lat = v.latitude ?: return@mapNotNull null
+                        val lon = v.longitude ?: return@mapNotNull null
+                        HistoryPoint(ts = v.lastUpdateEpochSeconds ?: nowTs, vehicleId = v.id, line = v.lineNumber, lat = lat, lon = lon, source = v.operator)
+                    }
+                    ProcessedRefresh(filtered, allAlerts, statuses, alarmId, historyPoints, allVehicles, triggeredAlarmId)
                 }
-                var alarmId = currentAlarmId
-                var triggeredAlarmId: String? = null
-                if (alarmId != null) {
-                    val hit = allVehicles.firstOrNull { it.id == alarmId }
-                    if (hit != null) { triggeredAlarmId = alarmId; alarmId = null }
-                }
-                val historyPoints = filtered.mapNotNull { v ->
-                    val lat = v.latitude ?: return@mapNotNull null
-                    val lon = v.longitude ?: return@mapNotNull null
-                    HistoryPoint(ts = v.lastUpdateEpochSeconds ?: nowTs, vehicleId = v.id, line = v.lineNumber, lat = lat, lon = lon, source = v.operator)
-                }
-                ProcessedRefresh(filtered, allAlerts, statuses, alarmId, historyPoints, allVehicles, triggeredAlarmId)
-            }
 
-            if (processed.triggeredAlarmId != null) {
-                val hit = processed.allVehicles.firstOrNull { it.id == processed.triggeredAlarmId }
-                if (hit != null) NotificationHelper.notify(getApplication(), processed.triggeredAlarmId.hashCode(), "Busalarm", "Lijn ${hit.lineNumber ?: "?"} gezien (${hit.operator})")
+                if (processed.triggeredAlarmId != null) {
+                    val hit = processed.allVehicles.firstOrNull { it.id == processed.triggeredAlarmId }
+                    if (hit != null) NotificationHelper.notify(getApplication(), processed.triggeredAlarmId.hashCode(), "Busalarm", "Lijn ${hit.lineNumber ?: "?"} gezien (${hit.operator})")
+                }
+                if (processed.historyPoints.isNotEmpty()) runCatching { historyRepository.append(processed.historyPoints, currentSettings.historyRetentionHours) }
+                _uiState.value = _uiState.value.copy(
+                    vehicles = processed.filtered,
+                    alerts = processed.alerts,
+                    feedStatuses = processed.statuses,
+                    loading = false,
+                    error = processed.statuses.firstOrNull { !it.ok }?.lastError,
+                    lastUpdateEpochSeconds = nowTs,
+                    alarmVehicleId = processed.alarmId,
+                )
+            } catch (e: Exception) {
+                _uiState.value = _uiState.value.copy(loading = false, error = e.message ?: "Refresh failed")
+            } finally {
+                refreshMutex.unlock()
             }
-            if (processed.historyPoints.isNotEmpty()) runCatching { historyRepository.append(processed.historyPoints, currentSettings.historyRetentionHours) }
-            _uiState.value = _uiState.value.copy(
-                vehicles = processed.filtered,
-                alerts = processed.alerts,
-                feedStatuses = processed.statuses,
-                loading = false,
-                error = processed.statuses.firstOrNull { !it.ok }?.lastError,
-                lastUpdateEpochSeconds = nowTs,
-                alarmVehicleId = processed.alarmId,
-            )
         }
     }
 
@@ -300,7 +314,8 @@ class LiveMapViewModel @Inject constructor(
     private fun dedupeVehicles(vehicles: List<TransitVehicle>): List<TransitVehicle> {
         val byKey = LinkedHashMap<String, TransitVehicle>()
         for (v in vehicles) {
-            val key = listOf(v.operator.lowercase(), v.tripId ?: "", v.routeId ?: "", v.lineNumber ?: "", v.directionId?.toString() ?: "").joinToString("|")
+            val base = listOf(v.operator.lowercase(), v.tripId ?: "", v.routeId ?: "", v.lineNumber ?: "", v.directionId?.toString() ?: "").joinToString("|")
+            val key = if (base == "${v.operator.lowercase()}||||") "${v.operator.lowercase()}|id:${v.id}" else base
             val existing = byKey[key]
             if (existing == null) byKey[key] = v
             else {

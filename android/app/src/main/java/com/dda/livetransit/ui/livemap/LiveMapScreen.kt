@@ -35,7 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.dda.livetransit.R
@@ -138,7 +138,6 @@ fun LiveMapScreen(
             lineFilter = state.lineFilter,
             routeFocusNonce = state.routeFocusNonce,
             nextDepartures = state.nextDepartures,
-            selectedNextDepartureId = selectedNextDeparture?.departureTime?.let { t -> "${t}_${selectedNextDeparture?.stopName}" },
             onSelect = { viewModel.selectVehicle(it); selectedNextDeparture = null },
             onUserRouteDistance = viewModel::reportUserRouteDistance,
             onSelectNextDeparture = { selectedNextDeparture = it; if (it != null) viewModel.selectStop(null) },
@@ -324,7 +323,6 @@ private fun TransitMap(
     lineFilter: String?,
     routeFocusNonce: Int,
     nextDepartures: List<NextDeparture>,
-    selectedNextDepartureId: String?,
     onSelect: (String?) -> Unit,
     onUserRouteDistance: (Double?) -> Unit,
     onSelectNextDeparture: (NextDeparture?) -> Unit,
