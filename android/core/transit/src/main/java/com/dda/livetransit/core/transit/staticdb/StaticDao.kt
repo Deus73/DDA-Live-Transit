@@ -52,7 +52,7 @@ interface StaticDao {
     suspend fun calendarDatesForServices(serviceIds: List<String>, date: String): List<CalendarDateEntity>
 
     @Query("""
-        SELECT st.departureTime AS departureTime, t.headsign AS headsign, t.serviceId AS serviceId, r.shortName AS routeShortName, r.longName AS routeLongName
+        SELECT DISTINCT st.departureTime AS departureTime, t.headsign AS headsign, t.serviceId AS serviceId, r.shortName AS routeShortName, r.longName AS routeLongName
         FROM static_stop_times st
         JOIN static_trips t ON st.tripId = t.tripId
         JOIN static_routes r ON t.routeId = r.routeId

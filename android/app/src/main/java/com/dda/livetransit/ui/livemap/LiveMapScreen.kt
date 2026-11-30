@@ -14,12 +14,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -113,7 +115,8 @@ fun LiveMapScreen(
     onExternalLineConsumed: () -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    var menuExpanded by remember { mutableStateOf(true) }
+    var menuExpanded by remember { mutableStateOf(false) }
+    var localizeNonce by remember { mutableStateOf(0) }
     LaunchedEffect(externalLineFilter) {
         if (externalLineFilter != null) {
             viewModel.setLineFilter(externalLineFilter)
@@ -138,6 +141,7 @@ fun LiveMapScreen(
             lineFilter = state.lineFilter,
             routeFocusNonce = state.routeFocusNonce,
             nextDepartures = state.nextDepartures,
+            localizeNonce = localizeNonce,
             onSelect = { viewModel.selectVehicle(it); selectedNextDeparture = null },
             onUserRouteDistance = viewModel::reportUserRouteDistance,
             onSelectNextDeparture = { selectedNextDeparture = it; if (it != null) viewModel.selectStop(null) },
@@ -145,51 +149,48 @@ fun LiveMapScreen(
         )
 
         Card(
-            modifier = Modifier.align(Alignment.TopStart).padding(12.dp).then(if (menuExpanded) Modifier.fillMaxWidth(0.72f) else Modifier),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f))
+            modifier = Modifier.align(Alignment.TopStart).padding(8.dp).then(if (menuExpanded) Modifier.fillMaxWidth(0.62f) else Modifier),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f))
         ) {
-            Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.padding(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                     AssistChip(onClick = { menuExpanded = !menuExpanded }, label = { Text(if (menuExpanded) "◀" else "▶") })
-                    Text(if (menuExpanded) "Live" else "Live • ${state.vehicles.size}", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                    Text(if (menuExpanded) "Live" else "${state.vehicles.size} 🚍", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+                    if (!menuExpanded && !state.lineFilter.isNullOrBlank()) Text(state.lineFilter ?: "", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                 }
                 if (menuExpanded) {
                     StatusCard(state)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        AssistChip(
-                            onClick = { viewModel.setLineFilter(null) },
-                            label = { Text(if (state.lineFilter.isNullOrBlank()) "Alle ✓" else "Alle") }
-                        )
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        AssistChip(onClick = { viewModel.setLineFilter(null) }, label = { Text(if (state.lineFilter.isNullOrBlank()) "Alle ✓" else "Alle") })
                         AssistChip(onClick = { viewModel.toggleSatellite() }, label = { Text(if (state.useSatellite) "Sat ✓" else "Sat") })
                         AssistChip(onClick = { viewModel.toggle3D() }, label = { Text(if (state.use3D) "3D ✓" else "3D") })
                     }
                     OutlinedTextField(
                         value = state.lineFilter ?: "",
                         onValueChange = { viewModel.setLineFilter(it.ifBlank { null }) },
-                        label = { Text(stringResource(R.string.filter_line)) },
+                        label = { Text(stringResource(R.string.filter_line), style = MaterialTheme.typography.labelSmall) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
                     if (!state.lineFilter.isNullOrBlank()) {
                         val dist = state.userRouteDistanceMeters
                         val proximity = when {
-                            !state.locationEnabled -> "Locatie uit — zet locatie aan om je positie t.o.v. lijn te zien"
-                            dist == null -> "Jouw positie t.o.v. lijn wordt bepaald…"
-                            dist <= 120.0 -> "📍 Je bent op/heel dicht bij deze lijn (${dist.toInt()} m)"
-                            dist <= 500.0 -> "📍 In de buurt van deze lijn (${dist.toInt()} m)"
-                            else -> "📍 ${"%.1f".format(dist / 1000.0)} km van deze lijn"
+                            !state.locationEnabled -> "Locatie uit"
+                            dist == null -> "Afstand…"
+                            dist <= 120.0 -> "📍 ${dist.toInt()}m"
+                            dist <= 500.0 -> "📍 dichtbij ${dist.toInt()}m"
+                            else -> "📍 ${"%.1f".format(dist / 1000.0)} km"
                         }
-                        Text(proximity, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
-                        Text(stringResource(R.string.vehicles_on_line, state.vehicles.size), style = MaterialTheme.typography.bodySmall)
+                        Text("${state.vehicles.size} 🚍 • $proximity", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, maxLines = 1)
                     }
                 }
             }
         }
 
-        FloatingActionButton(
-            onClick = { viewModel.refresh() },
-            modifier = Modifier.align(Alignment.TopEnd).padding(12.dp)
-        ) { Icon(Icons.Default.Refresh, "Refresh") }
+        Column(modifier = Modifier.align(Alignment.TopEnd).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            SmallFloatingActionButton(onClick = { viewModel.refresh() }) { Icon(Icons.Default.Refresh, "Refresh") }
+            SmallFloatingActionButton(onClick = { localizeNonce++ }) { Icon(Icons.Default.MyLocation, "Mijn locatie") }
+        }
 
         val ndSel = selectedNextDeparture
         val stopSel = state.selectedStop
@@ -228,7 +229,11 @@ fun LiveMapScreen(
                         Text(stringResource(R.string.upcoming_departures), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                         state.stopDepartures.take(8).forEach { d ->
                             val head = d.headsign?.takeIf { it.isNotBlank() }?.let { " → $it" } ?: ""
-                            val line = d.routeShortName?.let { stringResource(R.string.line_prefix, it) } ?: stringResource(R.string.line_unknown)
+                            val line = when {
+                                !d.routeShortName.isNullOrBlank() -> stringResource(R.string.line_prefix, d.routeShortName)
+                                !d.routeLongName.isNullOrBlank() -> d.routeLongName
+                                else -> stringResource(R.string.line_unknown)
+                            }
                             Text(stringResource(R.string.departure_row, d.departureTime, line, head), style = MaterialTheme.typography.bodySmall)
                         }
                     }
@@ -263,22 +268,22 @@ private fun StatusCard(state: LiveMapUiState) {
             if (state.staticStops.isEmpty() && state.routeShapes.isEmpty() && !state.loading) {
                 Text(stringResource(R.string.sync_needed), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
             }
-            state.feedStatuses.forEach { s ->
-                Text(if (s.ok) stringResource(R.string.feed_status_ok, s.source, s.vehicleCount) else stringResource(R.string.feed_status_err, s.source), style = MaterialTheme.typography.bodySmall)
-                s.lastError?.let { err ->
+            val feedErrors = state.feedStatuses.filter { !it.ok || it.lastError != null }
+            if (feedErrors.isNotEmpty()) {
+                feedErrors.take(2).forEach { s ->
+                    val err = s.lastError
                     val msg = when {
-                        err.contains("429") -> stringResource(R.string.rate_limited)
-                        err.contains("401") || err.contains("403") -> stringResource(R.string.access_denied)
-                        else -> err
+                        err == null -> stringResource(R.string.feed_status_err, s.source)
+                        err.contains("429") -> "${s.source}: ${stringResource(R.string.rate_limited)}"
+                        err.contains("401") || err.contains("403") -> "${s.source}: ${stringResource(R.string.access_denied)}"
+                        err.startsWith("Cache:") -> "${s.source}: cache"
+                        else -> "${s.source}: ${err.take(48)}"
                     }
                     Text(msg, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, maxLines = 1)
                 }
             }
             if (state.alerts.isNotEmpty()) {
-                Text(stringResource(R.string.alerts_count, state.alerts.size), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
-                state.alerts.take(2).forEach { a ->
-                    Text("• ${a.title}", style = MaterialTheme.typography.bodySmall, maxLines = 1)
-                }
+                Text(stringResource(R.string.alerts_count, state.alerts.size), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary, maxLines = 1)
             }
         }
     }
@@ -323,6 +328,7 @@ private fun TransitMap(
     lineFilter: String?,
     routeFocusNonce: Int,
     nextDepartures: List<NextDeparture>,
+    localizeNonce: Int,
     onSelect: (String?) -> Unit,
     onUserRouteDistance: (Double?) -> Unit,
     onSelectNextDeparture: (NextDeparture?) -> Unit,
@@ -345,6 +351,10 @@ private fun TransitMap(
         MapLibre.getInstance(context)
         MapView(context).apply {
             getMapAsync { map ->
+                map.uiSettings.isLogoEnabled = false
+                map.uiSettings.isAttributionEnabled = true
+                map.uiSettings.isCompassEnabled = true
+                map.uiSettings.isRotateGesturesEnabled = true
                 map.addOnMapClickListener { point ->
                     val screen = map.projection.toScreenLocation(point)
                     val ndHits = map.queryRenderedFeatures(screen, "next-departures-circle-layer", "next-departures-symbol-layer")
@@ -476,6 +486,8 @@ private fun TransitMap(
                 addStringProperty("line", v.lineNumber ?: "?")
                 addStringProperty("status", v.positionType.name)
                 addBooleanProperty("selected", v.id == selectedId)
+                addNumberProperty("bearing", v.bearing?.toDouble() ?: -999.0)
+                addBooleanProperty("hasBearing", v.bearing != null)
             }
         }
         style.getSourceAs<GeoJsonSource>("vehicles-source")?.setGeoJson(FeatureCollection.fromFeatures(features))
@@ -548,6 +560,14 @@ private fun TransitMap(
         val feature = if (loc != null) Feature.fromGeometry(Point.fromLngLat(loc.second, loc.first)) else null
         val collection = if (feature != null) FeatureCollection.fromFeature(feature) else FeatureCollection.fromFeatures(emptyArray<Feature>())
         style.getSourceAs<GeoJsonSource>("user-location-source")?.setGeoJson(collection)
+    }
+
+    LaunchedEffect(localizeNonce, mapLibreMap) {
+        val map = mapLibreMap ?: return@LaunchedEffect
+        val loc = userLocation ?: return@LaunchedEffect
+        if (localizeNonce > 0) {
+            map.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(loc.first, loc.second), 15.5))
+        }
     }
 
     AndroidView(factory = { mapView }, modifier = Modifier.fillMaxSize())
@@ -651,6 +671,18 @@ private fun applyStyle(map: MapLibreMap, useSatellite: Boolean, use3D: Boolean, 
             PropertyFactory.circleStrokeColor("#FFFFFF"),
             PropertyFactory.circleOpacity(0.95f)
         ).withFilter(Expression.not(Expression.has("point_count"))))
+        style.addLayer(SymbolLayer("vehicles-bearing-layer", "vehicles-source").withProperties(
+            PropertyFactory.textField("▲"),
+            PropertyFactory.textSize(12f),
+            PropertyFactory.textColor("#FFFFFF"),
+            PropertyFactory.textHaloColor("#0D47A1"),
+            PropertyFactory.textHaloWidth(1.2f),
+            PropertyFactory.textRotate(Expression.get("bearing")),
+            PropertyFactory.textRotationAlignment("map"),
+            PropertyFactory.textOffset(arrayOf(0f, -1.4f)),
+            PropertyFactory.textIgnorePlacement(true),
+            PropertyFactory.textAllowOverlap(true)
+        ).withFilter(Expression.all(Expression.not(Expression.has("point_count")), Expression.eq(Expression.get("hasBearing"), Expression.literal(true)))))
         style.addLayer(SymbolLayer("vehicles-label-layer", "vehicles-source").withProperties(
             PropertyFactory.textField(Expression.get("line")),
             PropertyFactory.textSize(10f),

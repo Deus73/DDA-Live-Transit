@@ -9,6 +9,8 @@ import com.dda.livetransit.core.transit.staticdb.StaticDao
 import com.dda.livetransit.core.transit.staticdb.StaticDatabase
 import android.content.Context
 import androidx.room.Room
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -58,9 +60,23 @@ object AppModule {
     fun provideTransitRepository(api: GtfsRtApi, parser: GtfsRealtimeParser, @ApplicationContext context: Context): TransitRepository =
         TransitRepository(api, parser, File(context.cacheDir, "feeds"))
 
+    private val MIGRATION_1_2 = object : Migration(1, 2) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("CREATE TABLE IF NOT EXISTS `static_calendar` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `serviceId` TEXT NOT NULL, `monday` INTEGER NOT NULL, `tuesday` INTEGER NOT NULL, `wednesday` INTEGER NOT NULL, `thursday` INTEGER NOT NULL, `friday` INTEGER NOT NULL, `saturday` INTEGER NOT NULL, `sunday` INTEGER NOT NULL, `startDate` TEXT NOT NULL, `endDate` TEXT NOT NULL, `source` TEXT NOT NULL)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_static_calendar_serviceId` ON `static_calendar` (`serviceId`)")
+            db.execSQL("CREATE TABLE IF NOT EXISTS `static_calendar_dates` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `serviceId` TEXT NOT NULL, `date` TEXT NOT NULL, `exceptionType` INTEGER NOT NULL, `source` TEXT NOT NULL)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_static_calendar_dates_serviceId` ON `static_calendar_dates` (`serviceId`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_static_calendar_dates_date` ON `static_calendar_dates` (`date`)")
+        }
+    }
+
     @Provides @Singleton
     fun provideStaticDatabase(@ApplicationContext context: Context): StaticDatabase =
-        Room.databaseBuilder(context, StaticDatabase::class.java, "dda-static.db").fallbackToDestructiveMigration().build()
+        Room.databaseBuilder(context, StaticDatabase::class.java, "dda-static.db")
+            .addMigrations(MIGRATION_1_2)
+            .fallbackToDestructiveMigration()
+            .fallbackToDestructiveMigrationOnDowngrade()
+            .build()
 
     @Provides @Singleton
     fun provideStaticDao(db: StaticDatabase): StaticDao = db.dao()

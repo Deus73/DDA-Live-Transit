@@ -46,6 +46,7 @@ data class StopDeparture(
     val departureTime: String,
     val headsign: String?,
     val routeShortName: String?,
+    val routeLongName: String? = null,
 )
 
 private data class Quad<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
@@ -122,19 +123,36 @@ class LiveMapViewModel @Inject constructor(
                     val stops = if (routeIds.isNotEmpty()) staticDao.stopsForRoutes(routeIds) else staticDao.allStopsLimited(3000)
                     val shapes = if (routeIds.isNotEmpty()) staticDao.shapesForRoutes(routeIds) else emptyList()
                     val next = if (routeIds.isNotEmpty()) {
-                        val rows = staticDao.nextDeparturesForRoutes(routeIds, nowTime, 30)
-                        val serviceIds = rows.mapNotNull { it.serviceId }.distinct()
+                        val rows = staticDao.nextDeparturesForRoutes(routeIds, nowTime, 30).toMutableList()
                         val today = java.time.LocalDate.now()
+                        val tomorrow = today.plusDays(1)
                         val ymd = today.format(java.time.format.DateTimeFormatter.BASIC_ISO_DATE)
-                        val dow = today.dayOfWeek.value // 1=Mon..7=Sun
+                        val dow = today.dayOfWeek.value
+                        val ymdTomorrow = tomorrow.format(java.time.format.DateTimeFormatter.BASIC_ISO_DATE)
+                        val dowTomorrow = tomorrow.dayOfWeek.value
+                        if (nowTime >= "18:00:00") {
+                            rows += staticDao.nextDeparturesForRoutes(routeIds, "00:00:00", 30).filter { (it.departureTime ?: "99") < "06:00:00" }
+                        }
+                        val serviceIds = rows.mapNotNull { it.serviceId }.distinct()
                         val cal = if (serviceIds.isNotEmpty()) staticDao.calendarForServices(serviceIds).groupBy { it.serviceId } else emptyMap()
-                        val calDates = if (serviceIds.isNotEmpty()) staticDao.calendarDatesForServices(serviceIds, ymd).groupBy { it.serviceId } else emptyMap()
-                        val hasCalendarData = cal.isNotEmpty() || calDates.isNotEmpty()
-                        rows.filter { r -> ServiceCalendarFilter.isActiveOn(r.serviceId, ymd, dow, cal, calDates, hasCalendarData) }
-                            .mapNotNull { r ->
-                                val dep = r.departureTime ?: return@mapNotNull null
-                                NextDeparture(dep.take(5), r.stopName ?: r.stopId, r.stopLat, r.stopLon, r.headsign, r.routeShortName)
-                            }.take(8)
+                        val calDatesToday = if (serviceIds.isNotEmpty()) staticDao.calendarDatesForServices(serviceIds, ymd).groupBy { it.serviceId } else emptyMap()
+                        val calDatesTomorrow = if (serviceIds.isNotEmpty()) staticDao.calendarDatesForServices(serviceIds, ymdTomorrow).groupBy { it.serviceId } else emptyMap()
+                        val hasCalendarData = cal.isNotEmpty() || calDatesToday.isNotEmpty() || calDatesTomorrow.isNotEmpty()
+                        rows.mapNotNull { r ->
+                            val dep = r.departureTime ?: return@mapNotNull null
+                            val isEarlyMorning = dep < "06:00:00"
+                            val useTomorrow = nowTime >= "18:00:00" && isEarlyMorning
+                            val active = if (useTomorrow) {
+                                ServiceCalendarFilter.isActiveOn(r.serviceId, ymdTomorrow, dowTomorrow, cal, calDatesTomorrow, hasCalendarData)
+                            } else {
+                                ServiceCalendarFilter.isActiveOn(r.serviceId, ymd, dow, cal, calDatesToday, hasCalendarData)
+                            }
+                            if (!active) return@mapNotNull null
+                            val sortKey = if (useTomorrow) 24 * 3600 + dep.substring(0, 2).toInt() * 3600 + dep.substring(3, 5).toInt() * 60 else dep.substring(0, 2).toInt() * 3600 + dep.substring(3, 5).toInt() * 60
+                            Triple(sortKey, dep, r)
+                        }.sortedBy { it.first }.distinctBy { "${it.third.stopId}|${it.second}|${it.third.routeShortName}" }.take(8).map { (_, dep, r) ->
+                            NextDeparture(com.dda.livetransit.core.transit.filter.ServiceDayHelper.displayTime(dep), r.stopName ?: r.stopId, r.stopLat, r.stopLon, r.headsign, r.routeShortName)
+                        }
                     } else emptyList()
                     Quad(routeIds, stops, shapes, next)
                 }
@@ -257,16 +275,39 @@ class LiveMapViewModel @Inject constructor(
         viewModelScope.launch {
             val deps = withContext(Dispatchers.IO) {
                 val nowTime = java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss"))
-                val rows = staticDao.departuresForStop(stop.stopId, nowTime, 40)
-                val serviceIds = rows.mapNotNull { it.serviceId }.distinct()
+                val rows = staticDao.departuresForStop(stop.stopId, nowTime, 40).toMutableList()
                 val today = java.time.LocalDate.now()
+                val tomorrow = today.plusDays(1)
                 val ymd = today.format(java.time.format.DateTimeFormatter.BASIC_ISO_DATE)
                 val dow = today.dayOfWeek.value
+                val ymdTomorrow = tomorrow.format(java.time.format.DateTimeFormatter.BASIC_ISO_DATE)
+                val dowTomorrow = tomorrow.dayOfWeek.value
+                if (nowTime >= "18:00:00") {
+                    rows += staticDao.departuresForStop(stop.stopId, "00:00:00", 40).filter { (it.departureTime ?: "99") < "06:00:00" }
+                }
+                val serviceIds = rows.mapNotNull { it.serviceId }.distinct()
                 val cal = if (serviceIds.isNotEmpty()) staticDao.calendarForServices(serviceIds).groupBy { it.serviceId } else emptyMap()
-                val calDates = if (serviceIds.isNotEmpty()) staticDao.calendarDatesForServices(serviceIds, ymd).groupBy { it.serviceId } else emptyMap()
-                val hasCalendarData = cal.isNotEmpty() || calDates.isNotEmpty()
-                rows.filter { r -> ServiceCalendarFilter.isActiveOn(r.serviceId, ymd, dow, cal, calDates, hasCalendarData) }
-                    .mapNotNull { r -> r.departureTime?.let { StopDeparture(it.take(5), r.headsign, r.routeShortName) } }.take(15)
+                val calDatesToday = if (serviceIds.isNotEmpty()) staticDao.calendarDatesForServices(serviceIds, ymd).groupBy { it.serviceId } else emptyMap()
+                val calDatesTomorrow = if (serviceIds.isNotEmpty()) staticDao.calendarDatesForServices(serviceIds, ymdTomorrow).groupBy { it.serviceId } else emptyMap()
+                val hasCalendarData = cal.isNotEmpty() || calDatesToday.isNotEmpty() || calDatesTomorrow.isNotEmpty()
+                rows.mapNotNull { r ->
+                    val dep = r.departureTime ?: return@mapNotNull null
+                    val isEarlyMorning = dep < "06:00:00"
+                    val useTomorrow = nowTime >= "18:00:00" && isEarlyMorning
+                    val active = if (useTomorrow) {
+                        ServiceCalendarFilter.isActiveOn(r.serviceId, ymdTomorrow, dowTomorrow, cal, calDatesTomorrow, hasCalendarData)
+                    } else {
+                        ServiceCalendarFilter.isActiveOn(r.serviceId, ymd, dow, cal, calDatesToday, hasCalendarData)
+                    }
+                    if (!active) return@mapNotNull null
+                    val sortKey = if (useTomorrow) 24 * 3600 + dep.substring(0, 2).toInt() * 3600 + dep.substring(3, 5).toInt() * 60 else dep.substring(0, 2).toInt() * 3600 + dep.substring(3, 5).toInt() * 60
+                    Triple(sortKey, dep, r)
+                }.sortedBy { it.first }.distinctBy { depKey ->
+                    val (_, dep, r) = depKey
+                    "${dep.take(5)}|${r.routeShortName}|${r.routeLongName}|${r.headsign}"
+                }.take(15).map { (_, dep, r) ->
+                    StopDeparture(com.dda.livetransit.core.transit.filter.ServiceDayHelper.displayTime(dep), r.headsign, r.routeShortName, r.routeLongName)
+                }
             }
             if (_uiState.value.selectedStop?.stopId == stop.stopId) {
                 _uiState.value = _uiState.value.copy(stopDepartures = deps)

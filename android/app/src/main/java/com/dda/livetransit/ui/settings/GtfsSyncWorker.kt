@@ -24,22 +24,20 @@ class GtfsSyncWorker @AssistedInject constructor(
 ) : CoroutineWorker(appContext, params) {
 
     override suspend fun doWork(): Result {
-        return try {
+        var anySuccess = false
+        try {
             val ovapiFile = File(applicationContext.filesDir, "gtfs/gtfs-nl.zip")
             val ovapiHosted = "https://raw.githubusercontent.com/Deus73/DDA-Live-Transit/master/gtfs-data/ovapi-zeeland.gtfs.zip"
-            var ovapi = staticRepo.syncSource("OVapi-NL", ovapiHosted, ovapiFile)
-            if (ovapi.routes.isEmpty()) staticRepo.syncSource("OVapi-NL", BuildConfig.OVAPI_GTFS_STATIC_URL, ovapiFile)
-
+            val ovapi = staticRepo.syncSource("OVapi-NL", ovapiHosted, ovapiFile)
+            if (ovapi.routes.isNotEmpty()) anySuccess = true
+        } catch (_: Exception) { }
+        try {
             val delijnFile = File(applicationContext.filesDir, "gtfs/delijn-static.zip")
             val delijnHosted = "https://raw.githubusercontent.com/Deus73/DDA-Live-Transit/master/gtfs-data/delijn-wov-oov.gtfs.zip"
-            var delijn = staticRepo.syncSource("DeLijn", delijnHosted, delijnFile)
-            if (delijn.routes.isEmpty() && BuildConfig.DELIJN_STATIC_GTFS_URL.isNotBlank()) {
-                staticRepo.syncSource("DeLijn", BuildConfig.DELIJN_STATIC_GTFS_URL, delijnFile)
-            }
-            Result.success()
-        } catch (_: Exception) {
-            Result.retry()
-        }
+            val delijn = staticRepo.syncSource("DeLijn", delijnHosted, delijnFile)
+            if (delijn.routes.isNotEmpty()) anySuccess = true
+        } catch (_: Exception) { }
+        return if (anySuccess) Result.success() else Result.retry()
     }
 
     companion object {
