@@ -111,6 +111,7 @@ fun LiveMapScreen(
     onExternalLineConsumed: () -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    var menuExpanded by remember { mutableStateOf(true) }
     LaunchedEffect(externalLineFilter) {
         if (externalLineFilter != null) {
             viewModel.setLineFilter(externalLineFilter)
@@ -133,26 +134,32 @@ fun LiveMapScreen(
         )
 
         Card(
-            modifier = Modifier.align(Alignment.TopStart).padding(12.dp).fillMaxWidth(0.72f),
+            modifier = Modifier.align(Alignment.TopStart).padding(12.dp).then(if (menuExpanded) Modifier.fillMaxWidth(0.72f) else Modifier),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f))
         ) {
             Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                StatusCard(state)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AssistChip(
-                        onClick = { viewModel.setLineFilter(null) },
-                        label = { Text(if (state.lineFilter.isNullOrBlank()) "Alle ✓" else "Alle") }
-                    )
-                    AssistChip(onClick = { viewModel.toggleSatellite() }, label = { Text(if (state.useSatellite) "Sat ✓" else "Sat") })
-                    AssistChip(onClick = { viewModel.toggle3D() }, label = { Text(if (state.use3D) "3D ✓" else "3D") })
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    AssistChip(onClick = { menuExpanded = !menuExpanded }, label = { Text(if (menuExpanded) "◀" else "▶") })
+                    Text(if (menuExpanded) "Live" else "Live • ${state.vehicles.size}", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
                 }
-                OutlinedTextField(
-                    value = state.lineFilter ?: "",
-                    onValueChange = { viewModel.setLineFilter(it.ifBlank { null }) },
-                    label = { Text(stringResource(R.string.filter_line)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                if (menuExpanded) {
+                    StatusCard(state)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        AssistChip(
+                            onClick = { viewModel.setLineFilter(null) },
+                            label = { Text(if (state.lineFilter.isNullOrBlank()) "Alle ✓" else "Alle") }
+                        )
+                        AssistChip(onClick = { viewModel.toggleSatellite() }, label = { Text(if (state.useSatellite) "Sat ✓" else "Sat") })
+                        AssistChip(onClick = { viewModel.toggle3D() }, label = { Text(if (state.use3D) "3D ✓" else "3D") })
+                    }
+                    OutlinedTextField(
+                        value = state.lineFilter ?: "",
+                        onValueChange = { viewModel.setLineFilter(it.ifBlank { null }) },
+                        label = { Text(stringResource(R.string.filter_line)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
             }
         }
 
@@ -243,6 +250,7 @@ private fun TransitMap(
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var mapLibreMap by remember { mutableStateOf<MapLibreMap?>(null) }
     var styleReady by remember { mutableStateOf(false) }
+    var zoomedToUser by remember { mutableStateOf(false) }
 
     val mapView = remember {
         MapLibre.getInstance(context)
@@ -346,8 +354,25 @@ private fun TransitMap(
                     lc.activateLocationComponent(org.maplibre.android.location.LocationComponentActivationOptions.builder(context, style).build())
                 }
                 lc.isLocationComponentEnabled = true
+                if (!zoomedToUser) {
+                    val last = lc.lastKnownLocation
+                    if (last != null) {
+                        map.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(last.latitude, last.longitude), 15.0))
+                        zoomedToUser = true
+                    } else {
+                        lc.locationEngine?.getLastLocation(object : org.maplibre.android.location.engine.LocationEngineCallback<org.maplibre.android.location.engine.LocationEngineResult> {
+                            override fun onSuccess(result: org.maplibre.android.location.engine.LocationEngineResult?) {
+                                val loc = result?.lastLocation ?: return
+                                map.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(loc.latitude, loc.longitude), 15.0))
+                                zoomedToUser = true
+                            }
+                            override fun onFailure(exception: Exception) { }
+                        })
+                    }
+                }
             }
         } else {
+            zoomedToUser = false
             runCatching { if (map.locationComponent.isLocationComponentActivated) map.locationComponent.isLocationComponentEnabled = false }
         }
     }
@@ -355,7 +380,14 @@ private fun TransitMap(
     AndroidView(factory = { mapView }, modifier = Modifier.fillMaxSize())
 }
 
+@android.annotation.SuppressLint("MissingPermission")
 private fun applyStyle(map: MapLibreMap, useSatellite: Boolean, use3D: Boolean, onReady: () -> Unit) {
+    val currentZoom = map.cameraPosition.zoom
+    runCatching {
+        if (map.locationComponent.isLocationComponentActivated) {
+            map.locationComponent.isLocationComponentEnabled = false
+        }
+    }
     map.setStyle(Style.Builder().fromJson(if (useSatellite) SATELLITE_RASTER_STYLE else OSM_RASTER_STYLE)) { style ->
         val routes = GeoJsonSource("routes-source", FeatureCollection.fromFeatures(emptyArray<Feature>()))
         val stops = GeoJsonSource("stops-source", FeatureCollection.fromFeatures(emptyArray<Feature>()))
@@ -415,5 +447,11 @@ private fun applyStyle(map: MapLibreMap, useSatellite: Boolean, use3D: Boolean, 
 
         onReady()
     }
-    map.cameraPosition = CameraPosition.Builder(map.cameraPosition).tilt(if (use3D) 45.0 else 0.0).build()
+    val targetZoom = if (currentZoom < 4.0) 10.0 else currentZoom
+    val targetCenter = if (currentZoom < 4.0) LatLng(51.25, 3.55) else map.cameraPosition.target ?: LatLng(51.25, 3.55)
+    map.cameraPosition = CameraPosition.Builder()
+        .target(targetCenter)
+        .zoom(targetZoom)
+        .tilt(if (use3D) 45.0 else 0.0)
+        .build()
 }

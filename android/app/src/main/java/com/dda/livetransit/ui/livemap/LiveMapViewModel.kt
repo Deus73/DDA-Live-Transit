@@ -17,6 +17,7 @@ import com.dda.livetransit.ui.history.HistoryPoint
 import com.dda.livetransit.ui.history.HistoryRepository
 import com.dda.livetransit.ui.settings.SettingsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,6 +25,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 data class StaticStop(val name: String, val lat: Double, val lon: Double)
@@ -81,32 +83,32 @@ class LiveMapViewModel @Inject constructor(
         viewModelScope.launch {
             runCatching {
                 val filter = lineFilter?.trim()?.takeIf { it.isNotBlank() }
-                val routeIds = if (filter != null) {
-                    val q = filter.lowercase()
-                    staticDao.allRoutes().filter { r ->
-                        r.shortName?.lowercase() == q || r.shortName?.lowercase()?.contains(q) == true || r.longName?.lowercase()?.contains(q) == true
-                    }.map { it.routeId }
-                } else emptyList()
-
-                val stops = if (routeIds.isNotEmpty()) {
-                    staticDao.stopsForRoutes(routeIds)
-                } else {
-                    staticDao.allStopsLimited(3000)
-                }.mapNotNull { s ->
-                    val lat = s.lat ?: return@mapNotNull null
-                    val lon = s.lon ?: return@mapNotNull null
-                    if (!RegionTransitFilter.inServiceArea(lat, lon)) return@mapNotNull null
-                    StaticStop(s.name ?: s.stopId, lat, lon)
-                }.distinctBy { "${it.lat},${it.lon}" }.take(1500)
-
-                val shapes = if (routeIds.isNotEmpty()) {
-                    staticDao.shapesForRoutes(routeIds)
-                        .groupBy { it.shapeId }
-                        .map { (_, pts) -> pts.sortedBy { it.sequence }.map { it.lat to it.lon } }
-                        .filter { it.size >= 2 }
-                        .take(60)
-                } else emptyList()
-
+                val (routeIds, rawStops, rawShapes) = withContext(Dispatchers.IO) {
+                    val routeIds = if (filter != null) {
+                        val q = filter.lowercase()
+                        staticDao.allRoutes().filter { r ->
+                            r.shortName?.lowercase() == q || r.shortName?.lowercase()?.contains(q) == true || r.longName?.lowercase()?.contains(q) == true
+                        }.map { it.routeId }
+                    } else emptyList()
+                    val stops = if (routeIds.isNotEmpty()) staticDao.stopsForRoutes(routeIds) else staticDao.allStopsLimited(3000)
+                    val shapes = if (routeIds.isNotEmpty()) staticDao.shapesForRoutes(routeIds) else emptyList()
+                    Triple(routeIds, stops, shapes)
+                }
+                val (stops, shapes) = withContext(Dispatchers.Default) {
+                    val stops = rawStops.mapNotNull { s ->
+                        val lat = s.lat ?: return@mapNotNull null
+                        val lon = s.lon ?: return@mapNotNull null
+                        if (!RegionTransitFilter.inServiceArea(lat, lon)) return@mapNotNull null
+                        StaticStop(s.name ?: s.stopId, lat, lon)
+                    }.distinctBy { "${it.lat},${it.lon}" }.take(1500)
+                    val shapes = if (routeIds.isNotEmpty()) {
+                        rawShapes.groupBy { it.shapeId }
+                            .map { (_, pts) -> pts.sortedBy { it.sequence }.map { it.lat to it.lon } }
+                            .filter { it.size >= 2 }
+                            .take(60)
+                    } else emptyList()
+                    stops to shapes
+                }
                 _uiState.value = _uiState.value.copy(routeShapes = shapes, staticStops = stops)
             }
         }
@@ -128,56 +130,69 @@ class LiveMapViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(loading = true, error = null)
 
-            val results = mutableListOf<Pair<List<TransitVehicle>, FeedStatus>>()
-            results += repository.fetchVehicles(BuildConfig.OVAPI_VEHICLE_POSITIONS_URL, "OVapi-NL")
-
             val backend = currentSettings.backendBaseUrl.trim().trimEnd('/').ifBlank { BuildConfig.BACKEND_BASE_URL.trim().trimEnd('/') }
-            if (backend.isNotBlank()) {
-                results += repository.fetchVehicles("$backend/api/v1/feeds/delijn/vehicle-positions", "DeLijn")
+            val ovapiVehicles = repository.fetchVehicles(BuildConfig.OVAPI_VEHICLE_POSITIONS_URL, "OVapi-NL")
+            val delijnVehicles = if (backend.isNotBlank()) repository.fetchVehicles("$backend/api/v1/feeds/delijn/vehicle-positions", "DeLijn") else null
+            val ovapiAlerts = repository.fetchAlerts(BuildConfig.OVAPI_ALERTS_URL, "OVapi-NL")
+            val delijnAlerts = if (backend.isNotBlank()) repository.fetchAlerts("$backend/api/v1/feeds/delijn/alerts", "DeLijn") else emptyList()
+
+            val results = listOfNotNull(ovapiVehicles, delijnVehicles)
+            val currentFilter = _uiState.value.lineFilter?.trim()
+            val currentAlarmId = _uiState.value.alarmVehicleId
+            val nowTs = System.currentTimeMillis() / 1000
+
+            val processed = withContext(Dispatchers.Default) {
+                val allVehicles = dedupeVehicles(results.flatMap { it.first })
+                val statuses = results.map { it.second }
+                val allAlerts = (ovapiAlerts + delijnAlerts).distinctBy { it.id }
+                val inRegion = RegionTransitFilter.filter(allVehicles)
+                val filtered = when {
+                    currentFilter.isNullOrBlank() -> inRegion
+                    else -> inRegion.filter { v ->
+                        val f = currentFilter.lowercase()
+                        v.lineNumber?.lowercase() == f || v.routeId?.lowercase()?.contains(f) == true || v.destination?.lowercase()?.contains(f) == true
+                    }
+                }
+                var alarmId = currentAlarmId
+                var triggeredAlarmId: String? = null
+                if (alarmId != null) {
+                    val hit = allVehicles.firstOrNull { it.id == alarmId }
+                    if (hit != null) { triggeredAlarmId = alarmId; alarmId = null }
+                }
+                val historyPoints = filtered.mapNotNull { v ->
+                    val lat = v.latitude ?: return@mapNotNull null
+                    val lon = v.longitude ?: return@mapNotNull null
+                    HistoryPoint(ts = v.lastUpdateEpochSeconds ?: nowTs, vehicleId = v.id, line = v.lineNumber, lat = lat, lon = lon, source = v.operator)
+                }
+                ProcessedRefresh(filtered, allAlerts, statuses, alarmId, historyPoints, allVehicles, triggeredAlarmId)
             }
 
-            val allVehicles = dedupeVehicles(results.flatMap { it.first })
-            val statuses = results.map { it.second }
-            val allAlerts = mutableListOf<TransitAlert>()
-            allAlerts += repository.fetchAlerts(BuildConfig.OVAPI_ALERTS_URL, "OVapi-NL")
-            if (backend.isNotBlank()) {
-                allAlerts += repository.fetchAlerts("$backend/api/v1/feeds/delijn/alerts", "DeLijn")
+            if (processed.triggeredAlarmId != null) {
+                val hit = processed.allVehicles.firstOrNull { it.id == processed.triggeredAlarmId }
+                if (hit != null) NotificationHelper.notify(getApplication(), processed.triggeredAlarmId.hashCode(), "Busalarm", "Lijn ${hit.lineNumber ?: "?"} gezien (${hit.operator})")
             }
-            val filter = _uiState.value.lineFilter?.trim()
-            val inRegion = RegionTransitFilter.filter(allVehicles)
-            val filtered = when {
-                filter.isNullOrBlank() -> inRegion
-                else -> inRegion.filter { v ->
-                    val f = filter.lowercase()
-                    v.lineNumber?.lowercase() == f || v.routeId?.lowercase()?.contains(f) == true || v.destination?.lowercase()?.contains(f) == true
-                }
-            }
-            var alarmId = _uiState.value.alarmVehicleId
-            if (alarmId != null) {
-                val hit = allVehicles.firstOrNull { it.id == alarmId }
-                if (hit != null) {
-                    NotificationHelper.notify(getApplication(), alarmId.hashCode(), "Busalarm", "Lijn ${hit.lineNumber ?: "?"} gezien (${hit.operator})")
-                    alarmId = null
-                }
-            }
-            val nowTs = System.currentTimeMillis() / 1000
-            val historyPoints = filtered.mapNotNull { v ->
-                val lat = v.latitude ?: return@mapNotNull null
-                val lon = v.longitude ?: return@mapNotNull null
-                HistoryPoint(ts = v.lastUpdateEpochSeconds ?: nowTs, vehicleId = v.id, line = v.lineNumber, lat = lat, lon = lon, source = v.operator)
-            }
-            if (historyPoints.isNotEmpty()) runCatching { historyRepository.append(historyPoints, currentSettings.historyRetentionHours) }
+            if (processed.historyPoints.isNotEmpty()) runCatching { historyRepository.append(processed.historyPoints, currentSettings.historyRetentionHours) }
             _uiState.value = _uiState.value.copy(
-                vehicles = filtered,
-                alerts = allAlerts,
-                feedStatuses = statuses,
+                vehicles = processed.filtered,
+                alerts = processed.alerts,
+                feedStatuses = processed.statuses,
                 loading = false,
-                error = statuses.firstOrNull { !it.ok }?.lastError,
+                error = processed.statuses.firstOrNull { !it.ok }?.lastError,
                 lastUpdateEpochSeconds = nowTs,
-                alarmVehicleId = alarmId,
+                alarmVehicleId = processed.alarmId,
             )
         }
     }
+
+    private data class ProcessedRefresh(
+        val filtered: List<TransitVehicle>,
+        val alerts: List<TransitAlert>,
+        val statuses: List<FeedStatus>,
+        val alarmId: String?,
+        val historyPoints: List<HistoryPoint>,
+        val allVehicles: List<TransitVehicle>,
+        val triggeredAlarmId: String?,
+    )
 
     fun selectVehicle(vehicleId: String?) {
         _uiState.value = _uiState.value.copy(selectedVehicleId = vehicleId, followSelected = if (vehicleId == null) false else _uiState.value.followSelected)
