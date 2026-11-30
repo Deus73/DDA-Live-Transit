@@ -44,6 +44,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dda.livetransit.core.transit.model.PositionType
+import com.dda.livetransit.core.transit.geo.RouteProximity
 import com.dda.livetransit.core.transit.model.TransitVehicle
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
@@ -364,7 +365,7 @@ private fun TransitMap(
         if (!fine && !coarse) { onUserRouteDistance(null); return@LaunchedEffect }
         val loc = runCatching { if (map.locationComponent.isLocationComponentActivated) map.locationComponent.lastKnownLocation else null }.getOrNull()
         if (loc == null) { onUserRouteDistance(null); return@LaunchedEffect }
-        val dist = minDistanceMetersToRoute(loc.latitude, loc.longitude, routeShapes)
+        val dist = RouteProximity.minDistanceMetersToRoute(loc.latitude, loc.longitude, routeShapes)
         onUserRouteDistance(dist)
     }
 
@@ -504,35 +505,4 @@ private fun applyStyle(map: MapLibreMap, useSatellite: Boolean, use3D: Boolean, 
         .zoom(targetZoom)
         .tilt(if (use3D) 45.0 else 0.0)
         .build()
-}
-
-private fun minDistanceMetersToRoute(userLat: Double, userLon: Double, routeShapes: List<List<Pair<Double, Double>>>): Double {
-    var min = Double.MAX_VALUE
-    for (shape in routeShapes) {
-        for (i in 0 until shape.size - 1) {
-            val (lat1, lon1) = shape[i]
-            val (lat2, lon2) = shape[i + 1]
-            val d = distancePointToSegmentMeters(userLat, userLon, lat1, lon1, lat2, lon2)
-            if (d < min) min = d
-        }
-    }
-    return if (min == Double.MAX_VALUE) Double.NaN else min
-}
-
-private fun distancePointToSegmentMeters(pLat: Double, pLon: Double, aLat: Double, aLon: Double, bLat: Double, bLon: Double): Double {
-    // approximate projection in meters using equirectangular scaling
-    val latScale = 111320.0
-    val lonScale = 111320.0 * kotlin.math.cos(Math.toRadians((aLat + bLat + pLat) / 3.0))
-    val ax = 0.0; val ay = 0.0
-    val bx = (bLon - aLon) * lonScale
-    val by = (bLat - aLat) * latScale
-    val px = (pLon - aLon) * lonScale
-    val py = (pLat - aLat) * latScale
-    val ab2 = bx * bx + by * by
-    val t = if (ab2 <= 0.0) 0.0 else ((px * bx + py * by) / ab2).coerceIn(0.0, 1.0)
-    val cx = ax + t * bx
-    val cy = ay + t * by
-    val dx = px - cx
-    val dy = py - cy
-    return kotlin.math.sqrt(dx * dx + dy * dy)
 }
