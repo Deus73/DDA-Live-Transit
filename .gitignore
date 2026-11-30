@@ -34,6 +34,10 @@ Thumbs.db
 **/cache/
 **/tmp/
 **/.dfmt/
+__pycache__/
+*.bak-*
+**/*.lock
+!gtfs-data/*.zip
 
 # Keep release artifacts
 !releases/*.apk
