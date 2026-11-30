@@ -28,7 +28,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
-data class StaticStop(val name: String, val lat: Double, val lon: Double)
+data class StaticStop(val stopId: String, val name: String, val lat: Double, val lon: Double)
 
 data class NextDeparture(
     val departureTime: String,
@@ -108,10 +108,31 @@ class LiveMapViewModel @Inject constructor(
                     val stops = if (routeIds.isNotEmpty()) staticDao.stopsForRoutes(routeIds) else staticDao.allStopsLimited(3000)
                     val shapes = if (routeIds.isNotEmpty()) staticDao.shapesForRoutes(routeIds) else emptyList()
                     val next = if (routeIds.isNotEmpty()) {
-                        staticDao.nextDeparturesForRoutes(routeIds, nowTime, 8).mapNotNull { r ->
+                        val rows = staticDao.nextDeparturesForRoutes(routeIds, nowTime, 30)
+                        val serviceIds = rows.mapNotNull { it.serviceId }.distinct()
+                        val today = java.time.LocalDate.now()
+                        val ymd = today.format(java.time.format.DateTimeFormatter.BASIC_ISO_DATE)
+                        val dow = today.dayOfWeek.value // 1=Mon..7=Sun
+                        val cal = if (serviceIds.isNotEmpty()) staticDao.calendarForServices(serviceIds).groupBy { it.serviceId } else emptyMap()
+                        val calDates = if (serviceIds.isNotEmpty()) staticDao.calendarDatesForServices(serviceIds, ymd).groupBy { it.serviceId } else emptyMap()
+                        val hasCalendarData = cal.isNotEmpty() || calDates.isNotEmpty()
+                        rows.filter { r ->
+                            val sid = r.serviceId ?: return@filter true
+                            if (!hasCalendarData) return@filter true
+                            val exceptions = calDates[sid].orEmpty()
+                            if (exceptions.any { it.exceptionType == 1 }) return@filter true
+                            if (exceptions.any { it.exceptionType == 2 }) return@filter false
+                            val entries = cal[sid].orEmpty()
+                            if (entries.isEmpty()) return@filter !hasCalendarData
+                            entries.any { e ->
+                                val inRange = ymd >= e.startDate && ymd <= e.endDate
+                                val dayOk = when (dow) { 1 -> e.monday; 2 -> e.tuesday; 3 -> e.wednesday; 4 -> e.thursday; 5 -> e.friday; 6 -> e.saturday; else -> e.sunday }
+                                inRange && dayOk
+                            }
+                        }.mapNotNull { r ->
                             val dep = r.departureTime ?: return@mapNotNull null
                             NextDeparture(dep.take(5), r.stopName ?: r.stopId, r.stopLat, r.stopLon, r.headsign, r.routeShortName)
-                        }
+                        }.take(8)
                     } else emptyList()
                     Quad(routeIds, stops, shapes, next)
                 }
@@ -120,7 +141,7 @@ class LiveMapViewModel @Inject constructor(
                         val lat = s.lat ?: return@mapNotNull null
                         val lon = s.lon ?: return@mapNotNull null
                         if (!RegionTransitFilter.inServiceArea(lat, lon)) return@mapNotNull null
-                        StaticStop(s.name ?: s.stopId, lat, lon)
+                        StaticStop(s.stopId, s.name ?: s.stopId, lat, lon)
                     }.distinctBy { "${it.lat},${it.lon}" }.take(1500)
                     val shapes = if (routeIds.isNotEmpty()) {
                         rawShapes.groupBy { it.shapeId }

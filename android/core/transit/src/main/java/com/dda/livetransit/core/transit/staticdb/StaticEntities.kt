@@ -18,3 +18,21 @@ data class ShapePointEntity(@PrimaryKey(autoGenerate=true) val id: Long=0, val s
 
 @Entity(tableName="static_stop_times", indices=[Index("tripId"), Index("stopId")])
 data class StopTimeEntity(@PrimaryKey(autoGenerate=true) val id: Long=0, val tripId: String, val stopId: String, val arrivalTime: String?, val departureTime: String?, val stopSequence: Int, val source: String)
+
+@Entity(tableName="static_calendar", indices=[Index("serviceId")])
+data class CalendarEntity(
+    @PrimaryKey(autoGenerate=true) val id: Long=0,
+    val serviceId: String,
+    val monday: Boolean, val tuesday: Boolean, val wednesday: Boolean, val thursday: Boolean, val friday: Boolean, val saturday: Boolean, val sunday: Boolean,
+    val startDate: String, val endDate: String,
+    val source: String,
+)
+
+@Entity(tableName="static_calendar_dates", indices=[Index("serviceId"), Index("date")])
+data class CalendarDateEntity(
+    @PrimaryKey(autoGenerate=true) val id: Long=0,
+    val serviceId: String,
+    val date: String,
+    val exceptionType: Int,
+    val source: String,
+)

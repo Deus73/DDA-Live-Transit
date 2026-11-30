@@ -514,9 +514,11 @@ private fun applyLineSelectionStyle(style: Style, lineSelected: Boolean) {
         PropertyFactory.lineOpacity(if (lineSelected) 0.95f else 0.8f),
     )
     style.getLayerAs<CircleLayer>("stops-layer")?.setProperties(
-        PropertyFactory.circleColor(if (lineSelected) "#1565C0" else "#455A64"),
-        PropertyFactory.circleRadius(if (lineSelected) 4.5f else 3f),
-        PropertyFactory.circleOpacity(if (lineSelected) 0.9f else 0.7f),
+        PropertyFactory.circleColor(if (lineSelected) "#00695C" else "#00897B"),
+        PropertyFactory.circleRadius(if (lineSelected) 6f else 5f),
+        PropertyFactory.circleOpacity(0.95f),
+        PropertyFactory.circleStrokeColor("#FFFFFF"),
+        PropertyFactory.circleStrokeWidth(if (lineSelected) 2f else 1.5f),
     )
     style.getLayerAs<CircleLayer>("vehicles-cluster-layer")?.setProperties(
         PropertyFactory.circleColor(if (lineSelected) "#00695C" else "#6A1B9A"),
@@ -564,9 +566,11 @@ private fun applyStyle(map: MapLibreMap, useSatellite: Boolean, use3D: Boolean, 
             PropertyFactory.lineOpacity(0.8f)
         ))
         style.addLayer(CircleLayer("stops-layer", "stops-source").withProperties(
-            PropertyFactory.circleColor("#455A64"),
-            PropertyFactory.circleRadius(3f),
-            PropertyFactory.circleOpacity(0.7f)
+            PropertyFactory.circleColor("#00897B"),
+            PropertyFactory.circleRadius(5f),
+            PropertyFactory.circleOpacity(0.95f),
+            PropertyFactory.circleStrokeColor("#FFFFFF"),
+            PropertyFactory.circleStrokeWidth(1.5f)
         ))
         style.addLayer(CircleLayer("vehicles-cluster-layer", "vehicles-source").withProperties(
             PropertyFactory.circleColor("#6A1B9A"),

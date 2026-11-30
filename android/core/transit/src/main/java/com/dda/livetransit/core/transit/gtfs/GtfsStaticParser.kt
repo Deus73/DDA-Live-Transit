@@ -32,7 +32,7 @@ class GtfsStaticParser {
         out
     }
 
-    fun parse(file: File, wantedRouteIds: Set<String>? = null, onProgress: ((stage: String, fraction: Float) -> Unit)? = null): GtfsStaticData {
+    fun parse(file: File, wantedRouteIds: Set<String>? = null, onProgress: ((stage: String, fraction: Float) -> Unit)? = null, onStopTimesBatch: ((List<GtfsStopTime>) -> Unit)? = null): GtfsStaticData {
         ZipFile(file).use { zip ->
             onProgress?.invoke("routes", 0.1f)
             val routes = readEntry(zip, "routes.txt") { parseRoutes(it) }.orEmpty()
@@ -42,14 +42,24 @@ class GtfsStaticParser {
             val tripIds = trips.map { it.tripId }.toSet()
             val shapeIds = trips.mapNotNull { it.shapeId }.toSet()
             onProgress?.invoke("stop_times", 0.35f)
-            val stopTimes = readEntry(zip, "stop_times.txt") { parseStopTimes(it, tripIds.takeIf { wantedRouteIds != null }) }.orEmpty()
-            val stopIds = stopTimes.map { it.stopId }.toSet().ifEmpty { null }
+            val stopIdsSet = HashSet<String>()
+            val stopTimes = if (onStopTimesBatch != null) {
+                readEntry(zip, "stop_times.txt") { parseStopTimesBatched(it, tripIds.takeIf { wantedRouteIds != null }, onStopTimesBatch, stopIdsSet) }
+                emptyList()
+            } else {
+                val st = readEntry(zip, "stop_times.txt") { parseStopTimes(it, tripIds.takeIf { wantedRouteIds != null }) }.orEmpty()
+                st.forEach { stopIdsSet.add(it.stopId) }
+                st
+            }
+            val stopIds = stopIdsSet.ifEmpty { null }
             onProgress?.invoke("stops", 0.7f)
             val stops = readEntry(zip, "stops.txt") { parseStops(it, stopIds) }.orEmpty()
             onProgress?.invoke("shapes", 0.8f)
             val shapes = readEntry(zip, "shapes.txt") { parseShapes(it, shapeIds.takeIf { wantedRouteIds != null }) }.orEmpty()
-            onProgress?.invoke("calendar", 0.95f)
+            onProgress?.invoke("calendar", 0.90f)
             val calendar = readEntry(zip, "calendar.txt") { parseCalendar(it) }.orEmpty()
+            onProgress?.invoke("calendar_dates", 0.95f)
+            val calendarDates = readEntry(zip, "calendar_dates.txt") { parseCalendarDates(it) }.orEmpty()
             onProgress?.invoke("done", 1f)
             return GtfsStaticData(
                 routes = routes.filter { it.routeId in selectedRouteIds },
@@ -58,6 +68,7 @@ class GtfsStaticParser {
                 shapes = shapes,
                 stopTimes = stopTimes,
                 calendar = calendar,
+                calendarDates = calendarDates,
             )
         }
     }
@@ -102,10 +113,48 @@ class GtfsStaticParser {
         GtfsStopTime(tripId, stopId, m["arrival_time"], m["departure_time"], seq)
     }
 
+    private fun parseStopTimesBatched(input: InputStream, wantedTripIds: Set<String>?, onBatch: (List<GtfsStopTime>) -> Unit, stopIdsOut: MutableSet<String>) {
+        readCsvBatched(input, 2000, { m ->
+            val tripId = m["trip_id"] ?: return@readCsvBatched null
+            if (wantedTripIds != null && tripId !in wantedTripIds) return@readCsvBatched null
+            val stopId = m["stop_id"] ?: return@readCsvBatched null
+            val seq = m["stop_sequence"]?.toIntOrNull() ?: return@readCsvBatched null
+            stopIdsOut.add(stopId)
+            GtfsStopTime(tripId, stopId, m["arrival_time"], m["departure_time"], seq)
+        }, onBatch)
+    }
+
     private fun parseCalendar(input: InputStream): List<GtfsCalendar> = readCsv(input) { m ->
         val id = m["service_id"] ?: return@readCsv null
         fun b(k: String) = m[k] == "1"
         GtfsCalendar(id, b("monday"), b("tuesday"), b("wednesday"), b("thursday"), b("friday"), b("saturday"), b("sunday"), m["start_date"] ?: "", m["end_date"] ?: "")
+    }
+
+    private fun parseCalendarDates(input: InputStream): List<GtfsCalendarDate> = readCsv(input) { m ->
+        val id = m["service_id"] ?: return@readCsv null
+        val date = m["date"] ?: return@readCsv null
+        val ex = m["exception_type"]?.toIntOrNull() ?: return@readCsv null
+        GtfsCalendarDate(id, date, ex)
+    }
+
+    private fun <T> readCsvBatched(input: InputStream, batchSize: Int, map: (Map<String, String>) -> T?, onBatch: (List<T>) -> Unit) {
+        BufferedReader(InputStreamReader(input, Charsets.UTF_8)).use { reader ->
+            val headerLine = reader.readLine() ?: return
+            val headers = parseCsvLine(headerLine.removePrefix("\uFEFF")).map { it.trim() }
+            var batch = ArrayList<T>(batchSize)
+            var line: String? = reader.readLine()
+            while (line != null) {
+                if (line.isNotEmpty()) {
+                    val cols = parseCsvLine(line)
+                    val row = HashMap<String, String>(headers.size)
+                    for (i in headers.indices) row[headers[i]] = cols.getOrElse(i) { "" }
+                    map(row)?.let { batch.add(it) }
+                    if (batch.size >= batchSize) { onBatch(batch); batch = ArrayList(batchSize) }
+                }
+                line = reader.readLine()
+            }
+            if (batch.isNotEmpty()) onBatch(batch)
+        }
     }
 
     private fun <T> readCsv(input: InputStream, map: (Map<String, String>) -> T?): List<T> {

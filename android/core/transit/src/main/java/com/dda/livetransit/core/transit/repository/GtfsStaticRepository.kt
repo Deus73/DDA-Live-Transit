@@ -3,6 +3,8 @@ package com.dda.livetransit.core.transit.repository
 import com.dda.livetransit.core.transit.filter.RegionTransitFilter
 import com.dda.livetransit.core.transit.gtfs.GtfsStaticData
 import com.dda.livetransit.core.transit.gtfs.GtfsStaticParser
+import com.dda.livetransit.core.transit.staticdb.CalendarDateEntity
+import com.dda.livetransit.core.transit.staticdb.CalendarEntity
 import com.dda.livetransit.core.transit.staticdb.RouteEntity
 import com.dda.livetransit.core.transit.staticdb.ShapePointEntity
 import com.dda.livetransit.core.transit.staticdb.StaticDao
@@ -75,7 +77,7 @@ class GtfsStaticRepository(
         }
     }
 
-    suspend fun loadRegionSubset(source: String, zipFile: File, onProgress: ((stage: String, fraction: Float) -> Unit)? = null): GtfsStaticData = withContext(Dispatchers.IO) {
+    suspend fun loadRegionSubset(source: String, zipFile: File, onProgress: ((stage: String, fraction: Float) -> Unit)? = null, onStopTimesBatch: ((List<com.dda.livetransit.core.transit.gtfs.GtfsStopTime>) -> Unit)? = null): GtfsStaticData = withContext(Dispatchers.IO) {
         try {
             onProgress?.invoke("routes", 0.05f)
             val routes = parser.parseRoutesOnly(zipFile)
@@ -106,7 +108,6 @@ class GtfsStaticRepository(
             val relevantStopIds = tripStopIds.intersect(regionStopIds)
             if (relevantStopIds.isEmpty()) return@withContext GtfsStaticData()
 
-            // find routes that actually serve region stops
             onProgress?.invoke("mapping", 0.60f)
             val tripIdsServingRegion = HashSet<String>()
             ZipFile(zipFile).use { zip ->
@@ -136,11 +137,10 @@ class GtfsStaticRepository(
             if (selectedRouteIds.isEmpty()) return@withContext GtfsStaticData()
 
             onProgress?.invoke("subset", 0.75f)
-            val data = parser.parse(zipFile, selectedRouteIds) { stage, frac ->
+            val data = parser.parse(zipFile, selectedRouteIds, { stage, frac ->
                 val mapped = 0.75f + (frac * 0.25f)
                 onProgress?.invoke(stage, mapped)
-            }
-            // keep only stops in region for performance
+            }, onStopTimesBatch)
             val regionStops = data.stops.filter { s -> s.lat != null && s.lon != null && regionStopIds.contains(s.stopId) }
             data.copy(stops = regionStops)
         } catch (e: Exception) { Timber.e(e, "GTFS static parse error"); GtfsStaticData() }
@@ -149,15 +149,28 @@ class GtfsStaticRepository(
     suspend fun syncSource(source: String, url: String, cacheFile: File, onProgress: ((bytesRead: Long, totalBytes: Long) -> Unit)? = null, onParsing: ((stage: String, fraction: Float) -> Unit)? = null): GtfsStaticData = withContext(Dispatchers.IO) {
         val file = downloadIfNeeded(url, cacheFile, onProgress) ?: return@withContext GtfsStaticData()
         onParsing?.invoke("start", 0f)
-        val data = loadRegionSubset(source, file, onParsing)
-        dao?.replaceSource(
-            source,
-            data.routes.map { RouteEntity(it.routeId, it.agencyId, it.shortName, it.longName, it.type, source) },
-            data.stops.map { StopEntity(it.stopId, it.name, it.lat, it.lon, source) },
-            data.trips.map { TripEntity(it.tripId, it.routeId, it.serviceId, it.headsign, it.directionId, it.shapeId, source) },
-            data.shapes.map { ShapePointEntity(shapeId = it.shapeId, lat = it.lat, lon = it.lon, sequence = it.sequence, source = source) },
-            data.stopTimes.map { StopTimeEntity(tripId = it.tripId, stopId = it.stopId, arrivalTime = it.arrivalTime, departureTime = it.departureTime, stopSequence = it.stopSequence, source = source) }
-        )
+        val localDao = dao
+        if (localDao != null) {
+            localDao.clearCalendarDates(source); localDao.clearCalendar(source); localDao.clearStopTimes(source); localDao.clearShapes(source); localDao.clearTrips(source); localDao.clearStops(source); localDao.clearRoutes(source)
+        }
+        var streamedStopTimes = 0
+        val data = loadRegionSubset(source, file, onParsing) { batch ->
+            if (localDao != null) {
+                kotlinx.coroutines.runBlocking { localDao.insertStopTimes(batch.map { StopTimeEntity(tripId = it.tripId, stopId = it.stopId, arrivalTime = it.arrivalTime, departureTime = it.departureTime, stopSequence = it.stopSequence, source = source) }) }
+                streamedStopTimes += batch.size
+            }
+        }
+        if (localDao != null) {
+            localDao.insertRoutes(data.routes.map { RouteEntity(it.routeId, it.agencyId, it.shortName, it.longName, it.type, source) })
+            localDao.insertStops(data.stops.map { StopEntity(it.stopId, it.name, it.lat, it.lon, source) })
+            localDao.insertTrips(data.trips.map { TripEntity(it.tripId, it.routeId, it.serviceId, it.headsign, it.directionId, it.shapeId, source) })
+            localDao.insertShapes(data.shapes.map { ShapePointEntity(shapeId = it.shapeId, lat = it.lat, lon = it.lon, sequence = it.sequence, source = source) })
+            if (data.calendar.isNotEmpty()) localDao.insertCalendar(data.calendar.map { CalendarEntity(serviceId = it.serviceId, monday = it.monday, tuesday = it.tuesday, wednesday = it.wednesday, thursday = it.thursday, friday = it.friday, saturday = it.saturday, sunday = it.sunday, startDate = it.startDate, endDate = it.endDate, source = source) })
+            if (data.calendarDates.isNotEmpty()) localDao.insertCalendarDates(data.calendarDates.map { CalendarDateEntity(serviceId = it.serviceId, date = it.date, exceptionType = it.exceptionType, source = source) })
+            if (streamedStopTimes == 0 && data.stopTimes.isNotEmpty()) {
+                localDao.insertStopTimes(data.stopTimes.map { StopTimeEntity(tripId = it.tripId, stopId = it.stopId, arrivalTime = it.arrivalTime, departureTime = it.departureTime, stopSequence = it.stopSequence, source = source) })
+            }
+        }
         data
     }
 

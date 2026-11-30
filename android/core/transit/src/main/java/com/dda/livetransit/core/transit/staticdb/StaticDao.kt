@@ -13,12 +13,16 @@ interface StaticDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertTrips(items: List<TripEntity>)
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertShapes(items: List<ShapePointEntity>)
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertStopTimes(items: List<StopTimeEntity>)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertCalendar(items: List<CalendarEntity>)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertCalendarDates(items: List<CalendarDateEntity>)
 
     @Query("DELETE FROM static_routes WHERE source=:source") suspend fun clearRoutes(source:String)
     @Query("DELETE FROM static_stops WHERE source=:source") suspend fun clearStops(source:String)
     @Query("DELETE FROM static_trips WHERE source=:source") suspend fun clearTrips(source:String)
     @Query("DELETE FROM static_shapes WHERE source=:source") suspend fun clearShapes(source:String)
     @Query("DELETE FROM static_stop_times WHERE source=:source") suspend fun clearStopTimes(source:String)
+    @Query("DELETE FROM static_calendar WHERE source=:source") suspend fun clearCalendar(source:String)
+    @Query("DELETE FROM static_calendar_dates WHERE source=:source") suspend fun clearCalendarDates(source:String)
 
     @Query("SELECT * FROM static_routes WHERE shortName=:shortName") suspend fun routesByShortName(shortName:String): List<RouteEntity>
     @Query("SELECT * FROM static_routes") suspend fun allRoutes(): List<RouteEntity>
@@ -30,7 +34,7 @@ interface StaticDao {
 
     @Query("""
         SELECT st.departureTime AS departureTime, st.stopId AS stopId, s.name AS stopName, s.lat AS stopLat, s.lon AS stopLon,
-               t.headsign AS headsign, t.tripId AS tripId, r.shortName AS routeShortName, r.longName AS routeLongName
+               t.headsign AS headsign, t.tripId AS tripId, t.serviceId AS serviceId, r.shortName AS routeShortName, r.longName AS routeLongName
         FROM static_stop_times st
         JOIN static_trips t ON st.tripId = t.tripId
         JOIN static_stops s ON st.stopId = s.stopId
@@ -39,12 +43,20 @@ interface StaticDao {
         ORDER BY st.departureTime
         LIMIT :limit
     """)
-    suspend fun nextDeparturesForRoutes(routeIds: List<String>, afterTime: String, limit: Int = 5): List<NextDepartureRow>
+    suspend fun nextDeparturesForRoutes(routeIds: List<String>, afterTime: String, limit: Int = 20): List<NextDepartureRow>
+
+    @Query("SELECT * FROM static_calendar WHERE serviceId IN (:serviceIds)")
+    suspend fun calendarForServices(serviceIds: List<String>): List<CalendarEntity>
+
+    @Query("SELECT * FROM static_calendar_dates WHERE serviceId IN (:serviceIds) AND date = :date")
+    suspend fun calendarDatesForServices(serviceIds: List<String>, date: String): List<CalendarDateEntity>
 
     @Transaction
-    suspend fun replaceSource(source:String, routes:List<RouteEntity>, stops:List<StopEntity>, trips:List<TripEntity>, shapes:List<ShapePointEntity>, stopTimes:List<StopTimeEntity>) {
-        clearStopTimes(source); clearShapes(source); clearTrips(source); clearStops(source); clearRoutes(source)
+    suspend fun replaceSource(source:String, routes:List<RouteEntity>, stops:List<StopEntity>, trips:List<TripEntity>, shapes:List<ShapePointEntity>, stopTimes:List<StopTimeEntity>, calendar:List<CalendarEntity> = emptyList(), calendarDates:List<CalendarDateEntity> = emptyList()) {
+        clearCalendarDates(source); clearCalendar(source); clearStopTimes(source); clearShapes(source); clearTrips(source); clearStops(source); clearRoutes(source)
         insertRoutes(routes); insertStops(stops); insertTrips(trips); insertShapes(shapes); insertStopTimes(stopTimes)
+        if (calendar.isNotEmpty()) insertCalendar(calendar)
+        if (calendarDates.isNotEmpty()) insertCalendarDates(calendarDates)
     }
 }
 
@@ -56,6 +68,7 @@ data class NextDepartureRow(
     val stopLon: Double?,
     val headsign: String?,
     val tripId: String,
+    val serviceId: String?,
     val routeShortName: String?,
     val routeLongName: String?,
 )
