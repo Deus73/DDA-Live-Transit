@@ -51,5 +51,5 @@
 - [x] Final git commits per phase
 
 ## External Inputs Needed
-- [!] **De Lijn GTFS Static geblokkeerd (401).** De huidige key werkt voor realtime (`/gtfs/v3/realtime` = 200), maar `GET https://api.delijn.be/gtfs/static/v3/gtfs_transit.zip` geeft 401 (HEAD 404). Oorzaak: De Lijn portal-subscriptie mist waarschijnlijk het **GTFS Static** product. Fix: log in op https://data.delijn.be/, subscribe het Static GTFS product voor dezelfde app/key, of zet een geldige `DELIJN_STATIC_GTFS_URL` in `.env`. Daarna `python3 scripts/update-regional-gtfs.py` draaien. Sleutel nooit in APK/repo.
+- [x] **De Lijn GTFS Static gefixt.** Aparte `DELIJN_STATIC_API_KEY` toegevoegd (productkey per De Lijn-subscriptie). `delijn-wov-oov.gtfs.zip` gegenereerd en gepubliceerd in `gtfs-data/`. Sleutel nooit in APK/repo.
 - [x] Release signing credentials for signed release APK/AAB (local gitignored keystore created; debug/release AAB built).
