@@ -96,7 +96,7 @@ fun SettingsScreen(
             modifier = Modifier.fillMaxWidth()
         )
         Text(
-            "Als de backend URL is ingesteld, haalt de app De Lijn-voertuigen via /api/v1/feeds/delijn/vehicle-positions. De API-key blijft op de backend.",
+            "Standaard backend: https://api.transit.dda.network (DDA.network). De app haalt live voertuigen via de snelle JSON endpoint, met fallback naar directe feeds. API-keys blijven op de backend.",
             style = MaterialTheme.typography.bodySmall
         )
 
@@ -112,5 +112,6 @@ fun SettingsScreen(
 
         Text(stringResource(R.string.data_sources_note), style = MaterialTheme.typography.bodySmall)
         Text(stringResource(R.string.location_privacy_note), style = MaterialTheme.typography.bodySmall)
+        Text("DDA Live Transit • dda.network • transit.dda.network", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
     }
 }

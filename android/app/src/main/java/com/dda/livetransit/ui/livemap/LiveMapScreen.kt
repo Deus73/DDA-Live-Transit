@@ -425,7 +425,7 @@ private fun TransitMap(
     LaunchedEffect(useSatellite, use3D, mapLibreMap) {
         val map = mapLibreMap ?: return@LaunchedEffect
         styleReady = false
-        applyStyle(map, useSatellite, use3D) { styleReady = true }
+        applyStyle(map, context, useSatellite, use3D) { styleReady = true }
     }
 
     LaunchedEffect(routeShapes, staticStops, styleReady, mapLibreMap) {
@@ -484,10 +484,10 @@ private fun TransitMap(
             Feature.fromGeometry(Point.fromLngLat(lon, lat)).apply {
                 addStringProperty("id", v.id)
                 addStringProperty("line", v.lineNumber ?: "?")
+                addStringProperty("operator", v.operator)
                 addStringProperty("status", v.positionType.name)
                 addBooleanProperty("selected", v.id == selectedId)
-                addNumberProperty("bearing", v.bearing?.toDouble() ?: -999.0)
-                addBooleanProperty("hasBearing", v.bearing != null)
+                v.bearing?.let { addNumberProperty("bearing", it.toDouble()) }
             }
         }
         style.getSourceAs<GeoJsonSource>("vehicles-source")?.setGeoJson(FeatureCollection.fromFeatures(features))
@@ -592,30 +592,27 @@ private fun applyLineSelectionStyle(style: Style, lineSelected: Boolean) {
     style.getLayerAs<CircleLayer>("vehicles-cluster-layer")?.setProperties(
         PropertyFactory.circleColor(if (lineSelected) "#00695C" else "#6A1B9A"),
     )
-    style.getLayerAs<CircleLayer>("vehicles-unclustered-layer")?.setProperties(
-        PropertyFactory.circleColor(Expression.switchCase(
-            Expression.get("selected"), Expression.literal("#00E676"),
-            Expression.match(
-                Expression.get("status"),
-                Expression.literal(if (lineSelected) "#FF5722" else "#1E88E5"),
-                Expression.stop("STALE", "#9E9E9E"),
-                Expression.stop("ESTIMATED", "#FFB300"),
-                Expression.stop("LIVE_GPS", if (lineSelected) "#FF5722" else "#1E88E5")
-            )
-        )),
-        PropertyFactory.circleRadius(Expression.switchCase(Expression.get("selected"), Expression.literal(11f), Expression.literal(if (lineSelected) 9f else 7f))),
-        PropertyFactory.circleStrokeWidth(Expression.switchCase(Expression.get("selected"), Expression.literal(3f), Expression.literal(2f))),
+    style.getLayerAs<SymbolLayer>("vehicles-unclustered-layer")?.setProperties(
+        PropertyFactory.iconSize(Expression.interpolate(Expression.linear(), Expression.zoom(),
+            Expression.stop(8, if (lineSelected) 0.055f else 0.045f),
+            Expression.stop(12, if (lineSelected) 0.10f else 0.085f),
+            Expression.stop(15, if (lineSelected) 0.15f else 0.13f),
+            Expression.stop(18, if (lineSelected) 0.20f else 0.18f))),
+        PropertyFactory.iconOpacity(Expression.switchCase(Expression.get("selected"), Expression.literal(1f), Expression.literal(if (lineSelected) 1f else 0.93f))),
     )
     style.getLayerAs<SymbolLayer>("vehicles-label-layer")?.setProperties(
-        PropertyFactory.textSize(if (lineSelected) 12f else 10f),
-        PropertyFactory.textHaloColor(if (lineSelected) "#BF360C" else "#0D47A1"),
-        PropertyFactory.textHaloWidth(if (lineSelected) 1.2f else 0.8f),
+        PropertyFactory.textSize(Expression.switchCase(Expression.get("selected"), Expression.literal(13f), Expression.literal(if (lineSelected) 12f else 11f))),
+        PropertyFactory.textHaloWidth(if (lineSelected) 1.6f else 1.4f),
     )
 }
 
-private fun applyStyle(map: MapLibreMap, useSatellite: Boolean, use3D: Boolean, onReady: () -> Unit) {
+private fun applyStyle(map: MapLibreMap, context: android.content.Context, useSatellite: Boolean, use3D: Boolean, onReady: () -> Unit) {
     val currentZoom = map.cameraPosition.zoom
     map.setStyle(Style.Builder().fromJson(if (useSatellite) SATELLITE_RASTER_STYLE else OSM_RASTER_STYLE)) { style ->
+        runCatching {
+            style.addImage("bus-delijn", android.graphics.BitmapFactory.decodeResource(context.resources, R.drawable.bus_delijn))
+            style.addImage("bus-zeeland", android.graphics.BitmapFactory.decodeResource(context.resources, R.drawable.bus_zeeland))
+        }
         val routes = GeoJsonSource("routes-source", FeatureCollection.fromFeatures(emptyArray<Feature>()))
         val stops = GeoJsonSource("stops-source", FeatureCollection.fromFeatures(emptyArray<Feature>()))
         val vehicles = GeoJsonSource("vehicles-source", FeatureCollection.fromFeatures(emptyArray<Feature>()),
@@ -655,41 +652,29 @@ private fun applyStyle(map: MapLibreMap, useSatellite: Boolean, use3D: Boolean, 
             PropertyFactory.textIgnorePlacement(true),
             PropertyFactory.textAllowOverlap(true)
         ).withFilter(Expression.has("point_count")))
-        style.addLayer(CircleLayer("vehicles-unclustered-layer", "vehicles-source").withProperties(
-            PropertyFactory.circleColor(Expression.switchCase(
-                Expression.get("selected"), Expression.literal("#00E676"),
-                Expression.match(
-                    Expression.get("status"),
-                    Expression.literal("#1E88E5"),
-                    Expression.stop("STALE", "#9E9E9E"),
-                    Expression.stop("ESTIMATED", "#FFB300"),
-                    Expression.stop("LIVE_GPS", "#1E88E5")
-                )
+        style.addLayer(SymbolLayer("vehicles-unclustered-layer", "vehicles-source").withProperties(
+            PropertyFactory.iconImage(Expression.switchCase(
+                Expression.eq(Expression.get("operator"), Expression.literal("DeLijn")), Expression.literal("bus-delijn"),
+                Expression.literal("bus-zeeland")
             )),
-            PropertyFactory.circleRadius(Expression.switchCase(Expression.get("selected"), Expression.literal(11f), Expression.literal(7f))),
-            PropertyFactory.circleStrokeWidth(Expression.switchCase(Expression.get("selected"), Expression.literal(3f), Expression.literal(2f))),
-            PropertyFactory.circleStrokeColor("#FFFFFF"),
-            PropertyFactory.circleOpacity(0.95f)
+            PropertyFactory.iconSize(Expression.interpolate(Expression.linear(), Expression.zoom(),
+                Expression.stop(8, 0.045f), Expression.stop(12, 0.085f), Expression.stop(15, 0.13f), Expression.stop(18, 0.18f))),
+            PropertyFactory.iconRotate(Expression.coalesce(Expression.get("bearing"), Expression.literal(0f))),
+            PropertyFactory.iconRotationAlignment("map"),
+            PropertyFactory.iconAllowOverlap(true),
+            PropertyFactory.iconIgnorePlacement(true),
+            PropertyFactory.iconOpacity(Expression.switchCase(Expression.get("selected"), Expression.literal(1f), Expression.literal(0.93f))),
         ).withFilter(Expression.not(Expression.has("point_count"))))
-        style.addLayer(SymbolLayer("vehicles-bearing-layer", "vehicles-source").withProperties(
-            PropertyFactory.textField("▲"),
-            PropertyFactory.textSize(12f),
-            PropertyFactory.textColor("#FFFFFF"),
-            PropertyFactory.textHaloColor("#0D47A1"),
-            PropertyFactory.textHaloWidth(1.2f),
-            PropertyFactory.textRotate(Expression.get("bearing")),
-            PropertyFactory.textRotationAlignment("map"),
-            PropertyFactory.textOffset(arrayOf(0f, -1.4f)),
-            PropertyFactory.textIgnorePlacement(true),
-            PropertyFactory.textAllowOverlap(true)
-        ).withFilter(Expression.all(Expression.not(Expression.has("point_count")), Expression.eq(Expression.get("hasBearing"), Expression.literal(true)))))
         style.addLayer(SymbolLayer("vehicles-label-layer", "vehicles-source").withProperties(
             PropertyFactory.textField(Expression.get("line")),
-            PropertyFactory.textSize(10f),
+            PropertyFactory.textSize(Expression.switchCase(Expression.get("selected"), Expression.literal(13f), Expression.literal(11f))),
             PropertyFactory.textColor("#FFFFFF"),
-            PropertyFactory.textHaloColor("#0D47A1"),
-            PropertyFactory.textHaloWidth(0.8f),
-            PropertyFactory.textOffset(arrayOf(0f, 1.4f)),
+            PropertyFactory.textHaloColor(Expression.switchCase(
+                Expression.eq(Expression.get("operator"), Expression.literal("DeLijn")), Expression.literal("#7A5A00"),
+                Expression.literal("#1B5E20")
+            )),
+            PropertyFactory.textHaloWidth(1.4f),
+            PropertyFactory.textOffset(arrayOf(0f, 2.2f)),
             PropertyFactory.textIgnorePlacement(true),
             PropertyFactory.textAllowOverlap(true)
         ).withFilter(Expression.not(Expression.has("point_count"))))
