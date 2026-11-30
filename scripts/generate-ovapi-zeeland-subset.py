@@ -305,24 +305,138 @@ def load_region_stops(
     return fields, region_rows, region_ids
 
 
-def validate_output(out_path: Path) -> None:
+def _count_csv_rows(z: zipfile.ZipFile, name: str) -> int:
+    entry = find_entry(z, name)
+    if not entry:
+        return 0
+    count = 0
+    with z.open(entry, "r") as raw:
+        reader = csv.DictReader(io.TextIOWrapper(raw, encoding="utf-8-sig", newline=""))
+        for _ in reader:
+            count += 1
+    return count
+
+
+def _iter_csv_dicts(z: zipfile.ZipFile, name: str) -> Iterator[Dict[str, str]]:
+    entry = find_entry(z, name)
+    if not entry:
+        return iter(())
+    raw = z.open(entry, "r")
+    text = io.TextIOWrapper(raw, encoding="utf-8-sig", newline="")
+    reader = csv.DictReader(text)
+
+    def _gen() -> Iterator[Dict[str, str]]:
+        try:
+            for row in reader:
+                yield row
+        finally:
+            try:
+                text.close()
+            except Exception:
+                pass
+            try:
+                raw.close()
+            except Exception:
+                pass
+
+    return _gen()
+
+
+def validate_output(out_path: Path, *, start: float) -> Dict[str, int]:
     if not out_path.exists() or out_path.stat().st_size <= 0:
         raise ScriptError(f"output missing or empty: {out_path}")
+
+    counts: Dict[str, int] = {}
     with zipfile.ZipFile(out_path) as z:
         names = {n.rsplit("/", 1)[-1].lower() for n in z.namelist()}
-        required = {"routes.txt", "stops.txt", "trips.txt", "stop_times.txt"}
-        missing = sorted(required - names)
+        required = ["routes.txt", "stops.txt", "trips.txt", "stop_times.txt"]
+        missing = [n for n in required if n not in names]
         if missing:
             raise ScriptError(f"output missing required GTFS files: {missing}")
-        for req in sorted(required):
-            entry = find_entry(z, req)
+
+        # Headers + counts
+        for name in sorted(names):
+            if not name.endswith(".txt"):
+                continue
+            entry = find_entry(z, name)
             if not entry:
-                raise ScriptError(f"output missing entry: {req}")
+                continue
             with z.open(entry, "r") as raw:
                 reader = csv.reader(io.TextIOWrapper(raw, encoding="utf-8-sig", newline=""))
                 header = next(reader, None)
                 if not header:
-                    raise ScriptError(f"{req}: missing header")
+                    raise ScriptError(f"{name}: missing header")
+            counts[name] = _count_csv_rows(z, name)
+
+        for req in required:
+            if counts.get(req, 0) <= 0:
+                raise ScriptError(f"{req}: output is empty")
+
+        # Referential integrity checks (streaming)
+        route_ids: Set[str] = set()
+        stop_ids: Set[str] = set()
+        trip_ids: Set[str] = set()
+        service_ids: Set[str] = set()
+        shape_ids: Set[str] = set()
+
+        for row in _iter_csv_dicts(z, "routes.txt"):
+            rid = row.get("route_id", "")
+            if rid:
+                route_ids.add(rid)
+        for row in _iter_csv_dicts(z, "stops.txt"):
+            sid = row.get("stop_id", "")
+            if sid:
+                stop_ids.add(sid)
+        for row in _iter_csv_dicts(z, "trips.txt"):
+            tid = row.get("trip_id", "")
+            rid = row.get("route_id", "")
+            sid = row.get("service_id", "")
+            shid = row.get("shape_id", "")
+            if tid:
+                trip_ids.add(tid)
+            if rid and rid not in route_ids:
+                raise ScriptError(f"trips.txt references missing route_id: {rid}")
+            if sid:
+                service_ids.add(sid)
+            if shid:
+                shape_ids.add(shid)
+
+        # Validate trip references to optional tables if present
+        if "calendar.txt" in names:
+            cal_services = {r.get("service_id", "") for r in _iter_csv_dicts(z, "calendar.txt") if r.get("service_id")}
+            bad = [s for s in service_ids if s not in cal_services and "calendar_dates.txt" not in names]
+            if bad:
+                raise ScriptError(f"trips.txt references service_id missing in calendar.txt: {bad[0]}")
+        if "shapes.txt" in names and shape_ids:
+            present_shapes: Set[str] = set()
+            for row in _iter_csv_dicts(z, "shapes.txt"):
+                sh = row.get("shape_id", "")
+                if sh:
+                    present_shapes.add(sh)
+            missing_shapes = shape_ids - present_shapes
+            if missing_shapes:
+                raise ScriptError(f"trips.txt references missing shape_id: {next(iter(missing_shapes))}")
+
+        for row in _iter_csv_dicts(z, "stop_times.txt"):
+            tid = row.get("trip_id", "")
+            sid = row.get("stop_id", "")
+            if tid and tid not in trip_ids:
+                raise ScriptError(f"stop_times.txt references missing trip_id: {tid}")
+            if sid and sid not in stop_ids:
+                raise ScriptError(f"stop_times.txt references missing stop_id: {sid}")
+
+        if "transfers.txt" in names:
+            for row in _iter_csv_dicts(z, "transfers.txt"):
+                fs = row.get("from_stop_id", "")
+                ts = row.get("to_stop_id", "")
+                if fs and fs not in stop_ids:
+                    raise ScriptError(f"transfers.txt references missing from_stop_id: {fs}")
+                if ts and ts not in stop_ids:
+                    raise ScriptError(f"transfers.txt references missing to_stop_id: {ts}")
+
+    report = " ".join(f"{k}={v}" for k, v in sorted(counts.items()))
+    log(start, f"validation ok {report}")
+    return counts
 
 
 def main() -> int:
@@ -457,19 +571,51 @@ def main() -> int:
                     routes_out = [r for r in routes_rows if r.get("route_id", "") in route_ids]
                     routes_out.sort(key=lambda r: r.get("route_id", ""))
 
-                    # Small optional tables.
+                    # Small optional tables in memory (truly small).
                     calendar_fields, calendar_rows = load_small_table_rows(z, "calendar.txt", start=start)
-                    calendar_dates_fields, calendar_dates_rows = load_small_table_rows(z, "calendar_dates.txt", start=start)
                     agency_fields, agency_rows = load_small_table_rows(z, "agency.txt", start=start)
                     feed_info_fields, feed_info_rows = load_small_table_rows(z, "feed_info.txt", start=start)
-                    transfers_fields, transfers_rows = load_small_table_rows(z, "transfers.txt", start=start)
-
                     calendar_out = [r for r in calendar_rows if r.get("service_id", "") in service_ids]
-                    calendar_dates_out = [r for r in calendar_dates_rows if r.get("service_id", "") in service_ids]
-                    transfers_out = [
-                        r for r in transfers_rows
-                        if (r.get("from_stop_id", "") in expanded_stop_ids and r.get("to_stop_id", "") in expanded_stop_ids)
-                    ]
+
+                    # Large optional tables: stream-filter into SQLite to avoid RAM spikes.
+                    calendar_dates_fields, calendar_dates_iter = iter_csv_rows(z, "calendar_dates.txt")
+                    calendar_dates_cols: List[str] = []
+                    if calendar_dates_fields:
+                        calendar_dates_cols = create_text_table(conn, "calendar_dates", calendar_dates_fields)
+                        insert_filtered_rows(
+                            conn,
+                            "calendar_dates",
+                            calendar_dates_cols,
+                            calendar_dates_iter,
+                            start=start,
+                            stage="calendar_dates",
+                            progress_every=progress_every,
+                            row_filter=lambda row: row.get("service_id", "") in service_ids,
+                        )
+                    else:
+                        for _ in calendar_dates_iter:
+                            pass
+
+                    transfers_fields, transfers_iter = iter_csv_rows(z, "transfers.txt")
+                    transfers_cols: List[str] = []
+                    if transfers_fields:
+                        transfers_cols = create_text_table(conn, "transfers", transfers_fields)
+                        insert_filtered_rows(
+                            conn,
+                            "transfers",
+                            transfers_cols,
+                            transfers_iter,
+                            start=start,
+                            stage="transfers",
+                            progress_every=progress_every,
+                            row_filter=lambda row: (
+                                row.get("from_stop_id", "") in expanded_stop_ids
+                                and row.get("to_stop_id", "") in expanded_stop_ids
+                            ),
+                        )
+                    else:
+                        for _ in transfers_iter:
+                            pass
 
                     # Write to temporary output zip.
                     out.parent.mkdir(parents=True, exist_ok=True)
@@ -516,20 +662,35 @@ def main() -> int:
                             )
                             log(start, f"wrote shapes={n_shapes:,}")
                         elif sh_fields:
-                            # consume iterator to close cleanly
                             for _ in sh_iter:
                                 pass
                             log(start, "wrote shapes=0")
 
                         if calendar_fields and calendar_out:
                             stream_write_csv(zout, "calendar.txt", calendar_fields, calendar_out)
-                        if calendar_dates_fields and calendar_dates_out:
-                            stream_write_csv(zout, "calendar_dates.txt", calendar_dates_fields, calendar_dates_out)
-                        if transfers_fields and transfers_out:
-                            stream_write_csv(zout, "transfers.txt", transfers_fields, transfers_out)
+                        if calendar_dates_fields and calendar_dates_cols:
+                            n_cd = stream_write_csv_from_db(
+                                zout,
+                                "calendar_dates.txt",
+                                calendar_dates_cols,
+                                conn,
+                                f'SELECT {", ".join(chr(34)+c+chr(34) for c in calendar_dates_cols)} FROM calendar_dates ORDER BY "service_id", "date"',
+                            )
+                            if n_cd:
+                                log(start, f"wrote calendar_dates={n_cd:,}")
+                        if transfers_fields and transfers_cols:
+                            n_tr = stream_write_csv_from_db(
+                                zout,
+                                "transfers.txt",
+                                transfers_cols,
+                                conn,
+                                f'SELECT {", ".join(chr(34)+c+chr(34) for c in transfers_cols)} FROM transfers',
+                            )
+                            if n_tr:
+                                log(start, f"wrote transfers={n_tr:,}")
 
                     log(start, f"temp output size={tmp_out.stat().st_size / 1024 / 1024:.2f} MiB")
-                    validate_output(tmp_out)
+                    validate_output(tmp_out, start=start)
 
                     # Atomic replace only after validation. If temp and output are on
                     # different filesystems, copy into destination dir then replace.
