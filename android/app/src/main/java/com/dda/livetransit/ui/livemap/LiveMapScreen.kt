@@ -4,6 +4,7 @@ import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.widget.TextView
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -234,7 +235,18 @@ fun LiveMapScreen(
                                 !d.routeLongName.isNullOrBlank() -> d.routeLongName
                                 else -> stringResource(R.string.line_unknown)
                             }
-                            Text(stringResource(R.string.departure_row, d.departureTime, line, head), style = MaterialTheme.typography.bodySmall)
+                            Text(
+                                stringResource(R.string.departure_row, d.departureTime, line, head),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.fillMaxWidth().clickable {
+                                    val f = d.routeShortName?.takeIf { it.isNotBlank() } ?: d.routeLongName
+                                    if (!f.isNullOrBlank()) {
+                                        viewModel.setLineFilter(f)
+                                        viewModel.selectStop(null)
+                                    }
+                                }.padding(vertical = 2.dp)
+                            )
                         }
                     }
                 }
@@ -518,9 +530,11 @@ private fun TransitMap(
         val map = mapLibreMap
         val fine = androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
         val coarse = androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.ACCESS_COARSE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
-        if (map == null || !locationEnabled || !styleReady || !(fine || coarse)) {
+        if (map == null || !locationEnabled || !(fine || coarse)) {
             userLocation = null
             zoomedToUser = false
+            onDispose { }
+        } else if (!styleReady) {
             onDispose { }
         } else {
             val lm = context.getSystemService(android.content.Context.LOCATION_SERVICE) as android.location.LocationManager
@@ -581,23 +595,24 @@ private fun applyLineSelectionStyle(style: Style, lineSelected: Boolean) {
         PropertyFactory.lineOpacity(if (lineSelected) 0.95f else 0.8f),
     )
     val stopsLayer = style.getLayer("stops-layer")
-    stopsLayer?.minZoom = if (lineSelected) 0f else 10f
+    stopsLayer?.minZoom = if (lineSelected) 0f else 9f
     style.getLayerAs<CircleLayer>("stops-layer")?.setProperties(
-        PropertyFactory.circleColor(if (lineSelected) "#00695C" else "#00897B"),
-        PropertyFactory.circleRadius(if (lineSelected) 6f else 5f),
-        PropertyFactory.circleOpacity(0.95f),
+        PropertyFactory.circleColor(if (lineSelected) "#FF6D00" else "#FF9100"),
+        PropertyFactory.circleRadius(if (lineSelected) 7f else 6f),
+        PropertyFactory.circleOpacity(0.98f),
         PropertyFactory.circleStrokeColor("#FFFFFF"),
-        PropertyFactory.circleStrokeWidth(if (lineSelected) 2f else 1.5f),
+        PropertyFactory.circleStrokeWidth(if (lineSelected) 2.5f else 2f),
     )
     style.getLayerAs<CircleLayer>("vehicles-cluster-layer")?.setProperties(
         PropertyFactory.circleColor(if (lineSelected) "#00695C" else "#6A1B9A"),
     )
     style.getLayerAs<SymbolLayer>("vehicles-unclustered-layer")?.setProperties(
         PropertyFactory.iconSize(Expression.interpolate(Expression.linear(), Expression.zoom(),
-            Expression.stop(8, if (lineSelected) 0.055f else 0.045f),
-            Expression.stop(12, if (lineSelected) 0.10f else 0.085f),
-            Expression.stop(15, if (lineSelected) 0.15f else 0.13f),
-            Expression.stop(18, if (lineSelected) 0.20f else 0.18f))),
+            Expression.stop(8, if (lineSelected) 0.08f else 0.07f),
+            Expression.stop(11, if (lineSelected) 0.12f else 0.10f),
+            Expression.stop(13, if (lineSelected) 0.16f else 0.14f),
+            Expression.stop(15, if (lineSelected) 0.20f else 0.18f),
+            Expression.stop(18, if (lineSelected) 0.26f else 0.24f))),
         PropertyFactory.iconOpacity(Expression.switchCase(Expression.get("selected"), Expression.literal(1f), Expression.literal(if (lineSelected) 1f else 0.93f))),
     )
     style.getLayerAs<SymbolLayer>("vehicles-label-layer")?.setProperties(
@@ -632,13 +647,13 @@ private fun applyStyle(map: MapLibreMap, context: android.content.Context, useSa
             PropertyFactory.lineOpacity(0.8f)
         ))
         val stopsLayer = CircleLayer("stops-layer", "stops-source").withProperties(
-            PropertyFactory.circleColor("#00897B"),
-            PropertyFactory.circleRadius(5f),
-            PropertyFactory.circleOpacity(0.95f),
+            PropertyFactory.circleColor("#FF6D00"),
+            PropertyFactory.circleRadius(6f),
+            PropertyFactory.circleOpacity(0.98f),
             PropertyFactory.circleStrokeColor("#FFFFFF"),
-            PropertyFactory.circleStrokeWidth(1.5f)
+            PropertyFactory.circleStrokeWidth(2f)
         )
-        stopsLayer.minZoom = 10f
+        stopsLayer.minZoom = 9f
         style.addLayer(stopsLayer)
         style.addLayer(CircleLayer("vehicles-cluster-layer", "vehicles-source").withProperties(
             PropertyFactory.circleColor("#6A1B9A"),
@@ -658,7 +673,7 @@ private fun applyStyle(map: MapLibreMap, context: android.content.Context, useSa
                 Expression.literal("bus-zeeland")
             )),
             PropertyFactory.iconSize(Expression.interpolate(Expression.linear(), Expression.zoom(),
-                Expression.stop(8, 0.045f), Expression.stop(12, 0.085f), Expression.stop(15, 0.13f), Expression.stop(18, 0.18f))),
+                Expression.stop(8, 0.07f), Expression.stop(11, 0.10f), Expression.stop(13, 0.14f), Expression.stop(15, 0.18f), Expression.stop(18, 0.24f))),
             PropertyFactory.iconRotate(Expression.coalesce(Expression.get("bearing"), Expression.literal(0f))),
             PropertyFactory.iconRotationAlignment("map"),
             PropertyFactory.iconAllowOverlap(true),
