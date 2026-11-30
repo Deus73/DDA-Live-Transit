@@ -4,6 +4,7 @@ import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.widget.TextView
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -39,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.dda.livetransit.R
@@ -191,6 +193,28 @@ fun LiveMapScreen(
         Column(modifier = Modifier.align(Alignment.TopEnd).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SmallFloatingActionButton(onClick = { viewModel.refresh() }) { Icon(Icons.Default.Refresh, "Refresh") }
             SmallFloatingActionButton(onClick = { localizeNonce++ }) { Icon(Icons.Default.MyLocation, "Mijn locatie") }
+            SmallFloatingActionButton(onClick = {
+                val lm = context.getSystemService(android.content.Context.LOCATION_SERVICE) as android.location.LocationManager
+                val fine = androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                val coarse = androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.ACCESS_COARSE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                val loc = if (fine || coarse) listOf(android.location.LocationManager.GPS_PROVIDER, android.location.LocationManager.NETWORK_PROVIDER, android.location.LocationManager.FUSED_PROVIDER).firstNotNullOfOrNull { p -> runCatching { lm.getLastKnownLocation(p) }.getOrNull() } else null
+                if (loc != null) {
+                    val nearest = state.staticStops.minByOrNull { s ->
+                        val r = FloatArray(1)
+                        android.location.Location.distanceBetween(loc.latitude, loc.longitude, s.lat, s.lon, r)
+                        r[0]
+                    }
+                    if (nearest != null) {
+                        viewModel.selectStop(nearest)
+                        val uri = android.net.Uri.parse("google.navigation:q=${nearest.lat},${nearest.lon}&mode=w")
+                        val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, uri).setPackage("com.google.android.apps.maps")
+                        runCatching { context.startActivity(intent) }.onFailure {
+                            val web = android.net.Uri.parse("https://www.google.com/maps/dir/?api=1&destination=${nearest.lat},${nearest.lon}&travelmode=walking")
+                            runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, web)) }
+                        }
+                    }
+                }
+            }) { Text("🚏", style = MaterialTheme.typography.titleMedium) }
         }
 
         val ndSel = selectedNextDeparture
@@ -223,7 +247,14 @@ fun LiveMapScreen(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.97f))
             ) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(stringResource(R.string.stop_timetable_title, stopSel.name), style = MaterialTheme.typography.titleSmall)
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Image(painter = painterResource(R.drawable.bus_zeeland), contentDescription = "Bus", modifier = Modifier.width(72.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(stringResource(R.string.stop_timetable_title, stopSel.name), style = MaterialTheme.typography.titleSmall)
+                            val next = state.stopDepartures.firstOrNull()
+                            if (next != null) Text("Volgende: ${next.departureTime} • ${next.routeShortName ?: next.routeLongName ?: "?"}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                        }
+                    }
                     if (state.stopDepartures.isEmpty()) {
                         Text(stringResource(R.string.no_upcoming_departures), style = MaterialTheme.typography.bodySmall)
                     } else {
@@ -631,7 +662,7 @@ private fun applyStyle(map: MapLibreMap, context: android.content.Context, useSa
         val routes = GeoJsonSource("routes-source", FeatureCollection.fromFeatures(emptyArray<Feature>()))
         val stops = GeoJsonSource("stops-source", FeatureCollection.fromFeatures(emptyArray<Feature>()))
         val vehicles = GeoJsonSource("vehicles-source", FeatureCollection.fromFeatures(emptyArray<Feature>()),
-            GeoJsonOptions().withCluster(true).withClusterRadius(35).withClusterMaxZoom(12)
+            GeoJsonOptions().withCluster(true).withClusterRadius(30).withClusterMaxZoom(10)
         )
         val userLocation = GeoJsonSource("user-location-source", FeatureCollection.fromFeatures(emptyArray<Feature>()))
         val nextDepartures = GeoJsonSource("next-departures-source", FeatureCollection.fromFeatures(emptyArray<Feature>()))
