@@ -94,4 +94,5 @@
     <string name="vehicles_on_line">%1$d bus(es) visible on this line</string>
     <string name="line_prefix">Line %1$s</string>
     <string name="line_unknown">Line ?</string>
+    <string name="hours_short">%1$dh</string>
 </resources>

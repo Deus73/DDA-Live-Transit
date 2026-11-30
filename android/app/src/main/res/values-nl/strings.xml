@@ -94,4 +94,5 @@
     <string name="vehicles_on_line">%1$d bus(sen) op deze lijn zichtbaar</string>
     <string name="line_prefix">Lijn %1$s</string>
     <string name="line_unknown">Lijn ?</string>
+    <string name="hours_short">%1$du</string>
 </resources>

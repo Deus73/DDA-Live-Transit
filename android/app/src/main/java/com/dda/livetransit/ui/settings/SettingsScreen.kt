@@ -60,7 +60,7 @@ fun SettingsScreen(
         Text(stringResource(R.string.history_retention), style = MaterialTheme.typography.titleSmall)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(1, 6, 12, 24).forEach { h ->
-                AssistChip(onClick = { viewModel.setHistoryRetentionHours(h) }, label = { Text("${h}u${if (settings.historyRetentionHours == h) " ✓" else ""}") })
+                AssistChip(onClick = { viewModel.setHistoryRetentionHours(h) }, label = { Text("${stringResource(R.string.hours_short, h)}${if (settings.historyRetentionHours == h) " ✓" else ""}") })
             }
         }
         val context = LocalContext.current
