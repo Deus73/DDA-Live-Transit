@@ -30,24 +30,25 @@
 
 ## Phase 3 - Features
 - [~] Follow mode (single vehicle follow done; multi/follow polish pending)
-- [~] Search/favorites (basic search/favorites done)
-- [~] Bus alarms/notifications with Android channels (basic in-app alarm done; WorkManager/background thresholds pending)
+- [~] Search/favorites (basic search/favorites done; stop timetable on tap added)
+- [~] Bus alarms/notifications with Android channels (basic in-app alarm done; periodic GtfsSyncWorker added; alarm threshold polish pending)
 - [~] GPS history storage and timeline playback (local history + playback MVP done)
-- [~] Offline mode indicators and cached data (ETag/static cache/stale banner done; full offline policy pending)
+- [x] Offline mode indicators and cached data (ETag/static cache/stale banner/sync-needed hint done; GTFS sync OOM fixed with streaming)
 
 ## Phase 4 - UI/Performance/i18n
 - [~] Dark/light, 2D/3D, layers, clustering (sat/3D, clustering-lite, GeoJson layers done; full style polish pending)
-- [~] i18n nl/en/fr/de (most UI strings externalized; remaining minor format/symbol strings pending)
+- [~] i18n nl/en/fr/de (key UI strings externalized incl. new status/stop/departure strings; remaining minor strings pending)
 - [~] Dashboard/status panels
 - [~] Performance tuning (parsing, DB, rendering, network)
 
 ## Phase 5 - QA/Release
-- [~] Unit tests (models, parser, filters, interpolation, dedupe)
-- [ ] Integration tests (API/cache/db) where possible
+- [x] Android CI workflow added (.github/workflows/android-ci.yml)
+- [~] Unit tests (models, parser, filters, interpolation, dedupe, calendar filter, GTFS streaming parser)
+- [ ] Integration tests (API/cache/db/UI smoke) where possible
 - [x] Lint/security/dependency checks (lintDebug passes; basic secret scan done)
 - [x] Compile debug/release artifacts
 - [x] Generate SHA-256 checksums
-- [~] Write README/DATA_SOURCES/SECURITY/PRIVACY/CHANGELOG/LICENSE/FINAL_REPORT
+- [~] Write README/DATA_SOURCES/SECURITY/PRIVACY/CHANGELOG/LICENSE/FINAL_REPORT (PRIVACY_POLICY.md + RELEASE_CHECKLIST.md added)
 - [x] Final git commits per phase
 
 ## External Inputs Needed
