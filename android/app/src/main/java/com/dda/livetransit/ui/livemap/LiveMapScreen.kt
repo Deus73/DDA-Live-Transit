@@ -595,7 +595,7 @@ private fun applyLineSelectionStyle(style: Style, lineSelected: Boolean) {
         PropertyFactory.lineOpacity(if (lineSelected) 0.95f else 0.8f),
     )
     val stopsLayer = style.getLayer("stops-layer")
-    stopsLayer?.minZoom = if (lineSelected) 0f else 9f
+    stopsLayer?.minZoom = 0f
     style.getLayerAs<CircleLayer>("stops-layer")?.setProperties(
         PropertyFactory.circleColor(if (lineSelected) "#FF6D00" else "#FF9100"),
         PropertyFactory.circleRadius(if (lineSelected) 7f else 6f),
@@ -631,7 +631,7 @@ private fun applyStyle(map: MapLibreMap, context: android.content.Context, useSa
         val routes = GeoJsonSource("routes-source", FeatureCollection.fromFeatures(emptyArray<Feature>()))
         val stops = GeoJsonSource("stops-source", FeatureCollection.fromFeatures(emptyArray<Feature>()))
         val vehicles = GeoJsonSource("vehicles-source", FeatureCollection.fromFeatures(emptyArray<Feature>()),
-            GeoJsonOptions().withCluster(true).withClusterRadius(40).withClusterMaxZoom(14)
+            GeoJsonOptions().withCluster(true).withClusterRadius(35).withClusterMaxZoom(12)
         )
         val userLocation = GeoJsonSource("user-location-source", FeatureCollection.fromFeatures(emptyArray<Feature>()))
         val nextDepartures = GeoJsonSource("next-departures-source", FeatureCollection.fromFeatures(emptyArray<Feature>()))
@@ -648,12 +648,14 @@ private fun applyStyle(map: MapLibreMap, context: android.content.Context, useSa
         ))
         val stopsLayer = CircleLayer("stops-layer", "stops-source").withProperties(
             PropertyFactory.circleColor("#FF6D00"),
-            PropertyFactory.circleRadius(6f),
-            PropertyFactory.circleOpacity(0.98f),
+            PropertyFactory.circleRadius(Expression.interpolate(Expression.linear(), Expression.zoom(),
+                Expression.stop(5, 2.5f), Expression.stop(8, 4f), Expression.stop(11, 6f), Expression.stop(14, 8f))),
+            PropertyFactory.circleOpacity(Expression.interpolate(Expression.linear(), Expression.zoom(),
+                Expression.stop(5, 0.7f), Expression.stop(8, 0.9f), Expression.stop(11, 0.98f))),
             PropertyFactory.circleStrokeColor("#FFFFFF"),
-            PropertyFactory.circleStrokeWidth(2f)
+            PropertyFactory.circleStrokeWidth(Expression.interpolate(Expression.linear(), Expression.zoom(),
+                Expression.stop(5, 0.5f), Expression.stop(10, 1.5f), Expression.stop(14, 2f)))
         )
-        stopsLayer.minZoom = 9f
         style.addLayer(stopsLayer)
         style.addLayer(CircleLayer("vehicles-cluster-layer", "vehicles-source").withProperties(
             PropertyFactory.circleColor("#6A1B9A"),

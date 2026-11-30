@@ -32,22 +32,24 @@ class GtfsStaticParser {
         out
     }
 
-    fun parse(file: File, wantedRouteIds: Set<String>? = null, onProgress: ((stage: String, fraction: Float) -> Unit)? = null, onStopTimesBatch: ((List<GtfsStopTime>) -> Unit)? = null): GtfsStaticData {
+    fun parse(file: File, wantedRouteIds: Set<String>? = null, onProgress: ((stage: String, fraction: Float) -> Unit)? = null, onStopTimesBatch: ((List<GtfsStopTime>) -> Unit)? = null, wantedTripIds: Set<String>? = null): GtfsStaticData {
         ZipFile(file).use { zip ->
             onProgress?.invoke("routes", 0.1f)
             val routes = readEntry(zip, "routes.txt") { parseRoutes(it) }.orEmpty()
             val selectedRouteIds = wantedRouteIds ?: routes.map { it.routeId }.toSet()
             onProgress?.invoke("trips", 0.2f)
-            val trips = readEntry(zip, "trips.txt") { parseTrips(it, selectedRouteIds) }.orEmpty()
+            val allTrips = readEntry(zip, "trips.txt") { parseTrips(it, selectedRouteIds) }.orEmpty()
+            val trips = if (wantedTripIds != null) allTrips.filter { it.tripId in wantedTripIds } else allTrips
             val tripIds = trips.map { it.tripId }.toSet()
             val shapeIds = trips.mapNotNull { it.shapeId }.toSet()
             onProgress?.invoke("stop_times", 0.35f)
             val stopIdsSet = HashSet<String>()
+            val tripFilter = if (wantedTripIds != null || wantedRouteIds != null) tripIds else null
             val stopTimes = if (onStopTimesBatch != null) {
-                readEntry(zip, "stop_times.txt") { parseStopTimesBatched(it, tripIds.takeIf { wantedRouteIds != null }, onStopTimesBatch, stopIdsSet) }
+                readEntry(zip, "stop_times.txt") { parseStopTimesBatched(it, tripFilter, onStopTimesBatch, stopIdsSet) }
                 emptyList()
             } else {
-                val st = readEntry(zip, "stop_times.txt") { parseStopTimes(it, tripIds.takeIf { wantedRouteIds != null }) }.orEmpty()
+                val st = readEntry(zip, "stop_times.txt") { parseStopTimes(it, tripFilter) }.orEmpty()
                 st.forEach { stopIdsSet.add(it.stopId) }
                 st
             }

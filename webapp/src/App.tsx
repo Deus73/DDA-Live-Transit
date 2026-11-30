@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import maplibregl, { GeoJSONSource } from 'maplibre-gl'
 
-type Vehicle = { id:string; operator:string; lineNumber?:string; latitude:number; longitude:number; bearing?:number; nextStop?:string; lastUpdateEpochSeconds?:number; positionType?:string; routeId?:string; tripId?:string }
+type Vehicle = { id:string; operator:string; lineNumber?:string; latitude:number; longitude:number; bearing?:number; nextStop?:string; lastUpdateEpochSeconds?:number; positionType?:string; routeId?:string; tripId?:string; destination?:string }
 
 const API = import.meta.env.VITE_API_BASE || (typeof window !== 'undefined' && window.location.hostname === 'transit.dda.network' ? 'https://api.transit.dda.network' : 'http://localhost:3000')
-const STYLE: any = { version: 8, glyphs: 'https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf', sources: { osm: { type: 'raster', tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], tileSize: 256, attribution: '© OpenStreetMap' } }, layers: [{ id:'osm', type:'raster', source:'osm' }] }
+const OSM: any = { version: 8, glyphs: 'https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf', sources: { osm: { type: 'raster', tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], tileSize: 256, attribution: '© OpenStreetMap' } }, layers: [{ id:'osm', type:'raster', source:'osm' }] }
+const SAT: any = { version: 8, glyphs: 'https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf', sources: { sat: { type: 'raster', tiles: ['https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], tileSize: 256, attribution: 'Tiles © Esri' } }, layers: [{ id:'sat', type:'raster', source:'sat' }] }
 
 export default function App() {
   const mapRef = useRef<maplibregl.Map|null>(null)
@@ -13,63 +14,70 @@ export default function App() {
   const [filter, setFilter] = useState('')
   const [status, setStatus] = useState('Laden...')
   const [selected, setSelected] = useState<Vehicle|null>(null)
+  const [sat, setSat] = useState(false)
+  const [autoFit, setAutoFit] = useState(true)
+  const didFit = useRef(false)
 
   useEffect(() => {
     if (!divRef.current || mapRef.current) return
-    const map = new maplibregl.Map({ container: divRef.current, style: STYLE, center: [3.55, 51.25], zoom: 10 })
+    const map = new maplibregl.Map({ container: divRef.current, style: OSM, center: [3.55, 51.25], zoom: 10 })
     map.addControl(new maplibregl.NavigationControl({ showCompass: true }), 'top-right')
     map.on('load', async () => {
-      const loadIcon = async (name: string, url: string) => {
-        try { const img = await map.loadImage(url); if (!map.hasImage(name)) map.addImage(name, img.data, { pixelRatio: 2 }); } catch {}
-      }
-      await Promise.all([
-        loadIcon('bus-delijn', '/icons/bus-delijn.png'),
-        loadIcon('bus-zeeland', '/icons/bus-zeeland.png'),
-      ])
-      map.addSource('vehicles', { type:'geojson', data: empty(), cluster:true, clusterRadius:40, clusterMaxZoom:14 } as any)
-      map.addLayer({ id:'clusters', type:'circle', source:'vehicles', filter:['has','point_count'], paint:{'circle-color':'#6A1B9A','circle-radius':18,'circle-opacity':0.85} })
-      map.addLayer({ id:'cluster-count', type:'symbol', source:'vehicles', filter:['has','point_count'], layout:{'text-field':['get','point_count_abbreviated'],'text-size':12,'text-font':['Noto Sans Medium']}, paint:{'text-color':'#fff'} })
-      map.addLayer({ id:'unclustered', type:'symbol', source:'vehicles', filter:['!', ['has','point_count']], layout:{
-        'icon-image': ['case', ['==', ['get','operator'], 'DeLijn'], 'bus-delijn', 'bus-zeeland'],
-        'icon-size': ['interpolate', ['linear'], ['zoom'], 8, 0.05, 12, 0.09, 15, 0.13],
-        'icon-rotate': ['coalesce', ['get','bearing'], 0],
-        'icon-rotation-alignment': 'map',
-        'icon-allow-overlap': true,
-        'icon-ignore-placement': true,
-        'text-field': ['get','line'],
-        'text-size': 11,
-        'text-offset': [0, 1.8],
-        'text-anchor': 'top',
-        'text-allow-overlap': false,
-        'text-font': ['Noto Sans Medium'],
-      }, paint:{
-        'text-color': '#fff',
-        'text-halo-color': ['case', ['==', ['get','operator'], 'DeLijn'], '#f5c400', '#1b5e20'],
-        'text-halo-width': 1.5,
-        'icon-opacity': ['case', ['==', ['get','selected'], true], 1, 0.92],
-      } })
-      map.on('click', 'unclustered', (e:any) => {
-        const f = e.features?.[0]; const id = f?.properties?.id; if (!id) return
-        setSelected((prev) => (prev?.id===id ? null : vehiclesRef.current.find(v=>v.id===id) || null))
-      })
-      map.on('mouseenter', 'unclustered', () => { map.getCanvas().style.cursor = 'pointer' })
-      map.on('mouseleave', 'unclustered', () => { map.getCanvas().style.cursor = '' })
-      map.on('click', 'clusters', (e:any) => {
-        const features = map.queryRenderedFeatures(e.point, { layers: ['clusters'] });
-        const clusterId = features[0]?.properties?.cluster_id; const src = map.getSource('vehicles') as GeoJSONSource;
-        if (clusterId == null) return;
-        src.getClusterExpansionZoom(clusterId).then((zoom) => {
-          const geom: any = features[0].geometry;
-          map.easeTo({ center: geom.coordinates, zoom });
-        }).catch(() => {});
-      })
+      const loadIcon = async (name: string, url: string) => { try { const img = await map.loadImage(url); if (!map.hasImage(name)) map.addImage(name, img.data, { pixelRatio: 2 }); } catch {} }
+      await Promise.all([loadIcon('bus-delijn','/icons/bus-delijn.png'), loadIcon('bus-zeeland','/icons/bus-zeeland.png')])
+      addVehicleLayers(map)
     })
     mapRef.current = map
     return () => { map.remove(); mapRef.current = null }
   }, [])
 
+  useEffect(() => {
+    const map = mapRef.current; if (!map) return
+    const center = map.getCenter(); const zoom = map.getZoom()
+    let ready = false
+    map.setStyle(sat ? SAT : OSM)
+    map.once('style.load', async () => {
+      const loadIcon = async (name: string, url: string) => { try { const img = await map.loadImage(url); if (!map.hasImage(name)) map.addImage(name, img.data, { pixelRatio: 2 }); } catch {} }
+      await Promise.all([loadIcon('bus-delijn','/icons/bus-delijn.png'), loadIcon('bus-zeeland','/icons/bus-zeeland.png')])
+      addVehicleLayers(map); ready = true; syncData(map)
+    })
+    map.jumpTo({ center, zoom })
+  }, [sat])
+
+  function addVehicleLayers(map: maplibregl.Map) {
+    if (map.getSource('vehicles')) return
+    map.addSource('vehicles', { type:'geojson', data: empty(), cluster:true, clusterRadius:35, clusterMaxZoom:12 } as any)
+    map.addLayer({ id:'clusters', type:'circle', source:'vehicles', filter:['has','point_count'], paint:{'circle-color':'#6A1B9A','circle-radius':20,'circle-opacity':0.85} })
+    map.addLayer({ id:'cluster-count', type:'symbol', source:'vehicles', filter:['has','point_count'], layout:{'text-field':['get','point_count_abbreviated'],'text-size':12,'text-font':['Noto Sans Medium']}, paint:{'text-color':'#fff'} })
+    map.addLayer({ id:'unclustered', type:'symbol', source:'vehicles', filter:['!', ['has','point_count']], layout:{
+      'icon-image': ['case', ['==',['get','operator'],'DeLijn'], 'bus-delijn', 'bus-zeeland'],
+      'icon-size': ['interpolate',['linear'],['zoom'],8,0.07,11,0.10,13,0.14,15,0.18,18,0.24],
+      'icon-rotate': ['coalesce',['get','bearing'],0],
+      'icon-rotation-alignment':'map','icon-allow-overlap':true,'icon-ignore-placement':true,
+      'text-field':['get','line'],'text-size':11,'text-offset':[0,1.8],'text-anchor':'top','text-font':['Noto Sans Medium']
+    }, paint:{ 'text-color':'#fff','text-halo-color':['case',['==',['get','operator'],'DeLijn'],'#7A5A00','#1B5E20'],'text-halo-width':1.5, 'icon-opacity':['case',['==',['get','selected'],true],1,0.95] } })
+    map.on('click','unclustered',(e:any)=>{ const f=e.features?.[0]; const id=f?.properties?.id; if(!id) return; setSelected(p=>p?.id===id?null:vehiclesRef.current.find(v=>v.id===id)||null) })
+    map.on('click','clusters',(e:any)=>{ const features=map.queryRenderedFeatures(e.point,{layers:['clusters']}); const clusterId=features[0]?.properties?.cluster_id; const src=map.getSource('vehicles') as GeoJSONSource; if(clusterId==null) return; src.getClusterExpansionZoom(clusterId).then((zoom)=>{ const geom:any=features[0].geometry; map.easeTo({center:geom.coordinates,zoom}); }).catch(()=>{}); })
+    map.on('mouseenter','unclustered',()=>{ map.getCanvas().style.cursor='pointer' })
+    map.on('mouseleave','unclustered',()=>{ map.getCanvas().style.cursor='' })
+  }
+
   const vehiclesRef = useRef<Vehicle[]>([])
-  useEffect(() => { vehiclesRef.current = vehicles }, [vehicles])
+  useEffect(() => { vehiclesRef.current = vehicles; syncData() }, [vehicles, filter, selected])
+
+  function syncData(mapArg?: maplibregl.Map) {
+    const map = mapArg || mapRef.current; if (!map) return
+    const src = map.getSource('vehicles') as GeoJSONSource | undefined; if (!src) return
+    const filtered = getFiltered()
+    src.setData({ type:'FeatureCollection', features: filtered.map(v => ({ type:'Feature', geometry:{ type:'Point', coordinates:[v.longitude, v.latitude] }, properties:{ id:v.id, line:v.lineNumber||'?', selected:selected?.id===v.id, bearing:v.bearing??null, operator:v.operator||'OVapi-NL' } })) } as any)
+    if (autoFit && !didFit.current && filtered.length > 0) {
+      const bounds = new maplibregl.LngLatBounds()
+      filtered.forEach(v => bounds.extend([v.longitude, v.latitude]))
+      if (!bounds.isEmpty()) { map.fitBounds(bounds, { padding: 40, maxZoom: 12, duration: 500 }); didFit.current = true }
+    }
+  }
+
+  function getFiltered() { return filter.trim() ? vehicles.filter(v => (v.lineNumber||'').toLowerCase().includes(filter.toLowerCase()) || (v.routeId||'').toLowerCase().includes(filter.toLowerCase()) || (v.operator||'').toLowerCase().includes(filter.toLowerCase())) : vehicles }
 
   async function load() {
     try {
@@ -77,44 +85,40 @@ export default function App() {
       const json = await res.json()
       const vs: Vehicle[] = (json.vehicles || []).filter((v:Vehicle)=>v.latitude && v.longitude)
       setVehicles(vs)
-      setStatus(`${vs.length} voertuigen • ${new Date().toLocaleTimeString()}`)
-    } catch (e:any) {
-      setStatus(`Fout: ${e?.message || e}`)
-    }
+      const srcs = json.sources ? Object.entries(json.sources).map(([k,v]:any)=>`${k}:${v.count}${v.stale?'~':''}`).join(' ') : ''
+      setStatus(`${vs.length} voertuigen • ${new Date().toLocaleTimeString()} ${srcs}`)
+    } catch (e:any) { setStatus(`Fout: ${e?.message||e}`) }
   }
 
   useEffect(() => { load(); const t=setInterval(load, 15000); return ()=>clearInterval(t) }, [])
+  function fitVehicles() { const map=mapRef.current; const f=getFiltered(); if(!map||!f.length) return; const b=new maplibregl.LngLatBounds(); f.forEach(v=>b.extend([v.longitude,v.latitude])); if(!b.isEmpty()) map.fitBounds(b,{padding:40,maxZoom:13,duration:400}) }
 
-  const filtered = filter.trim() ? vehicles.filter(v => (v.lineNumber||'').toLowerCase().includes(filter.toLowerCase()) || (v.routeId||'').toLowerCase().includes(filter.toLowerCase())) : vehicles
-
-  useEffect(() => {
-    const map = mapRef.current; if (!map) return
-    const src = map.getSource('vehicles') as GeoJSONSource | undefined
-    if (!src) return
-    src.setData({ type:'FeatureCollection', features: filtered.map(v => ({ type:'Feature', geometry:{ type:'Point', coordinates:[v.longitude, v.latitude] }, properties:{ id:v.id, line:v.lineNumber||'?', selected: selected?.id===v.id, bearing: v.bearing ?? null, operator: v.operator || 'OVapi-NL', positionType: v.positionType || '' } })) } as any)
-  }, [filtered, selected])
-
+  const filtered = getFiltered()
   return <div className="app">
     <div ref={divRef} className="map" />
     <div className="panel">
       <h1>DDA Live Transit</h1>
       <div className="row">
-        <input value={filter} onChange={e=>setFilter(e.target.value)} placeholder="Filter lijn..." />
+        <input value={filter} onChange={e=>setFilter(e.target.value)} placeholder="Filter lijn/operator..." />
         <button onClick={load}>Refresh</button>
       </div>
+      <div className="row">
+        <button className={sat?'active':''} onClick={()=>setSat(s=>!s)}>Sat</button>
+        <button onClick={fitVehicles}>Fit</button>
+        <button className={autoFit?'active':''} onClick={()=>{setAutoFit(a=>!a); didFit.current=false}}>Auto-fit</button>
+      </div>
       <div className="muted">{status}</div>
-      <div className="muted" style={{marginTop:6}}>API: {API}</div>
+      <div className="muted" style={{marginTop:4}}>API: {API}</div>
       {selected && <div className="item" style={{marginTop:8}}>
         <div><span className="badge">{selected.lineNumber||'?'}</span>{selected.operator}</div>
-        <div className="muted">{selected.nextStop ? `Volgende halte: ${selected.nextStop}` : ''} {selected.bearing!=null ? `• ${Math.round(selected.bearing)}°` : ''}</div>
+        <div className="muted">{selected.destination?`→ ${selected.destination}`:''} {selected.nextStop?`• halte: ${selected.nextStop}`:''} {selected.bearing!=null?`• ${Math.round(selected.bearing)}°`:''}</div>
       </div>}
       <div className="list" style={{marginTop:8}}>
-        {filtered.slice(0,30).map(v => <div key={v.id} className="item" onClick={()=>setSelected(v)} style={{cursor:'pointer'}}>
-          <span className="badge">{v.lineNumber||'?'}</span>{v.operator} <span className="muted">{v.positionType||''}</span>
+        {filtered.slice(0,40).map(v => <div key={v.id} className="item" onClick={()=>setSelected(v)} style={{cursor:'pointer',background:selected?.id===v.id?'rgba(29,233,182,.12)':'transparent'}}>
+          <span className="badge">{v.lineNumber||'?'}</span>{v.operator} <span className="muted">{v.positionType||''} {v.bearing!=null?`${Math.round(v.bearing)}°`:''}</span>
         </div>)}
       </div>
     </div>
   </div>
 }
-
 function empty(): any { return { type:'FeatureCollection', features: [] } }

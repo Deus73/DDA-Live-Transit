@@ -8,13 +8,13 @@ import androidx.room.Transaction
 
 @Dao
 interface StaticDao {
-    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertRoutes(items: List<RouteEntity>)
-    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertStops(items: List<StopEntity>)
-    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertTrips(items: List<TripEntity>)
-    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertShapes(items: List<ShapePointEntity>)
-    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertStopTimes(items: List<StopTimeEntity>)
-    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertCalendar(items: List<CalendarEntity>)
-    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertCalendarDates(items: List<CalendarDateEntity>)
+    @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insertRoutes(items: List<RouteEntity>)
+    @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insertStops(items: List<StopEntity>)
+    @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insertTrips(items: List<TripEntity>)
+    @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insertShapes(items: List<ShapePointEntity>)
+    @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insertStopTimes(items: List<StopTimeEntity>)
+    @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insertCalendar(items: List<CalendarEntity>)
+    @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insertCalendarDates(items: List<CalendarDateEntity>)
 
     @Query("DELETE FROM static_routes WHERE source=:source") suspend fun clearRoutes(source:String)
     @Query("DELETE FROM static_stops WHERE source=:source") suspend fun clearStops(source:String)
@@ -66,6 +66,19 @@ interface StaticDao {
     suspend fun replaceSource(source:String, routes:List<RouteEntity>, stops:List<StopEntity>, trips:List<TripEntity>, shapes:List<ShapePointEntity>, stopTimes:List<StopTimeEntity>, calendar:List<CalendarEntity> = emptyList(), calendarDates:List<CalendarDateEntity> = emptyList()) {
         clearCalendarDates(source); clearCalendar(source); clearStopTimes(source); clearShapes(source); clearTrips(source); clearStops(source); clearRoutes(source)
         insertRoutes(routes); insertStops(stops); insertTrips(trips); insertShapes(shapes); insertStopTimes(stopTimes)
+        if (calendar.isNotEmpty()) insertCalendar(calendar)
+        if (calendarDates.isNotEmpty()) insertCalendarDates(calendarDates)
+    }
+
+    @Transaction
+    suspend fun clearAndInsertMeta(source:String, routes:List<RouteEntity>, stops:List<StopEntity>, trips:List<TripEntity>, shapes:List<ShapePointEntity>, calendar:List<CalendarEntity> = emptyList(), calendarDates:List<CalendarDateEntity> = emptyList(), clearStopTimesToo: Boolean = true) {
+        clearCalendarDates(source); clearCalendar(source)
+        if (clearStopTimesToo) clearStopTimes(source)
+        clearShapes(source); clearTrips(source); clearStops(source); clearRoutes(source)
+        if (routes.isNotEmpty()) insertRoutes(routes)
+        if (stops.isNotEmpty()) insertStops(stops)
+        if (trips.isNotEmpty()) insertTrips(trips)
+        if (shapes.isNotEmpty()) insertShapes(shapes)
         if (calendar.isNotEmpty()) insertCalendar(calendar)
         if (calendarDates.isNotEmpty()) insertCalendarDates(calendarDates)
     }
