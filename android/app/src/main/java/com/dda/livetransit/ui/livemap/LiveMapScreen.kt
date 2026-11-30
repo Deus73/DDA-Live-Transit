@@ -130,7 +130,10 @@ fun LiveMapScreen(
             useSatellite = state.useSatellite,
             use3D = state.use3D,
             locationEnabled = state.locationEnabled,
+            lineFilter = state.lineFilter,
+            routeFocusNonce = state.routeFocusNonce,
             onSelect = viewModel::selectVehicle,
+            onUserRouteDistance = viewModel::reportUserRouteDistance,
         )
 
         Card(
@@ -159,6 +162,18 @@ fun LiveMapScreen(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
+                    if (!state.lineFilter.isNullOrBlank()) {
+                        val dist = state.userRouteDistanceMeters
+                        val proximity = when {
+                            !state.locationEnabled -> "Locatie uit — zet locatie aan om je positie t.o.v. lijn te zien"
+                            dist == null -> "Jouw positie t.o.v. lijn wordt bepaald…"
+                            dist <= 120.0 -> "📍 Je bent op/heel dicht bij deze lijn (${dist.toInt()} m)"
+                            dist <= 500.0 -> "📍 In de buurt van deze lijn (${dist.toInt()} m)"
+                            else -> "📍 ${"%.1f".format(dist / 1000.0)} km van deze lijn"
+                        }
+                        Text(proximity, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                        Text("${state.vehicles.size} bus(sen) op deze lijn zichtbaar", style = MaterialTheme.typography.bodySmall)
+                    }
                 }
             }
         }
@@ -244,13 +259,17 @@ private fun TransitMap(
     useSatellite: Boolean,
     use3D: Boolean,
     locationEnabled: Boolean,
+    lineFilter: String?,
+    routeFocusNonce: Int,
     onSelect: (String?) -> Unit,
+    onUserRouteDistance: (Double?) -> Unit,
 ) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var mapLibreMap by remember { mutableStateOf<MapLibreMap?>(null) }
     var styleReady by remember { mutableStateOf(false) }
     var zoomedToUser by remember { mutableStateOf(false) }
+    var lastFocusedNonce by remember { mutableStateOf(-1) }
 
     val mapView = remember {
         MapLibre.getInstance(context)
@@ -277,7 +296,7 @@ private fun TransitMap(
                     true
                 }
                 mapLibreMap = map
-                applyStyle(map, useSatellite, use3D) { styleReady = true }
+                applyStyle(map, useSatellite, use3D, !lineFilter.isNullOrBlank()) { styleReady = true }
             }
         }
     }
@@ -300,10 +319,10 @@ private fun TransitMap(
         }
     }
 
-    LaunchedEffect(useSatellite, use3D, mapLibreMap) {
+    LaunchedEffect(useSatellite, use3D, lineFilter, mapLibreMap) {
         val map = mapLibreMap ?: return@LaunchedEffect
         styleReady = false
-        applyStyle(map, useSatellite, use3D) { styleReady = true }
+        applyStyle(map, useSatellite, use3D, !lineFilter.isNullOrBlank()) { styleReady = true }
     }
 
     LaunchedEffect(routeShapes, staticStops, styleReady, mapLibreMap) {
@@ -318,6 +337,35 @@ private fun TransitMap(
             Feature.fromGeometry(Point.fromLngLat(s.lon, s.lat)).apply { addStringProperty("name", s.name) }
         }
         style.getSourceAs<GeoJsonSource>("stops-source")?.setGeoJson(FeatureCollection.fromFeatures(stopFeatures))
+    }
+
+    LaunchedEffect(routeFocusNonce, routeShapes, styleReady, mapLibreMap, lineFilter) {
+        val map = mapLibreMap ?: return@LaunchedEffect
+        if (!styleReady || lineFilter.isNullOrBlank() || routeShapes.isEmpty()) return@LaunchedEffect
+        if (routeFocusNonce == lastFocusedNonce) return@LaunchedEffect
+        val points = routeShapes.flatten()
+        if (points.isEmpty()) return@LaunchedEffect
+        val builder = org.maplibre.android.geometry.LatLngBounds.Builder()
+        points.forEach { (lat, lon) -> builder.include(LatLng(lat, lon)) }
+        runCatching {
+            map.animateCamera(CameraUpdateFactory.newLatLngBounds(builder.build(), 80))
+            lastFocusedNonce = routeFocusNonce
+        }
+    }
+
+    LaunchedEffect(lineFilter, routeShapes, locationEnabled, styleReady, mapLibreMap) {
+        val map = mapLibreMap ?: return@LaunchedEffect
+        if (lineFilter.isNullOrBlank() || routeShapes.isEmpty() || !locationEnabled || !styleReady) {
+            onUserRouteDistance(null)
+            return@LaunchedEffect
+        }
+        val fine = androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        val coarse = androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.ACCESS_COARSE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (!fine && !coarse) { onUserRouteDistance(null); return@LaunchedEffect }
+        val loc = runCatching { if (map.locationComponent.isLocationComponentActivated) map.locationComponent.lastKnownLocation else null }.getOrNull()
+        if (loc == null) { onUserRouteDistance(null); return@LaunchedEffect }
+        val dist = minDistanceMetersToRoute(loc.latitude, loc.longitude, routeShapes)
+        onUserRouteDistance(dist)
     }
 
     val selectedVehicle = vehicles.firstOrNull { it.id == selectedId }
@@ -381,7 +429,7 @@ private fun TransitMap(
 }
 
 @android.annotation.SuppressLint("MissingPermission")
-private fun applyStyle(map: MapLibreMap, useSatellite: Boolean, use3D: Boolean, onReady: () -> Unit) {
+private fun applyStyle(map: MapLibreMap, useSatellite: Boolean, use3D: Boolean, lineSelected: Boolean, onReady: () -> Unit) {
     val currentZoom = map.cameraPosition.zoom
     runCatching {
         if (map.locationComponent.isLocationComponentActivated) {
@@ -392,24 +440,24 @@ private fun applyStyle(map: MapLibreMap, useSatellite: Boolean, use3D: Boolean, 
         val routes = GeoJsonSource("routes-source", FeatureCollection.fromFeatures(emptyArray<Feature>()))
         val stops = GeoJsonSource("stops-source", FeatureCollection.fromFeatures(emptyArray<Feature>()))
         val vehicles = GeoJsonSource("vehicles-source", FeatureCollection.fromFeatures(emptyArray<Feature>()),
-            GeoJsonOptions().withCluster(true).withClusterRadius(40).withClusterMaxZoom(14)
+            GeoJsonOptions().withCluster(true).withClusterRadius(if (lineSelected) 30 else 40).withClusterMaxZoom(14)
         )
         style.addSource(routes)
         style.addSource(stops)
         style.addSource(vehicles)
 
         style.addLayer(LineLayer("routes-layer", "routes-source").withProperties(
-            PropertyFactory.lineColor("#1976D2"),
-            PropertyFactory.lineWidth(3f),
-            PropertyFactory.lineOpacity(0.8f)
+            PropertyFactory.lineColor(if (lineSelected) "#0D47A1" else "#1976D2"),
+            PropertyFactory.lineWidth(if (lineSelected) 6f else 3f),
+            PropertyFactory.lineOpacity(if (lineSelected) 0.95f else 0.8f)
         ))
         style.addLayer(CircleLayer("stops-layer", "stops-source").withProperties(
-            PropertyFactory.circleColor("#455A64"),
-            PropertyFactory.circleRadius(3f),
-            PropertyFactory.circleOpacity(0.7f)
+            PropertyFactory.circleColor(if (lineSelected) "#1565C0" else "#455A64"),
+            PropertyFactory.circleRadius(if (lineSelected) 4.5f else 3f),
+            PropertyFactory.circleOpacity(if (lineSelected) 0.9f else 0.7f)
         ))
         style.addLayer(CircleLayer("vehicles-cluster-layer", "vehicles-source").withProperties(
-            PropertyFactory.circleColor("#6A1B9A"),
+            PropertyFactory.circleColor(if (lineSelected) "#00695C" else "#6A1B9A"),
             PropertyFactory.circleRadius(18f),
             PropertyFactory.circleOpacity(0.85f)
         ).withFilter(Expression.has("point_count")))
@@ -425,22 +473,24 @@ private fun applyStyle(map: MapLibreMap, useSatellite: Boolean, use3D: Boolean, 
                 Expression.get("selected"), Expression.literal("#00E676"),
                 Expression.match(
                     Expression.get("status"),
-                    Expression.literal("#1E88E5"),
+                    Expression.literal(if (lineSelected) "#FF5722" else "#1E88E5"),
                     Expression.stop("STALE", "#9E9E9E"),
                     Expression.stop("ESTIMATED", "#FFB300"),
-                    Expression.stop("LIVE_GPS", "#1E88E5")
+                    Expression.stop("LIVE_GPS", if (lineSelected) "#FF5722" else "#1E88E5")
                 )
             )),
-            PropertyFactory.circleRadius(Expression.switchCase(Expression.get("selected"), Expression.literal(10f), Expression.literal(7f))),
-            PropertyFactory.circleStrokeWidth(Expression.switchCase(Expression.get("selected"), Expression.literal(3f), Expression.literal(1.5f))),
+            PropertyFactory.circleRadius(Expression.switchCase(Expression.get("selected"), Expression.literal(11f), Expression.literal(if (lineSelected) 9f else 7f))),
+            PropertyFactory.circleStrokeWidth(Expression.switchCase(Expression.get("selected"), Expression.literal(3f), Expression.literal(2f))),
             PropertyFactory.circleStrokeColor("#FFFFFF"),
             PropertyFactory.circleOpacity(0.95f)
         ).withFilter(Expression.not(Expression.has("point_count"))))
         style.addLayer(SymbolLayer("vehicles-label-layer", "vehicles-source").withProperties(
             PropertyFactory.textField(Expression.get("line")),
-            PropertyFactory.textSize(10f),
+            PropertyFactory.textSize(if (lineSelected) 12f else 10f),
             PropertyFactory.textColor("#FFFFFF"),
-            PropertyFactory.textOffset(arrayOf(0f, 1.2f)),
+            PropertyFactory.textHaloColor(if (lineSelected) "#BF360C" else "#0D47A1"),
+            PropertyFactory.textHaloWidth(if (lineSelected) 1.2f else 0.8f),
+            PropertyFactory.textOffset(arrayOf(0f, 1.4f)),
             PropertyFactory.textIgnorePlacement(true),
             PropertyFactory.textAllowOverlap(true)
         ).withFilter(Expression.not(Expression.has("point_count"))))
@@ -454,4 +504,35 @@ private fun applyStyle(map: MapLibreMap, useSatellite: Boolean, use3D: Boolean, 
         .zoom(targetZoom)
         .tilt(if (use3D) 45.0 else 0.0)
         .build()
+}
+
+private fun minDistanceMetersToRoute(userLat: Double, userLon: Double, routeShapes: List<List<Pair<Double, Double>>>): Double {
+    var min = Double.MAX_VALUE
+    for (shape in routeShapes) {
+        for (i in 0 until shape.size - 1) {
+            val (lat1, lon1) = shape[i]
+            val (lat2, lon2) = shape[i + 1]
+            val d = distancePointToSegmentMeters(userLat, userLon, lat1, lon1, lat2, lon2)
+            if (d < min) min = d
+        }
+    }
+    return if (min == Double.MAX_VALUE) Double.NaN else min
+}
+
+private fun distancePointToSegmentMeters(pLat: Double, pLon: Double, aLat: Double, aLon: Double, bLat: Double, bLon: Double): Double {
+    // approximate projection in meters using equirectangular scaling
+    val latScale = 111320.0
+    val lonScale = 111320.0 * kotlin.math.cos(Math.toRadians((aLat + bLat + pLat) / 3.0))
+    val ax = 0.0; val ay = 0.0
+    val bx = (bLon - aLon) * lonScale
+    val by = (bLat - aLat) * latScale
+    val px = (pLon - aLon) * lonScale
+    val py = (pLat - aLat) * latScale
+    val ab2 = bx * bx + by * by
+    val t = if (ab2 <= 0.0) 0.0 else ((px * bx + py * by) / ab2).coerceIn(0.0, 1.0)
+    val cx = ax + t * bx
+    val cy = ay + t * by
+    val dx = px - cx
+    val dy = py - cy
+    return kotlin.math.sqrt(dx * dx + dy * dy)
 }

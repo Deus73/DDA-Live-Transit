@@ -46,6 +46,8 @@ data class LiveMapUiState(
     val useSatellite: Boolean = false,
     val use3D: Boolean = false,
     val locationEnabled: Boolean = false,
+    val routeFocusNonce: Int = 0,
+    val userRouteDistanceMeters: Double? = null,
 )
 
 @HiltViewModel
@@ -218,9 +220,18 @@ class LiveMapViewModel @Inject constructor(
     }
 
     fun setLineFilter(filter: String?) {
-        _uiState.value = _uiState.value.copy(lineFilter = filter)
-        loadStaticOverlay(filter)
+        val normalized = filter?.trim()?.takeIf { it.isNotBlank() }
+        _uiState.value = _uiState.value.copy(
+            lineFilter = normalized,
+            routeFocusNonce = if (normalized != null) _uiState.value.routeFocusNonce + 1 else _uiState.value.routeFocusNonce,
+            userRouteDistanceMeters = null,
+        )
+        loadStaticOverlay(normalized)
         refresh()
+    }
+
+    fun reportUserRouteDistance(distanceMeters: Double?) {
+        _uiState.value = _uiState.value.copy(userRouteDistanceMeters = distanceMeters)
     }
 
     fun toggleSatellite() { _uiState.value = _uiState.value.copy(useSatellite = !_uiState.value.useSatellite) }
