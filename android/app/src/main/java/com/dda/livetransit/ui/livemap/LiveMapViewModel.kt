@@ -197,19 +197,26 @@ class LiveMapViewModel @Inject constructor(
                 _uiState.value = _uiState.value.copy(loading = true, error = null)
 
                 val backend = currentSettings.backendBaseUrl.trim().trimEnd('/').ifBlank { BuildConfig.BACKEND_BASE_URL.trim().trimEnd('/') }
-                val ovapiVehicles = repository.fetchVehicles(BuildConfig.OVAPI_VEHICLE_POSITIONS_URL, "OVapi-NL")
-                val delijnVehicles = if (backend.isNotBlank()) repository.fetchVehicles("$backend/api/v1/feeds/delijn/vehicle-positions", "DeLijn") else null
                 val ovapiAlerts = repository.fetchAlerts(BuildConfig.OVAPI_ALERTS_URL, "OVapi-NL")
                 val delijnAlerts = if (backend.isNotBlank()) repository.fetchAlerts("$backend/api/v1/feeds/delijn/alerts", "DeLijn") else emptyList()
 
-                val results = listOfNotNull(ovapiVehicles, delijnVehicles)
+                val backendResult = if (backend.isNotBlank()) runCatching { repository.fetchVehiclesFromBackend(backend) }.getOrNull() else null
+                val useBackend = backendResult != null && (backendResult.first.isNotEmpty() || backendResult.second.any { it.ok })
+                val (vehicleList, statuses) = if (useBackend) {
+                    backendResult!!
+                } else {
+                    val ovapiVehicles = repository.fetchVehicles(BuildConfig.OVAPI_VEHICLE_POSITIONS_URL, "OVapi-NL")
+                    val delijnVehicles = if (backend.isNotBlank()) repository.fetchVehicles("$backend/api/v1/feeds/delijn/vehicle-positions", "DeLijn") else null
+                    val results = listOfNotNull(ovapiVehicles, delijnVehicles)
+                    results.flatMap { it.first } to results.map { it.second }
+                }
+
                 val currentFilter = _uiState.value.lineFilter?.trim()
                 val currentAlarmId = _uiState.value.alarmVehicleId
                 val nowTs = System.currentTimeMillis() / 1000
 
                 val processed = withContext(Dispatchers.Default) {
-                    val allVehicles = dedupeVehicles(results.flatMap { it.first })
-                    val statuses = results.map { it.second }
+                    val allVehicles = dedupeVehicles(vehicleList)
                     val allAlerts = (ovapiAlerts + delijnAlerts).distinctBy { it.id }
                     val inRegion = RegionTransitFilter.filter(allVehicles)
                     val filtered = when {

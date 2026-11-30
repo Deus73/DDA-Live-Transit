@@ -29,7 +29,7 @@ android {
         buildConfigField("String", "OVAPI_GTFS_STATIC_URL", "\"https://gtfs.ovapi.nl/nl/gtfs-nl.zip\"")
         buildConfigField("String", "DELIJN_STATIC_GTFS_URL", "\"https://api.delijn.be/gtfs/static/v3/gtfs_transit.zip\"")
         buildConfigField("String", "DELIJN_BASE_URL", "\"\"")
-        buildConfigField("String", "BACKEND_BASE_URL", "\"\"")
+        buildConfigField("String", "BACKEND_BASE_URL", "\"https://api.transit.dda.network\"")
     }
 
     val keystorePropsFile = rootProject.file("keystore.properties")

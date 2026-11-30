@@ -57,8 +57,8 @@ object AppModule {
     fun provideParser(): GtfsRealtimeParser = GtfsRealtimeParser()
 
     @Provides @Singleton
-    fun provideTransitRepository(api: GtfsRtApi, parser: GtfsRealtimeParser, @ApplicationContext context: Context): TransitRepository =
-        TransitRepository(api, parser, File(context.cacheDir, "feeds"))
+    fun provideTransitRepository(api: GtfsRtApi, parser: GtfsRealtimeParser, client: OkHttpClient, @ApplicationContext context: Context): TransitRepository =
+        TransitRepository(api, parser, File(context.cacheDir, "feeds"), client)
 
     private val MIGRATION_1_2 = object : Migration(1, 2) {
         override fun migrate(db: SupportSQLiteDatabase) {

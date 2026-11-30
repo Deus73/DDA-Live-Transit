@@ -16,7 +16,7 @@ private val Context.settingsDataStore by preferencesDataStore("dda_settings")
 
 data class AppSettings(
     val refreshSeconds: Int = 15,
-    val backendBaseUrl: String = "",
+    val backendBaseUrl: String = "https://api.transit.dda.network",
     val historyRetentionHours: Int = 6,
     val locationEnabled: Boolean = false,
 )
@@ -33,7 +33,7 @@ class SettingsRepository @Inject constructor(
     val settings: Flow<AppSettings> = context.settingsDataStore.data.map { p ->
         AppSettings(
             refreshSeconds = p[refreshKey] ?: 15,
-            backendBaseUrl = p[backendKey] ?: "",
+            backendBaseUrl = p[backendKey]?.ifBlank { "https://api.transit.dda.network" } ?: "https://api.transit.dda.network",
             historyRetentionHours = p[retentionKey] ?: 6,
             locationEnabled = p[locationKey] ?: false,
         )
