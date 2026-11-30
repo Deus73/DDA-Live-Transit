@@ -22,6 +22,7 @@ jobs:
       - name: Update regional GTFS subsets
         env:
           DELIJN_API_KEY: ${{ secrets.DELIJN_API_KEY }}
+          DELIJN_STATIC_API_KEY: ${{ secrets.DELIJN_STATIC_API_KEY }}
         run: python3 scripts/update-regional-gtfs.py
 
       - name: Commit and push if changed

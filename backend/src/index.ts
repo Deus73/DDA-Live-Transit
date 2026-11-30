@@ -13,6 +13,11 @@ function delijnHeaders(): Record<string, string> {
   return key ? { 'Ocp-Apim-Subscription-Key': key, 'Accept': 'application/x-protobuf,application/octet-stream,*/*' } : {};
 }
 
+function delijnStaticHeaders(): Record<string, string> {
+  const key = (process.env.DELIJN_STATIC_API_KEY || process.env.DELIJN_API_KEY)?.trim();
+  return key ? { 'Ocp-Apim-Subscription-Key': key, 'Accept': 'application/zip,application/octet-stream,*/*' } : {};
+}
+
 async function fetchBuffer(url: string, headers: Record<string,string> = {}) {
   const res = await fetch(url, { headers: { 'User-Agent': 'DDA-Live-Transit-Backend/1.0', ...headers } });
   if (!res.ok) throw new Error(`Upstream ${res.status} ${res.statusText}`);
@@ -75,7 +80,7 @@ app.get('/api/v1/feeds/delijn/alerts', async (_req, reply) => {
 app.get('/api/v1/feeds/delijn/static', async (_req, reply) => {
   const url = process.env.DELIJN_STATIC_GTFS_URL?.trim();
   if (!url) return reply.code(503).send({ error: 'DELIJN_STATIC_GTFS_URL not configured' });
-  const { buffer, contentType } = await fetchBuffer(url, delijnHeaders());
+  const { buffer, contentType } = await fetchBuffer(url, delijnStaticHeaders());
   reply.header('Content-Type', contentType).send(buffer);
 });
 

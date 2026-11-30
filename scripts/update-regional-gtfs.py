@@ -554,7 +554,7 @@ def main() -> int:
                 log(start, f"OVapi summary {' '.join(f'{k}={v}' for k,v in sorted(counts.items()))}")
 
             if not args.skip_delijn:
-                delijn_key = os.environ.get("DELIJN_API_KEY", "").strip()
+                delijn_key = (os.environ.get("DELIJN_STATIC_API_KEY", "").strip() or os.environ.get("DELIJN_API_KEY", "").strip())
                 delijn_url = os.environ.get("DELIJN_GTFS_STATIC_URL", "https://api.delijn.be/gtfs/static/v3/gtfs_transit.zip").strip()
                 headers = {"User-Agent": "DDA-Live-Transit-GTFS-Updater/1.0"}
                 if delijn_key:
