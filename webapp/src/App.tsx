@@ -18,16 +18,42 @@ export default function App() {
     if (!divRef.current || mapRef.current) return
     const map = new maplibregl.Map({ container: divRef.current, style: STYLE, center: [3.55, 51.25], zoom: 10 })
     map.addControl(new maplibregl.NavigationControl({ showCompass: true }), 'top-right')
-    map.on('load', () => {
+    map.on('load', async () => {
+      const loadIcon = async (name: string, url: string) => {
+        try { const img = await map.loadImage(url); if (!map.hasImage(name)) map.addImage(name, img.data, { pixelRatio: 2 }); } catch {}
+      }
+      await Promise.all([
+        loadIcon('bus-delijn', '/icons/bus-delijn.png'),
+        loadIcon('bus-zeeland', '/icons/bus-zeeland.png'),
+      ])
       map.addSource('vehicles', { type:'geojson', data: empty(), cluster:true, clusterRadius:40, clusterMaxZoom:14 } as any)
       map.addLayer({ id:'clusters', type:'circle', source:'vehicles', filter:['has','point_count'], paint:{'circle-color':'#6A1B9A','circle-radius':18,'circle-opacity':0.85} })
-      map.addLayer({ id:'cluster-count', type:'symbol', source:'vehicles', filter:['has','point_count'], layout:{'text-field':['get','point_count_abbreviated'],'text-size':12}, paint:{'text-color':'#fff'} })
-      map.addLayer({ id:'unclustered', type:'circle', source:'vehicles', filter:['!', ['has','point_count']], paint:{'circle-color':['case',['==',['get','selected'],true],'#00E676','#1E88E5'],'circle-radius':['case',['==',['get','selected'],true],10,7],'circle-stroke-color':'#fff','circle-stroke-width':2} })
-      map.addLayer({ id:'labels', type:'symbol', source:'vehicles', filter:['!', ['has','point_count']], layout:{'text-field':['get','line'],'text-size':11,'text-offset':[0,1.4],'text-allow-overlap':true}, paint:{'text-color':'#fff','text-halo-color':'#0D47A1','text-halo-width':1} })
+      map.addLayer({ id:'cluster-count', type:'symbol', source:'vehicles', filter:['has','point_count'], layout:{'text-field':['get','point_count_abbreviated'],'text-size':12,'text-font':['Noto Sans Medium']}, paint:{'text-color':'#fff'} })
+      map.addLayer({ id:'unclustered', type:'symbol', source:'vehicles', filter:['!', ['has','point_count']], layout:{
+        'icon-image': ['case', ['==', ['get','operator'], 'DeLijn'], 'bus-delijn', 'bus-zeeland'],
+        'icon-size': ['interpolate', ['linear'], ['zoom'], 8, 0.05, 12, 0.09, 15, 0.13],
+        'icon-rotate': ['coalesce', ['get','bearing'], 0],
+        'icon-rotation-alignment': 'map',
+        'icon-allow-overlap': true,
+        'icon-ignore-placement': true,
+        'text-field': ['get','line'],
+        'text-size': 11,
+        'text-offset': [0, 1.8],
+        'text-anchor': 'top',
+        'text-allow-overlap': false,
+        'text-font': ['Noto Sans Medium'],
+      }, paint:{
+        'text-color': '#fff',
+        'text-halo-color': ['case', ['==', ['get','operator'], 'DeLijn'], '#f5c400', '#1b5e20'],
+        'text-halo-width': 1.5,
+        'icon-opacity': ['case', ['==', ['get','selected'], true], 1, 0.92],
+      } })
       map.on('click', 'unclustered', (e:any) => {
         const f = e.features?.[0]; const id = f?.properties?.id; if (!id) return
         setSelected((prev) => (prev?.id===id ? null : vehiclesRef.current.find(v=>v.id===id) || null))
       })
+      map.on('mouseenter', 'unclustered', () => { map.getCanvas().style.cursor = 'pointer' })
+      map.on('mouseleave', 'unclustered', () => { map.getCanvas().style.cursor = '' })
       map.on('click', 'clusters', (e:any) => {
         const features = map.queryRenderedFeatures(e.point, { layers: ['clusters'] });
         const clusterId = features[0]?.properties?.cluster_id; const src = map.getSource('vehicles') as GeoJSONSource;
@@ -65,7 +91,7 @@ export default function App() {
     const map = mapRef.current; if (!map) return
     const src = map.getSource('vehicles') as GeoJSONSource | undefined
     if (!src) return
-    src.setData({ type:'FeatureCollection', features: filtered.map(v => ({ type:'Feature', geometry:{ type:'Point', coordinates:[v.longitude, v.latitude] }, properties:{ id:v.id, line:v.lineNumber||'?', selected: selected?.id===v.id } })) } as any)
+    src.setData({ type:'FeatureCollection', features: filtered.map(v => ({ type:'Feature', geometry:{ type:'Point', coordinates:[v.longitude, v.latitude] }, properties:{ id:v.id, line:v.lineNumber||'?', selected: selected?.id===v.id, bearing: v.bearing ?? null, operator: v.operator || 'OVapi-NL', positionType: v.positionType || '' } })) } as any)
   }, [filtered, selected])
 
   return <div className="app">
