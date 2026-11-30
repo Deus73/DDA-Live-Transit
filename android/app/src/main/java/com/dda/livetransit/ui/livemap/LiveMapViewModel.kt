@@ -30,6 +30,17 @@ import javax.inject.Inject
 
 data class StaticStop(val name: String, val lat: Double, val lon: Double)
 
+data class NextDeparture(
+    val departureTime: String,
+    val stopName: String,
+    val lat: Double?,
+    val lon: Double?,
+    val headsign: String?,
+    val routeShortName: String?,
+)
+
+private data class Quad<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
+
 data class LiveMapUiState(
     val vehicles: List<TransitVehicle> = emptyList(),
     val alerts: List<TransitAlert> = emptyList(),
@@ -48,6 +59,7 @@ data class LiveMapUiState(
     val locationEnabled: Boolean = false,
     val routeFocusNonce: Int = 0,
     val userRouteDistanceMeters: Double? = null,
+    val nextDepartures: List<NextDeparture> = emptyList(),
 )
 
 @HiltViewModel
@@ -85,7 +97,8 @@ class LiveMapViewModel @Inject constructor(
         viewModelScope.launch {
             runCatching {
                 val filter = lineFilter?.trim()?.takeIf { it.isNotBlank() }
-                val (routeIds, rawStops, rawShapes) = withContext(Dispatchers.IO) {
+                val nowTime = java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss"))
+                val (routeIds, rawStops, rawShapes, nextDeps) = withContext(Dispatchers.IO) {
                     val routeIds = if (filter != null) {
                         val q = filter.lowercase()
                         staticDao.allRoutes().filter { r ->
@@ -94,7 +107,13 @@ class LiveMapViewModel @Inject constructor(
                     } else emptyList()
                     val stops = if (routeIds.isNotEmpty()) staticDao.stopsForRoutes(routeIds) else staticDao.allStopsLimited(3000)
                     val shapes = if (routeIds.isNotEmpty()) staticDao.shapesForRoutes(routeIds) else emptyList()
-                    Triple(routeIds, stops, shapes)
+                    val next = if (routeIds.isNotEmpty()) {
+                        staticDao.nextDeparturesForRoutes(routeIds, nowTime, 8).mapNotNull { r ->
+                            val dep = r.departureTime ?: return@mapNotNull null
+                            NextDeparture(dep.take(5), r.stopName ?: r.stopId, r.stopLat, r.stopLon, r.headsign, r.routeShortName)
+                        }
+                    } else emptyList()
+                    Quad(routeIds, stops, shapes, next)
                 }
                 val (stops, shapes) = withContext(Dispatchers.Default) {
                     val stops = rawStops.mapNotNull { s ->
@@ -111,7 +130,7 @@ class LiveMapViewModel @Inject constructor(
                     } else emptyList()
                     stops to shapes
                 }
-                _uiState.value = _uiState.value.copy(routeShapes = shapes, staticStops = stops)
+                _uiState.value = _uiState.value.copy(routeShapes = shapes, staticStops = stops, nextDepartures = nextDeps)
             }
         }
     }

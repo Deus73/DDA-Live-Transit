@@ -28,9 +28,34 @@ interface StaticDao {
     @Query("SELECT * FROM static_stops WHERE stopId IN (SELECT stopId FROM static_stop_times WHERE tripId IN (SELECT tripId FROM static_trips WHERE routeId IN (:routeIds)))") suspend fun stopsForRoutes(routeIds: List<String>): List<StopEntity>
     @Query("SELECT * FROM static_shapes WHERE shapeId IN (SELECT shapeId FROM static_trips WHERE routeId IN (:routeIds)) ORDER BY shapeId, sequence") suspend fun shapesForRoutes(routeIds: List<String>): List<ShapePointEntity>
 
+    @Query("""
+        SELECT st.departureTime AS departureTime, st.stopId AS stopId, s.name AS stopName, s.lat AS stopLat, s.lon AS stopLon,
+               t.headsign AS headsign, t.tripId AS tripId, r.shortName AS routeShortName, r.longName AS routeLongName
+        FROM static_stop_times st
+        JOIN static_trips t ON st.tripId = t.tripId
+        JOIN static_stops s ON st.stopId = s.stopId
+        JOIN static_routes r ON t.routeId = r.routeId
+        WHERE t.routeId IN (:routeIds) AND st.stopSequence = 1 AND st.departureTime >= :afterTime
+        ORDER BY st.departureTime
+        LIMIT :limit
+    """)
+    suspend fun nextDeparturesForRoutes(routeIds: List<String>, afterTime: String, limit: Int = 5): List<NextDepartureRow>
+
     @Transaction
     suspend fun replaceSource(source:String, routes:List<RouteEntity>, stops:List<StopEntity>, trips:List<TripEntity>, shapes:List<ShapePointEntity>, stopTimes:List<StopTimeEntity>) {
         clearStopTimes(source); clearShapes(source); clearTrips(source); clearStops(source); clearRoutes(source)
         insertRoutes(routes); insertStops(stops); insertTrips(trips); insertShapes(shapes); insertStopTimes(stopTimes)
     }
 }
+
+data class NextDepartureRow(
+    val departureTime: String?,
+    val stopId: String,
+    val stopName: String?,
+    val stopLat: Double?,
+    val stopLon: Double?,
+    val headsign: String?,
+    val tripId: String,
+    val routeShortName: String?,
+    val routeLongName: String?,
+)

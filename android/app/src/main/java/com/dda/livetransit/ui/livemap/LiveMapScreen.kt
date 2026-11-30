@@ -30,6 +30,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -120,6 +121,8 @@ fun LiveMapScreen(
         }
     }
     val selected = state.vehicles.firstOrNull { it.id == state.selectedVehicleId }
+    var selectedNextDeparture by remember { mutableStateOf<NextDeparture?>(null) }
+    LaunchedEffect(state.lineFilter) { selectedNextDeparture = null }
 
     Box(modifier.fillMaxSize()) {
         TransitMap(
@@ -133,8 +136,11 @@ fun LiveMapScreen(
             locationEnabled = state.locationEnabled,
             lineFilter = state.lineFilter,
             routeFocusNonce = state.routeFocusNonce,
-            onSelect = viewModel::selectVehicle,
+            nextDepartures = state.nextDepartures,
+            selectedNextDepartureId = selectedNextDeparture?.departureTime?.let { t -> "${t}_${selectedNextDeparture?.stopName}" },
+            onSelect = { viewModel.selectVehicle(it); selectedNextDeparture = null },
             onUserRouteDistance = viewModel::reportUserRouteDistance,
+            onSelectNextDeparture = { selectedNextDeparture = it },
         )
 
         Card(
@@ -193,6 +199,19 @@ fun LiveMapScreen(
                 onToggleAlarm = viewModel::toggleAlarmForSelected,
                 modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp)
             )
+        } else selectedNextDeparture?.let { nd ->
+            Card(
+                modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp).fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.97f))
+            ) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("🚌 Eerstvolgende rit", style = MaterialTheme.typography.titleSmall)
+                    Text("Vertrekt: ${nd.departureTime}", style = MaterialTheme.typography.bodyMedium)
+                    Text("Vanaf: ${nd.stopName}", style = MaterialTheme.typography.bodySmall)
+                    nd.headsign?.takeIf { it.isNotBlank() }?.let { Text("Richting: $it", style = MaterialTheme.typography.bodySmall) }
+                    nd.routeShortName?.let { Text("Lijn: $it", style = MaterialTheme.typography.bodySmall) }
+                }
+            }
         }
     }
 }
@@ -207,6 +226,14 @@ private fun StatusCard(state: LiveMapUiState) {
                 val fmt = SimpleDateFormat("HH:mm:ss", Locale.getDefault())
                 val age = (System.currentTimeMillis() / 1000) - ts
                 Text(stringResource(R.string.update_at, fmt.format(Date(ts * 1000)), if (age > 90) stringResource(R.string.outdated) else ""), style = MaterialTheme.typography.bodySmall, color = if (age > 90) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+            }
+            if (!state.lineFilter.isNullOrBlank() && state.vehicles.isEmpty() && !state.loading) {
+                val next = state.nextDepartures.firstOrNull()
+                if (next != null) {
+                    Text("🚌 Geen bus actief op lijn ${state.lineFilter}. Eerstvolgende: ${next.departureTime} vanaf ${next.stopName}${next.headsign?.takeIf { it.isNotBlank() }?.let { " → $it" } ?: ""}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                } else {
+                    Text("Geen actieve bussen gevonden voor lijn ${state.lineFilter}. Geen geplande rit gevonden in statische data.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                }
             }
             if (state.feedStatuses.isNotEmpty() && state.feedStatuses.none { it.ok } && !state.loading) {
                 Text(stringResource(R.string.offline_data), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
@@ -263,8 +290,11 @@ private fun TransitMap(
     locationEnabled: Boolean,
     lineFilter: String?,
     routeFocusNonce: Int,
+    nextDepartures: List<NextDeparture>,
+    selectedNextDepartureId: String?,
     onSelect: (String?) -> Unit,
     onUserRouteDistance: (Double?) -> Unit,
+    onSelectNextDeparture: (NextDeparture?) -> Unit,
 ) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -273,6 +303,9 @@ private fun TransitMap(
     var zoomedToUser by remember { mutableStateOf(false) }
     var lastFocusedNonce by remember { mutableStateOf(-1) }
     var userLocation by remember { mutableStateOf<Pair<Double, Double>?>(null) }
+    val latestNextDepartures by rememberUpdatedState(nextDepartures)
+    val latestOnSelectNextDeparture by rememberUpdatedState(onSelectNextDeparture)
+    val latestOnSelect by rememberUpdatedState(onSelect)
 
     val mapView = remember {
         MapLibre.getInstance(context)
@@ -280,6 +313,15 @@ private fun TransitMap(
             getMapAsync { map ->
                 map.addOnMapClickListener { point ->
                     val screen = map.projection.toScreenLocation(point)
+                    val ndHits = map.queryRenderedFeatures(screen, "next-departures-circle-layer", "next-departures-symbol-layer")
+                    val ndHit = ndHits.firstOrNull()
+                    if (ndHit != null) {
+                        val ndid = ndHit.getStringProperty("ndid")
+                        val nd = latestNextDepartures.firstOrNull { idxNd -> "${latestNextDepartures.indexOf(idxNd)}_${idxNd.departureTime}_${idxNd.stopName}" == ndid }
+                        latestOnSelectNextDeparture(nd)
+                        latestOnSelect(null)
+                        return@addOnMapClickListener true
+                    }
                     val vehicleHits = map.queryRenderedFeatures(screen, "vehicles-unclustered-layer", "vehicles-cluster-layer")
                     val hit = vehicleHits.firstOrNull()
                     if (hit != null) {
@@ -291,10 +333,12 @@ private fun TransitMap(
                             val target = if (geom != null) LatLng(geom.latitude(), geom.longitude()) else point
                             map.animateCamera(CameraUpdateFactory.newLatLngZoom(target, nextZoom))
                         } else {
-                            onSelect(hit.getStringProperty("id"))
+                            latestOnSelectNextDeparture(null)
+                            latestOnSelect(hit.getStringProperty("id"))
                         }
                     } else {
-                        onSelect(null)
+                        latestOnSelectNextDeparture(null)
+                        latestOnSelect(null)
                     }
                     true
                 }
@@ -393,6 +437,24 @@ private fun TransitMap(
         }
     }
 
+    LaunchedEffect(nextDepartures, styleReady, mapLibreMap) {
+        val map = mapLibreMap ?: return@LaunchedEffect
+        if (!styleReady) return@LaunchedEffect
+        val style = map.style ?: return@LaunchedEffect
+        val features = nextDepartures.mapIndexedNotNull { idx, nd ->
+            val lat = nd.lat ?: return@mapIndexedNotNull null
+            val lon = nd.lon ?: return@mapIndexedNotNull null
+            Feature.fromGeometry(Point.fromLngLat(lon, lat)).apply {
+                addStringProperty("ndid", "${idx}_${nd.departureTime}_${nd.stopName}")
+                addStringProperty("time", nd.departureTime)
+                addStringProperty("stop", nd.stopName)
+                addStringProperty("headsign", nd.headsign ?: "")
+                addStringProperty("route", nd.routeShortName ?: "")
+            }
+        }
+        style.getSourceAs<GeoJsonSource>("next-departures-source")?.setGeoJson(FeatureCollection.fromFeatures(features))
+    }
+
     DisposableEffect(locationEnabled, styleReady, mapLibreMap) {
         val map = mapLibreMap
         val fine = androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
@@ -489,10 +551,12 @@ private fun applyStyle(map: MapLibreMap, useSatellite: Boolean, use3D: Boolean, 
             GeoJsonOptions().withCluster(true).withClusterRadius(40).withClusterMaxZoom(14)
         )
         val userLocation = GeoJsonSource("user-location-source", FeatureCollection.fromFeatures(emptyArray<Feature>()))
+        val nextDepartures = GeoJsonSource("next-departures-source", FeatureCollection.fromFeatures(emptyArray<Feature>()))
         style.addSource(routes)
         style.addSource(stops)
         style.addSource(vehicles)
         style.addSource(userLocation)
+        style.addSource(nextDepartures)
 
         style.addLayer(LineLayer("routes-layer", "routes-source").withProperties(
             PropertyFactory.lineColor("#1976D2"),
@@ -542,6 +606,24 @@ private fun applyStyle(map: MapLibreMap, useSatellite: Boolean, use3D: Boolean, 
             PropertyFactory.textIgnorePlacement(true),
             PropertyFactory.textAllowOverlap(true)
         ).withFilter(Expression.not(Expression.has("point_count"))))
+
+        style.addLayer(CircleLayer("next-departures-circle-layer", "next-departures-source").withProperties(
+            PropertyFactory.circleColor("#FF9800"),
+            PropertyFactory.circleRadius(12f),
+            PropertyFactory.circleOpacity(0.95f),
+            PropertyFactory.circleStrokeColor("#FFFFFF"),
+            PropertyFactory.circleStrokeWidth(2f)
+        ))
+        style.addLayer(SymbolLayer("next-departures-symbol-layer", "next-departures-source").withProperties(
+            PropertyFactory.textField(Expression.concat(Expression.literal("🚌 "), Expression.get("time"))),
+            PropertyFactory.textSize(11f),
+            PropertyFactory.textColor("#FFFFFF"),
+            PropertyFactory.textHaloColor("#E65100"),
+            PropertyFactory.textHaloWidth(1.0f),
+            PropertyFactory.textOffset(arrayOf(0f, 1.8f)),
+            PropertyFactory.textIgnorePlacement(true),
+            PropertyFactory.textAllowOverlap(true)
+        ))
 
         style.addLayer(CircleLayer("user-location-halo-layer", "user-location-source").withProperties(
             PropertyFactory.circleColor("#2196F3"),
