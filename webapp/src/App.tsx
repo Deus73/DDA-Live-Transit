@@ -31,7 +31,11 @@ export default function App() {
       map.on('click', 'clusters', (e:any) => {
         const features = map.queryRenderedFeatures(e.point, { layers: ['clusters'] });
         const clusterId = features[0]?.properties?.cluster_id; const src = map.getSource('vehicles') as GeoJSONSource;
-        src.getClusterExpansionZoom(clusterId, (err, zoom) => { if (err) return; const geom:any = features[0].geometry; map.easeTo({ center: geom.coordinates, zoom }); });
+        if (clusterId == null) return;
+        src.getClusterExpansionZoom(clusterId).then((zoom) => {
+          const geom: any = features[0].geometry;
+          map.easeTo({ center: geom.coordinates, zoom });
+        }).catch(() => {});
       })
     })
     mapRef.current = map
