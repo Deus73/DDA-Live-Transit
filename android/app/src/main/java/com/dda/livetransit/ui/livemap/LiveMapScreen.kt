@@ -117,6 +117,7 @@ fun LiveMapScreen(
     externalLineFilter: String? = null,
     onExternalLineConsumed: () -> Unit = {},
 ) {
+    val context = LocalContext.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var menuExpanded by remember { mutableStateOf(false) }
     var localizeNonce by remember { mutableStateOf(0) }
