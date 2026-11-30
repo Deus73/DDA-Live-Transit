@@ -209,11 +209,11 @@ fun LiveMapScreen(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.97f))
             ) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("🚌 Eerstvolgende rit", style = MaterialTheme.typography.titleSmall)
-                    Text("Vertrekt: ${ndSel.departureTime}", style = MaterialTheme.typography.bodyMedium)
-                    Text("Vanaf: ${ndSel.stopName}", style = MaterialTheme.typography.bodySmall)
-                    ndSel.headsign?.takeIf { it.isNotBlank() }?.let { Text("Richting: $it", style = MaterialTheme.typography.bodySmall) }
-                    ndSel.routeShortName?.let { Text("Lijn: $it", style = MaterialTheme.typography.bodySmall) }
+                    Text(stringResource(R.string.next_trip_title), style = MaterialTheme.typography.titleSmall)
+                    Text(stringResource(R.string.departs_at, ndSel.departureTime), style = MaterialTheme.typography.bodyMedium)
+                    Text(stringResource(R.string.from_stop, ndSel.stopName), style = MaterialTheme.typography.bodySmall)
+                    ndSel.headsign?.takeIf { it.isNotBlank() }?.let { Text(stringResource(R.string.direction_to, it), style = MaterialTheme.typography.bodySmall) }
+                    ndSel.routeShortName?.let { Text(stringResource(R.string.line_label, it), style = MaterialTheme.typography.bodySmall) }
                 }
             }
         } else if (stopSel != null) {
@@ -222,11 +222,11 @@ fun LiveMapScreen(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.97f))
             ) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("🚏 ${stopSel.name}", style = MaterialTheme.typography.titleSmall)
+                    Text(stringResource(R.string.stop_timetable_title, stopSel.name), style = MaterialTheme.typography.titleSmall)
                     if (state.stopDepartures.isEmpty()) {
-                        Text("Geen komende vertrekken gevonden in statische data.", style = MaterialTheme.typography.bodySmall)
+                        Text(stringResource(R.string.no_upcoming_departures), style = MaterialTheme.typography.bodySmall)
                     } else {
-                        Text("Komende vertrekken", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                        Text(stringResource(R.string.upcoming_departures), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                         state.stopDepartures.take(8).forEach { d ->
                             val head = d.headsign?.takeIf { it.isNotBlank() }?.let { " → $it" } ?: ""
                             val line = d.routeShortName?.let { "Lijn $it" } ?: "Lijn ?"
@@ -253,9 +253,9 @@ private fun StatusCard(state: LiveMapUiState) {
             if (!state.lineFilter.isNullOrBlank() && state.vehicles.isEmpty() && !state.loading) {
                 val next = state.nextDepartures.firstOrNull()
                 if (next != null) {
-                    Text("🚌 Geen bus actief op lijn ${state.lineFilter}. Eerstvolgende: ${next.departureTime} vanaf ${next.stopName}${next.headsign?.takeIf { it.isNotBlank() }?.let { " → $it" } ?: ""}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                    Text(stringResource(R.string.no_bus_active, state.lineFilter ?: "", next.departureTime, next.stopName, next.headsign?.takeIf { it.isNotBlank() }?.let { " → $it" } ?: ""), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                 } else {
-                    Text("Geen actieve bussen gevonden voor lijn ${state.lineFilter}. Geen geplande rit gevonden in statische data.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                    Text(stringResource(R.string.no_bus_no_schedule, state.lineFilter ?: ""), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
                 }
             }
             if (state.feedStatuses.isNotEmpty() && state.feedStatuses.none { it.ok } && !state.loading) {
@@ -263,7 +263,14 @@ private fun StatusCard(state: LiveMapUiState) {
             }
             state.feedStatuses.forEach { s ->
                 Text(if (s.ok) stringResource(R.string.feed_status_ok, s.source, s.vehicleCount) else stringResource(R.string.feed_status_err, s.source), style = MaterialTheme.typography.bodySmall)
-                s.lastError?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, maxLines = 1) }
+                s.lastError?.let { err ->
+                    val msg = when {
+                        err.contains("429") -> stringResource(R.string.rate_limited)
+                        err.contains("401") || err.contains("403") -> stringResource(R.string.access_denied)
+                        else -> err
+                    }
+                    Text(msg, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, maxLines = 1)
+                }
             }
             if (state.alerts.isNotEmpty()) {
                 Text(stringResource(R.string.alerts_count, state.alerts.size), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
@@ -552,6 +559,8 @@ private fun applyLineSelectionStyle(style: Style, lineSelected: Boolean) {
         PropertyFactory.lineWidth(if (lineSelected) 6f else 3f),
         PropertyFactory.lineOpacity(if (lineSelected) 0.95f else 0.8f),
     )
+    val stopsLayer = style.getLayer("stops-layer")
+    stopsLayer?.minZoom = if (lineSelected) 0f else 10f
     style.getLayerAs<CircleLayer>("stops-layer")?.setProperties(
         PropertyFactory.circleColor(if (lineSelected) "#00695C" else "#00897B"),
         PropertyFactory.circleRadius(if (lineSelected) 6f else 5f),
@@ -604,13 +613,15 @@ private fun applyStyle(map: MapLibreMap, useSatellite: Boolean, use3D: Boolean, 
             PropertyFactory.lineWidth(3f),
             PropertyFactory.lineOpacity(0.8f)
         ))
-        style.addLayer(CircleLayer("stops-layer", "stops-source").withProperties(
+        val stopsLayer = CircleLayer("stops-layer", "stops-source").withProperties(
             PropertyFactory.circleColor("#00897B"),
             PropertyFactory.circleRadius(5f),
             PropertyFactory.circleOpacity(0.95f),
             PropertyFactory.circleStrokeColor("#FFFFFF"),
             PropertyFactory.circleStrokeWidth(1.5f)
-        ))
+        )
+        stopsLayer.minZoom = 10f
+        style.addLayer(stopsLayer)
         style.addLayer(CircleLayer("vehicles-cluster-layer", "vehicles-source").withProperties(
             PropertyFactory.circleColor("#6A1B9A"),
             PropertyFactory.circleRadius(18f),

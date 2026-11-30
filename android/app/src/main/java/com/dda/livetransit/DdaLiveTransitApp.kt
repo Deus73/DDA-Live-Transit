@@ -19,5 +19,6 @@ class DdaLiveTransitApp : Application(), Configuration.Provider {
         if (BuildConfig.DEBUG) {
             Timber.plant(Timber.DebugTree())
         }
+        com.dda.livetransit.ui.settings.GtfsSyncWorker.schedule(this)
     }
 }

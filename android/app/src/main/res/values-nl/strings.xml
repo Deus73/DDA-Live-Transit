@@ -77,4 +77,18 @@
     <string name="update_at">Update: %1$s%2$s</string>
     <string name="feed_status_ok">%1$s: ✓ %2$d</string>
     <string name="feed_status_err">%1$s: ✗</string>
+    <string name="no_bus_active">Geen bus actief op lijn %1$s. Eerstvolgende: %2$s vanaf %3$s%4$s</string>
+    <string name="no_bus_no_schedule">Geen actieve bussen gevonden voor lijn %1$s. Geen geplande rit gevonden in statische data.</string>
+    <string name="next_trip_title">🚌 Eerstvolgende rit</string>
+    <string name="departs_at">Vertrekt: %1$s</string>
+    <string name="from_stop">Vanaf: %1$s</string>
+    <string name="direction_to">Richting: %1$s</string>
+    <string name="line_label">Lijn: %1$s</string>
+    <string name="stop_timetable_title">🚏 %1$s</string>
+    <string name="no_upcoming_departures">Geen komende vertrekken gevonden in statische data.</string>
+    <string name="upcoming_departures">Komende vertrekken</string>
+    <string name="departure_row">%1$s  %2$s%3$s</string>
+    <string name="rate_limited">Rate-limited — tijdelijk vertraagd, probeer later</string>
+    <string name="access_denied">Toegang geweigerd — controleer backend/key</string>
+    <string name="sync_needed">Statische data nog niet gesynchroniseerd. Ga naar Instellingen en sync.</string>
 </resources>

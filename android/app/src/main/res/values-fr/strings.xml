@@ -77,4 +77,18 @@
     <string name="update_at">Mise à jour : %1$s%2$s</string>
     <string name="feed_status_ok">%1$s : ✓ %2$d</string>
     <string name="feed_status_err">%1$s : ✗</string>
+    <string name="no_bus_active">Aucun bus actif sur la ligne %1$s. Prochain : %2$s depuis %3$s%4$s</string>
+    <string name="no_bus_no_schedule">Aucun bus actif trouvé pour la ligne %1$s. Aucun trajet planifié dans les données statiques.</string>
+    <string name="next_trip_title">🚌 Prochain trajet</string>
+    <string name="departs_at">Départ : %1$s</string>
+    <string name="from_stop">Depuis : %1$s</string>
+    <string name="direction_to">Direction : %1$s</string>
+    <string name="line_label">Ligne : %1$s</string>
+    <string name="stop_timetable_title">🚏 %1$s</string>
+    <string name="no_upcoming_departures">Aucun départ à venir trouvé dans les données statiques.</string>
+    <string name="upcoming_departures">Départs à venir</string>
+    <string name="departure_row">%1$s  %2$s%3$s</string>
+    <string name="rate_limited">Limite de débit — retard temporaire, réessayez plus tard</string>
+    <string name="access_denied">Accès refusé — vérifiez backend/clé</string>
+    <string name="sync_needed">Données statiques non synchronisées. Allez dans Paramètres et synchronisez.</string>
 </resources>

@@ -77,4 +77,18 @@
     <string name="update_at">Update: %1$s%2$s</string>
     <string name="feed_status_ok">%1$s: ✓ %2$d</string>
     <string name="feed_status_err">%1$s: ✗</string>
+    <string name="no_bus_active">No active bus on line %1$s. Next: %2$s from %3$s%4$s</string>
+    <string name="no_bus_no_schedule">No active buses found for line %1$s. No scheduled trip found in static data.</string>
+    <string name="next_trip_title">🚌 Next trip</string>
+    <string name="departs_at">Departs: %1$s</string>
+    <string name="from_stop">From: %1$s</string>
+    <string name="direction_to">Direction: %1$s</string>
+    <string name="line_label">Line: %1$s</string>
+    <string name="stop_timetable_title">🚏 %1$s</string>
+    <string name="no_upcoming_departures">No upcoming departures found in static data.</string>
+    <string name="upcoming_departures">Upcoming departures</string>
+    <string name="departure_row">%1$s  %2$s%3$s</string>
+    <string name="rate_limited">Rate-limited — temporarily delayed, try later</string>
+    <string name="access_denied">Access denied — check backend/key</string>
+    <string name="sync_needed">Static data not synced yet. Go to Settings and sync.</string>
 </resources>
