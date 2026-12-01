@@ -118,12 +118,10 @@ export default function App() {
         } catch {}
         try {
           if (!stopRoutesRef.current) { const rr = await fetch('/data/stop-routes.json'); stopRoutesRef.current = await rr.json() }
-          if (!routeShapesRef.current) { const rs = await fetch('/data/route-shapes.json'); routeShapesRef.current = await rs.json() }
           const lines: string[] = (stopRoutesRef.current?.[p.id] || []).slice(0, 6)
           const feats:any[] = []
           for (const ln of lines) {
-            const key = Object.keys(routeShapesRef.current||{}).find(k => k.toLowerCase() === String(ln).toLowerCase())
-            const shapes = key ? (routeShapesRef.current[key]||[]) : []
+            const shapes = await getRouteShapesForLine(String(ln))
             shapes.forEach((s:any)=>feats.push({ type:'Feature', geometry:{ type:'LineString', coordinates:s.coords }, properties:{ name:s.name||'' } }))
           }
           const src = mapRef.current?.getSource('route-shapes') as GeoJSONSource | undefined
@@ -148,6 +146,26 @@ export default function App() {
     ;['route-shapes-line'].forEach(id => { if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', vis(showRoutes)) })
   }, [showStops, showRoutes])
 
+  async function getRouteShapesForLine(line: string): Promise<any[]> {
+    const key = line.trim()
+    if (!key) return []
+    if (!routeShapesRef.current) {
+      try { const r = await fetch('/data/route-shapes-index.json'); routeShapesRef.current = await r.json() } catch { routeShapesRef.current = {} }
+    }
+    const idx = routeShapesRef.current || {}
+    const match = Object.keys(idx).find(k => k.toLowerCase() === key.toLowerCase()) || Object.keys(idx).find(k => k.toLowerCase().includes(key.toLowerCase()))
+    if (!match) return []
+    const file = idx[match]
+    const cacheKey = `line:${file}`
+    if ((routeShapesRef.current as any)[cacheKey]) return (routeShapesRef.current as any)[cacheKey]
+    try {
+      const r = await fetch(`/data/route-shapes/${file}.json`)
+      const shapes = await r.json()
+      ;(routeShapesRef.current as any)[cacheKey] = shapes
+      return shapes
+    } catch { return [] }
+  }
+
   useEffect(() => {
     const map = mapRef.current; if (!map) return
     const src = map.getSource('route-shapes') as GeoJSONSource | undefined; if (!src) return
@@ -156,14 +174,8 @@ export default function App() {
     let cancelled = false
     ;(async () => {
       try {
-        if (!routeShapesRef.current) {
-          const r = await fetch('/data/route-shapes.json')
-          routeShapesRef.current = await r.json()
-        }
+        const shapes = await getRouteShapesForLine(line)
         if (cancelled) return
-        const all = routeShapesRef.current || {}
-        const key = Object.keys(all).find(k => k.toLowerCase() === line.toLowerCase()) || Object.keys(all).find(k => k.toLowerCase().includes(line.toLowerCase()))
-        const shapes = key ? all[key] : []
         const feats = shapes.map((s:any) => ({ type:'Feature', geometry:{ type:'LineString', coordinates:s.coords }, properties:{ name:s.name||'' } }))
         src.setData({ type:'FeatureCollection', features: feats } as any)
       } catch { src.setData(empty()) }
