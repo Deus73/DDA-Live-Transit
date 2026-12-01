@@ -28,6 +28,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.os.LocaleListCompat
 import com.dda.livetransit.R
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -51,6 +53,13 @@ fun SettingsScreen(
     ) {
         Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.headlineMedium)
         Text(stringResource(R.string.language_follows_system), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+        val currentLang = AppCompatDelegate.getApplicationLocales().toLanguageTags().ifBlank { java.util.Locale.getDefault().language }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf("nl" to "NL", "en" to "EN", "fr" to "FR", "de" to "DE", "es" to "ES", "pl" to "PL").forEach { (tag, label) ->
+                val selected = currentLang.startsWith(tag)
+                AssistChip(onClick = { AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(tag)) }, label = { Text(if (selected) "$label ✓" else label) })
+            }
+        }
         Text(stringResource(R.string.refresh_interval), style = MaterialTheme.typography.titleSmall)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(5, 10, 15, 30, 60).forEach { sec ->

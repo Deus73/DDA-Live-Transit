@@ -44,6 +44,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import com.dda.livetransit.R
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
@@ -104,8 +106,8 @@ fun ProfileScreen(modifier: Modifier = Modifier) {
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("Mijn profiel", style = MaterialTheme.typography.headlineMedium)
-        Text("Lokaal op dit toestel. Niets wordt geüpload. Geen officiële identificatie.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+        Text(stringResource(R.string.profile_title), style = MaterialTheme.typography.headlineMedium)
+        Text(stringResource(R.string.profile_local_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
 
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f))) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -116,21 +118,21 @@ fun ProfileScreen(modifier: Modifier = Modifier) {
                     contentAlignment = Alignment.Center
                 ) {
                     if (faceBmp != null) Image(faceBmp, "Gezichtsfoto", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                    else Text("Foto", style = MaterialTheme.typography.labelLarge)
+                    else Text(stringResource(R.string.profile_face), style = MaterialTheme.typography.labelLarge)
                 }
-                OutlinedTextField(value = name, onValueChange = { name = it; writeMeta(dir, "name", it) }, label = { Text("Naam") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = docNumber, onValueChange = { docNumber = it; writeMeta(dir, "docNumber", it) }, label = { Text("Documentnummer (optioneel)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = name, onValueChange = { name = it; writeMeta(dir, "name", it) }, label = { Text(stringResource(R.string.profile_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = docNumber, onValueChange = { docNumber = it; writeMeta(dir, "docNumber", it) }, label = { Text(stringResource(R.string.profile_doc_number)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { launchCamera(DocSlot.FACE) }) { Text("Camera") }
-                    OutlinedButton(onClick = { launchPick(DocSlot.FACE) }) { Text("Bestand") }
+                    OutlinedButton(onClick = { launchCamera(DocSlot.FACE) }) { Text(stringResource(R.string.profile_camera)) }
+                    OutlinedButton(onClick = { launchPick(DocSlot.FACE) }) { Text(stringResource(R.string.profile_file)) }
                 }
             }
         }
 
-        Text("Identiteitsdocument (lokaal)", style = MaterialTheme.typography.titleSmall)
+        Text(stringResource(R.string.profile_id_front) + " / " + stringResource(R.string.profile_id_back), style = MaterialTheme.typography.titleSmall)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-            DocCard("Voorkant ID", DocSlot.ID_FRONT, dir, refresh, Modifier.weight(1f), onCamera = { launchCamera(DocSlot.ID_FRONT) }, onPick = { launchPick(DocSlot.ID_FRONT) }, onDelete = { slotFile(DocSlot.ID_FRONT).delete(); refresh++ })
-            DocCard("Achterkant ID", DocSlot.ID_BACK, dir, refresh, Modifier.weight(1f), onCamera = { launchCamera(DocSlot.ID_BACK) }, onPick = { launchPick(DocSlot.ID_BACK) }, onDelete = { slotFile(DocSlot.ID_BACK).delete(); refresh++ })
+            DocCard(stringResource(R.string.profile_id_front), DocSlot.ID_FRONT, dir, refresh, Modifier.weight(1f), onCamera = { launchCamera(DocSlot.ID_FRONT) }, onPick = { launchPick(DocSlot.ID_FRONT) }, onDelete = { slotFile(DocSlot.ID_FRONT).delete(); refresh++ })
+            DocCard(stringResource(R.string.profile_id_back), DocSlot.ID_BACK, dir, refresh, Modifier.weight(1f), onCamera = { launchCamera(DocSlot.ID_BACK) }, onPick = { launchPick(DocSlot.ID_BACK) }, onDelete = { slotFile(DocSlot.ID_BACK).delete(); refresh++ })
         }
 
         GuidelinesCard()
@@ -138,7 +140,7 @@ fun ProfileScreen(modifier: Modifier = Modifier) {
         TextButton(onClick = {
             listOf("face.jpg","id_front.jpg","id_back.jpg","name.txt","docNumber.txt").forEach { File(dir, it).delete() }
             name = ""; docNumber = ""; refresh++
-        }) { Text("Wis profiel lokaal", color = MaterialTheme.colorScheme.error) }
+        }) { Text(stringResource(R.string.profile_clear), color = MaterialTheme.colorScheme.error) }
     }
 }
 
@@ -151,13 +153,13 @@ private fun DocCard(title: String, slot: DocSlot, dir: File, refresh: Int, modif
             Text(title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
             Box(Modifier.fillMaxWidth().height(110.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF10263A)), contentAlignment = Alignment.Center) {
                 if (bmp != null) Image(bmp, title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                else Text("Geen foto", style = MaterialTheme.typography.bodySmall, color = Color(0xFF9FB3C8))
+                else Text(stringResource(R.string.profile_no_photo), style = MaterialTheme.typography.bodySmall, color = Color(0xFF9FB3C8))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                TextButton(onClick = onCamera) { Text("Camera") }
-                TextButton(onClick = onPick) { Text("Bestand") }
+                TextButton(onClick = onCamera) { Text(stringResource(R.string.profile_camera)) }
+                TextButton(onClick = onPick) { Text(stringResource(R.string.profile_file)) }
             }
-            if (bmp != null) TextButton(onClick = onDelete) { Text("Verwijder") }
+            if (bmp != null) TextButton(onClick = onDelete) { Text(stringResource(R.string.profile_delete)) }
         }
     }
 }
@@ -166,13 +168,13 @@ private fun DocCard(title: String, slot: DocSlot, dir: File, refresh: Int, modif
 private fun GuidelinesCard() {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.35f))) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Richtlijnen duidelijke foto/scan", style = MaterialTheme.typography.titleSmall)
-            Text("Gezichtsfoto", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall)
-            Text("• Kijk recht in de camera, neutrale uitdrukking, mond dicht.\n• Goed, gelijkmatig licht; geen sterke schaduw/tegenlicht.\n• Geen zonnebril, pet of filter; rustige achtergrond.\n• Gezicht volledig in beeld, scherp, niet te dichtbij.", style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(R.string.profile_guidelines), style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(R.string.profile_face), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(R.string.profile_face_tips), style = MaterialTheme.typography.bodySmall)
             Spacer(Modifier.height(2.dp))
-            Text("ID/rijbewijs voor- en achterkant", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall)
-            Text("• Leg op vlakke, donkere ondergrond; geen glans/reflectie.\n• Alle hoeken zichtbaar, tekst scherp leesbaar.\n• Geen vingers over de kaart; geen scheve hoek.\n• Maak voor- en achterkant apart; bewaar alleen lokaal.", style = MaterialTheme.typography.bodySmall)
-            Text("⚠️ Geen chip-kopie. Geen upload. Niet gebruiken als officiële identificatie.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+            Text(stringResource(R.string.profile_id_front) + " / " + stringResource(R.string.profile_id_back), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(R.string.profile_id_tips), style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(R.string.profile_warning), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
         }
     }
 }
