@@ -22,6 +22,7 @@ export default function App() {
   const [selectedStop, setSelectedStop] = useState<any|null>(null)
   const [stopDepartures, setStopDepartures] = useState<any[]>([])
   const didFit = useRef(false)
+  const stopsDataRef = useRef<any[]>([])
 
   useEffect(() => {
     if (!divRef.current || mapRef.current) return
@@ -36,6 +37,7 @@ export default function App() {
         loadIcon('station-major','/icons/station-major.png'), loadIcon('station-minor','/icons/station-minor.png'),
       ])
       addVehicleLayers(map)
+      loadStops()
     })
     mapRef.current = map
     return () => { map.remove(); mapRef.current = null }
@@ -54,7 +56,7 @@ export default function App() {
         loadIcon('train-arriva','/icons/train-arriva.png'), loadIcon('train-generic','/icons/train-generic.png'),
         loadIcon('station-major','/icons/station-major.png'), loadIcon('station-minor','/icons/station-minor.png'),
       ])
-      addVehicleLayers(map); ready = true; syncData(map)
+      addVehicleLayers(map); ready = true; syncData(map); loadStops()
     })
     map.jumpTo({ center, zoom })
   }, [sat])
@@ -64,6 +66,7 @@ export default function App() {
     map.addSource('vehicles', { type:'geojson', data: empty(), cluster:true, clusterRadius:30, clusterMaxZoom:10 } as any)
     map.addSource('nearby-stops', { type:'geojson', data: empty() } as any)
     map.addSource('walk-route', { type:'geojson', data: empty() } as any)
+    map.addSource('stops', { type:'geojson', data: empty() } as any)
     map.addLayer({ id:'clusters', type:'circle', source:'vehicles', filter:['has','point_count'], paint:{'circle-color':'#6A1B9A','circle-radius':20,'circle-opacity':0.85} })
     map.addLayer({ id:'cluster-count', type:'symbol', source:'vehicles', filter:['has','point_count'], layout:{'text-field':['get','point_count_abbreviated'],'text-size':12,'text-font':['Noto Sans Regular']}, paint:{'text-color':'#fff'} })
     map.addLayer({ id:'unclustered', type:'symbol', source:'vehicles', filter:['!', ['has','point_count']], layout:{
@@ -81,12 +84,40 @@ export default function App() {
       'text-field':['get','line'],'text-size':11,'text-offset':[0,1.8],'text-anchor':'top','text-font':['Noto Sans Regular']
     }, paint:{ 'text-color':'#fff','text-halo-color':['case',['==',['get','operator'],'DeLijn'],'#7A5A00','#1B5E20'],'text-halo-width':1.5, 'icon-opacity':['case',['==',['get','selected'],true],1,0.95] } })
     map.addLayer({ id:'walk-route-line', type:'line', source:'walk-route', paint:{ 'line-color':'#1565C0','line-width':5,'line-opacity':0.9,'line-dasharray':[1.5,1.2] } })
+    map.addLayer({ id:'stops-circle', type:'circle', source:'stops', filter:['!=',['get','kind'],'train'], paint:{ 'circle-color':'#FF6D00','circle-radius':['interpolate',['linear'],['zoom'],8,2.5,11,4.5,14,7],'circle-stroke-color':'#fff','circle-stroke-width':1.5,'circle-opacity':0.9 } })
+    map.addLayer({ id:'stations-icon', type:'symbol', source:'stops', filter:['==',['get','kind'],'train'], layout:{ 'icon-image':'station-major','icon-size':['interpolate',['linear'],['zoom'],6,0.08,10,0.14,14,0.22],'icon-allow-overlap':true,'text-field':['get','name'],'text-size':10,'text-offset':[0,1.6],'text-anchor':'top','text-font':['Noto Sans Regular'],'text-optional':true }, paint:{ 'text-color':'#fff','text-halo-color':'#263238','text-halo-width':1.1 } })
     map.addLayer({ id:'nearby-stops-circle', type:'circle', source:'nearby-stops', paint:{ 'circle-color':['case',['==',['get','nearest'],true],'#1565C0','#F57C00'],'circle-radius':['case',['==',['get','nearest'],true],11,8],'circle-stroke-color':'#fff','circle-stroke-width':2 } })
     map.addLayer({ id:'nearby-stops-label', type:'symbol', source:'nearby-stops', layout:{ 'text-field':['concat',['get','marker'],' ',['get','name']],'text-size':11,'text-offset':[0,1.8],'text-anchor':'top','text-font':['Noto Sans Regular'],'text-allow-overlap':true }, paint:{ 'text-color':'#fff','text-halo-color':'#263238','text-halo-width':1.2 } })
     map.on('click','unclustered',(e:any)=>{ const f=e.features?.[0]; const id=f?.properties?.id; if(!id) return; setSelected(p=>p?.id===id?null:vehiclesRef.current.find(v=>v.id===id)||null) })
     map.on('click','clusters',(e:any)=>{ const features=map.queryRenderedFeatures(e.point,{layers:['clusters']}); const clusterId=features[0]?.properties?.cluster_id; const src=map.getSource('vehicles') as GeoJSONSource; if(clusterId==null) return; src.getClusterExpansionZoom(clusterId).then((zoom)=>{ const geom:any=features[0].geometry; map.easeTo({center:geom.coordinates,zoom}); }).catch(()=>{}); })
     map.on('mouseenter','unclustered',()=>{ map.getCanvas().style.cursor='pointer' })
     map.on('mouseleave','unclustered',()=>{ map.getCanvas().style.cursor='' })
+    const onStopClick = async (e:any) => {
+      const f = e.features?.[0]; if (!f) return
+      const p = f.properties || {}
+      const name = p.name || 'Halte'
+      const coords = (f.geometry as any)?.coordinates
+      setSelectedStop({ name, stopId: p.id || '' })
+      setStopDepartures([])
+      if (coords) {
+        try {
+          const r = await fetch(`${API}/api/v1/ovapi/stop-by-location?lat=${coords[1]}&lon=${coords[0]}&name=${encodeURIComponent(name)}`)
+          const j = await r.json()
+          const passes = (j.passes || []).slice(0, 8).map((p:any)=>({ time:(p.expectedDeparture||p.expectedArrival||p.targetDeparture||'').slice(11,16), line:p.lineNumber, destination:p.destination }))
+          if (passes.length) setStopDepartures(passes)
+          else {
+            const dr = await fetch(`${API}/api/v1/drgl/nearby?lat=${coords[1]}&lon=${coords[0]}`)
+            const dj = await dr.json()
+            const sid = dj.stops?.[0]?.stopId
+            if (sid) { const sr = await fetch(`${API}/api/v1/drgl/stop/${encodeURIComponent(sid)}`); const sj = await sr.json(); setStopDepartures((sj.departures||[]).slice(0,8)) }
+          }
+        } catch {}
+      }
+    }
+    map.on('click','stops-circle', onStopClick)
+    map.on('click','stations-icon', onStopClick)
+    map.on('mouseenter','stops-circle',()=>{ map.getCanvas().style.cursor='pointer' })
+    map.on('mouseleave','stops-circle',()=>{ map.getCanvas().style.cursor='' })
   }
 
   const vehiclesRef = useRef<Vehicle[]>([])
@@ -96,7 +127,7 @@ export default function App() {
     const map = mapRef.current; if (!map) return
     const vis = (on:boolean) => on ? 'visible' : 'none'
     ;['clusters','cluster-count','unclustered'].forEach(id => { if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', vis(showRoutes || showStops)) })
-    ;['nearby-stops-circle','nearby-stops-label','walk-route-line'].forEach(id => { if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', vis(showStops)) })
+    ;['stops-circle','stations-icon','nearby-stops-circle','nearby-stops-label','walk-route-line'].forEach(id => { if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', vis(showStops)) })
   }, [showStops, showRoutes])
 
   function syncData(mapArg?: maplibregl.Map) {
@@ -122,6 +153,17 @@ export default function App() {
       const srcs = json.sources ? Object.entries(json.sources).map(([k,v]:any)=>`${k}:${v.count}${v.stale?'~':''}`).join(' ') : ''
       setStatus(`${vs.length} voertuigen • ${new Date().toLocaleTimeString()} ${srcs}`)
     } catch (e:any) { setStatus(`Fout: ${e?.message||e}`) }
+  }
+
+  async function loadStops() {
+    try {
+      const r = await fetch('/data/stops.json')
+      const j = await r.json()
+      stopsDataRef.current = j || []
+      const map = mapRef.current; if (!map) return
+      const src = map.getSource('stops') as GeoJSONSource | undefined
+      if (src) src.setData({ type:'FeatureCollection', features: stopsDataRef.current.map((s:any)=>({ type:'Feature', geometry:{ type:'Point', coordinates:[s.lon,s.lat] }, properties:{ id:s.id, name:s.name, kind:s.kind } })) } as any)
+    } catch {}
   }
 
   async function loadNearby() {
