@@ -52,6 +52,14 @@ data class StopDeparture(
     val isLastOfDay: Boolean = false,
 )
 
+data class NearbyStop(
+    val stop: StaticStop,
+    val distanceMeters: Float,
+    val walkMinutes: Int,
+    val departures: List<StopDeparture> = emptyList(),
+    val walkRoute: List<Pair<Double, Double>> = emptyList(),
+)
+
 private data class Quad<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
 
 data class LiveMapUiState(
@@ -76,6 +84,10 @@ data class LiveMapUiState(
     val selectedStop: StaticStop? = null,
     val stopDepartures: List<StopDeparture> = emptyList(),
     val showVehicleRoutes: Boolean = false,
+    val nearbyStops: List<NearbyStop> = emptyList(),
+    val nearbyLoading: Boolean = false,
+    val nearbyPanelOpen: Boolean = false,
+    val stopRouteShapes: List<List<Pair<Double, Double>>> = emptyList(),
 )
 
 @HiltViewModel
@@ -290,8 +302,8 @@ class LiveMapViewModel @Inject constructor(
     }
 
     fun selectStop(stop: StaticStop?) {
-        if (stop == null) { _uiState.value = _uiState.value.copy(selectedStop = null, stopDepartures = emptyList()); return }
-        _uiState.value = _uiState.value.copy(selectedStop = stop, selectedVehicleId = null, followSelected = false, stopDepartures = emptyList())
+        if (stop == null) { _uiState.value = _uiState.value.copy(selectedStop = null, stopDepartures = emptyList(), stopRouteShapes = emptyList()); return }
+        _uiState.value = _uiState.value.copy(selectedStop = stop, selectedVehicleId = null, followSelected = false, stopDepartures = emptyList(), stopRouteShapes = emptyList())
         viewModelScope.launch {
             val deps = withContext(Dispatchers.IO) {
                 val nowTime = java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss"))
@@ -368,6 +380,20 @@ class LiveMapViewModel @Inject constructor(
                     .take(15)
                 _uiState.value = _uiState.value.copy(stopDepartures = merged)
             }
+
+            // Load route shapes for routes passing through this stop
+            val stopShapes = withContext(Dispatchers.IO) {
+                runCatching {
+                    val routeIds = staticDao.routeIdsForStop(stop.stopId).take(20)
+                    if (routeIds.isEmpty()) emptyList()
+                    else staticDao.shapesForRoutes(routeIds).groupBy { it.shapeId }
+                        .map { (_, pts) -> pts.sortedBy { it.sequence }.map { it.lat to it.lon } }
+                        .filter { it.size >= 2 }.take(30)
+                }.getOrDefault(emptyList())
+            }
+            if (_uiState.value.selectedStop?.stopId == stop.stopId && stopShapes.isNotEmpty()) {
+                _uiState.value = _uiState.value.copy(stopRouteShapes = stopShapes)
+            }
         }
     }
 
@@ -411,6 +437,92 @@ class LiveMapViewModel @Inject constructor(
         val next = !_uiState.value.showVehicleRoutes
         _uiState.value = _uiState.value.copy(showVehicleRoutes = next)
         loadStaticOverlay()
+    }
+
+    fun closeNearbyPanel() {
+        _uiState.value = _uiState.value.copy(nearbyPanelOpen = false, nearbyStops = emptyList())
+    }
+
+    fun openNearbyStops(userLat: Double, userLon: Double) {
+        _uiState.value = _uiState.value.copy(nearbyLoading = true, nearbyPanelOpen = true, selectedStop = null, selectedVehicleId = null, followSelected = false)
+        viewModelScope.launch {
+            val base = currentSettings.backendBaseUrl.trim().trimEnd('/').ifBlank { BuildConfig.BACKEND_BASE_URL.trim().trimEnd('/') }
+            val stops = withContext(Dispatchers.IO) {
+                val all = staticDao.allStops()
+                all.mapNotNull { s ->
+                    val lat = s.lat ?: return@mapNotNull null
+                    val lon = s.lon ?: return@mapNotNull null
+                    val r = FloatArray(1)
+                    android.location.Location.distanceBetween(userLat, userLon, lat, lon, r)
+                    StaticStop(s.stopId, s.name ?: s.stopId, lat, lon) to r[0]
+                }.sortedBy { it.second }.take(6)
+            }
+            val nearest = stops.firstOrNull()
+            val walkRoute = if (nearest != null) withContext(Dispatchers.IO) {
+                repository.fetchWalkingRoute(userLat, userLon, nearest.first.lat, nearest.first.lon)?.geometry ?: emptyList()
+            } else emptyList()
+
+            val enriched = stops.mapIndexed { idx, (stop, dist) ->
+                val walkMin = (dist / 80f).toInt().coerceAtLeast(1) // ~4.8km/h
+                val deps = if (idx < 3) withContext(Dispatchers.IO) { loadDeparturesForStop(stop, base) } else emptyList()
+                NearbyStop(stop = stop, distanceMeters = dist, walkMinutes = walkMin, departures = deps, walkRoute = if (idx == 0) walkRoute else emptyList())
+            }
+            if (_uiState.value.nearbyPanelOpen) {
+                _uiState.value = _uiState.value.copy(nearbyLoading = false, nearbyStops = enriched)
+            }
+        }
+    }
+
+    private suspend fun loadDeparturesForStop(stop: StaticStop, base: String): List<StopDeparture> {
+        val deps = withContext(Dispatchers.IO) {
+            val nowTime = java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss"))
+            val rows = staticDao.departuresForStop(stop.stopId, nowTime, 40).toMutableList()
+            val today = java.time.LocalDate.now()
+            val tomorrow = today.plusDays(1)
+            val ymd = today.format(java.time.format.DateTimeFormatter.BASIC_ISO_DATE)
+            val dow = today.dayOfWeek.value
+            val ymdTomorrow = tomorrow.format(java.time.format.DateTimeFormatter.BASIC_ISO_DATE)
+            val dowTomorrow = tomorrow.dayOfWeek.value
+            if (nowTime >= "18:00:00") {
+                rows += staticDao.departuresForStop(stop.stopId, "00:00:00", 40).filter { (it.departureTime ?: "99") < "06:00:00" }
+            }
+            val serviceIds = rows.mapNotNull { it.serviceId }.distinct()
+            val cal = if (serviceIds.isNotEmpty()) staticDao.calendarForServices(serviceIds).groupBy { it.serviceId } else emptyMap()
+            val calDatesToday = if (serviceIds.isNotEmpty()) staticDao.calendarDatesForServices(serviceIds, ymd).groupBy { it.serviceId } else emptyMap()
+            val calDatesTomorrow = if (serviceIds.isNotEmpty()) staticDao.calendarDatesForServices(serviceIds, ymdTomorrow).groupBy { it.serviceId } else emptyMap()
+            val hasCalendarData = cal.isNotEmpty() || calDatesToday.isNotEmpty() || calDatesTomorrow.isNotEmpty()
+            val mapped = rows.mapNotNull { r ->
+                val dep = r.departureTime ?: return@mapNotNull null
+                val isEarlyMorning = dep < "06:00:00"
+                val useTomorrow = nowTime >= "18:00:00" && isEarlyMorning
+                val active = if (useTomorrow) {
+                    ServiceCalendarFilter.isActiveOn(r.serviceId, ymdTomorrow, dowTomorrow, cal, calDatesTomorrow, hasCalendarData)
+                } else {
+                    ServiceCalendarFilter.isActiveOn(r.serviceId, ymd, dow, cal, calDatesToday, hasCalendarData)
+                }
+                if (!active) return@mapNotNull null
+                val sortKey = if (useTomorrow) 24 * 3600 + dep.substring(0, 2).toInt() * 3600 + dep.substring(3, 5).toInt() * 60 else dep.substring(0, 2).toInt() * 3600 + dep.substring(3, 5).toInt() * 60
+                Triple(sortKey, dep, r)
+            }.sortedBy { it.first }.distinctBy { depKey ->
+                val (_, dep, r) = depKey
+                "${dep.take(5)}|${r.routeShortName}|${r.routeLongName}|${r.headsign}"
+            }.take(15).map { (_, dep, r) ->
+                StopDeparture(com.dda.livetransit.core.transit.filter.ServiceDayHelper.displayTime(dep), r.headsign, r.routeShortName, r.routeLongName)
+            }
+            val lastTwoTimes = runCatching {
+                staticDao.departuresForStop(stop.stopId, "00:00:00", 500)
+                    .mapNotNull { it.departureTime?.take(5) }.distinct().sorted().takeLast(2).toSet()
+            }.getOrDefault(emptySet())
+            val marked = mapped.map { d -> if (d.departureTime.take(5) in lastTwoTimes) d.copy(isLastOfDay = true) else d }
+            val realtime = runCatching { repository.fetchRealtimeStopPasses(base, stop.lat, stop.lon, stop.name) }.getOrDefault(emptyList())
+            if (realtime.isEmpty()) marked else {
+                val rtDeps = realtime.map { p ->
+                    StopDeparture(p.time, p.destination, p.line, p.operator ?: p.mode, p.realtime, p.source, p.time.take(5) in lastTwoTimes)
+                }
+                (rtDeps + marked).distinctBy { "${it.departureTime.take(5)}|${it.routeShortName}|${it.headsign}" }.take(15)
+            }
+        }
+        return deps
     }
 
     private fun dedupeVehicles(vehicles: List<TransitVehicle>): List<TransitVehicle> {

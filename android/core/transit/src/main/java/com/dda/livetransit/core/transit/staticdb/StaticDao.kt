@@ -31,6 +31,7 @@ interface StaticDao {
     @Query("SELECT * FROM static_stops WHERE name LIKE '%' || :q || '%' LIMIT 50") suspend fun searchStops(q:String): List<StopEntity>
     @Query("SELECT * FROM static_stops WHERE stopId IN (SELECT stopId FROM static_stop_times WHERE tripId IN (SELECT tripId FROM static_trips WHERE routeId IN (:routeIds)))") suspend fun stopsForRoutes(routeIds: List<String>): List<StopEntity>
     @Query("SELECT * FROM static_shapes WHERE shapeId IN (SELECT shapeId FROM static_trips WHERE routeId IN (:routeIds)) ORDER BY shapeId, sequence") suspend fun shapesForRoutes(routeIds: List<String>): List<ShapePointEntity>
+    @Query("SELECT DISTINCT t.routeId FROM static_stop_times st JOIN static_trips t ON st.tripId = t.tripId WHERE st.stopId = :stopId") suspend fun routeIdsForStop(stopId: String): List<String>
 
     @Query("""
         SELECT st.departureTime AS departureTime, st.stopId AS stopId, s.name AS stopName, s.lat AS stopLat, s.lon AS stopLon,

@@ -146,6 +146,9 @@ fun LiveMapScreen(
             routeFocusNonce = state.routeFocusNonce,
             nextDepartures = state.nextDepartures,
             localizeNonce = localizeNonce,
+            stopRouteShapes = state.stopRouteShapes,
+            nearbyStops = state.nearbyStops,
+            nearbyPanelOpen = state.nearbyPanelOpen,
             onSelect = { viewModel.selectVehicle(it); selectedNextDeparture = null },
             onUserRouteDistance = viewModel::reportUserRouteDistance,
             onSelectNextDeparture = { selectedNextDeparture = it; if (it != null) viewModel.selectStop(null) },
@@ -200,22 +203,7 @@ fun LiveMapScreen(
                 val fine = androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
                 val coarse = androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.ACCESS_COARSE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
                 val loc = if (fine || coarse) listOf(android.location.LocationManager.GPS_PROVIDER, android.location.LocationManager.NETWORK_PROVIDER, android.location.LocationManager.FUSED_PROVIDER).firstNotNullOfOrNull { p -> runCatching { lm.getLastKnownLocation(p) }.getOrNull() } else null
-                if (loc != null) {
-                    val nearest = state.staticStops.minByOrNull { s ->
-                        val r = FloatArray(1)
-                        android.location.Location.distanceBetween(loc.latitude, loc.longitude, s.lat, s.lon, r)
-                        r[0]
-                    }
-                    if (nearest != null) {
-                        viewModel.selectStop(nearest)
-                        val uri = android.net.Uri.parse("google.navigation:q=${nearest.lat},${nearest.lon}&mode=w")
-                        val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, uri).setPackage("com.google.android.apps.maps")
-                        runCatching { context.startActivity(intent) }.onFailure {
-                            val web = android.net.Uri.parse("https://www.google.com/maps/dir/?api=1&destination=${nearest.lat},${nearest.lon}&travelmode=walking")
-                            runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, web)) }
-                        }
-                    }
-                }
+                if (loc != null) viewModel.openNearbyStops(loc.latitude, loc.longitude)
             }) { Text("🚏", style = MaterialTheme.typography.titleMedium) }
         }
 
@@ -286,6 +274,78 @@ fun LiveMapScreen(
                                     }
                                 }.padding(vertical = 2.dp)
                             )
+                        }
+                    }
+                }
+            }
+        } else if (state.nearbyPanelOpen) {
+            Card(
+                modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp).fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.97f))
+            ) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("🚏 Haltes dichtbij", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                        AssistChip(onClick = { viewModel.closeNearbyPanel() }, label = { Text("Sluit") })
+                    }
+                    if (state.nearbyLoading) {
+                        Text("Zoeken...", style = MaterialTheme.typography.bodySmall)
+                    } else if (state.nearbyStops.isEmpty()) {
+                        Text("Geen haltes gevonden. Sync GTFS-data in Instellingen.", style = MaterialTheme.typography.bodySmall)
+                    } else {
+                        state.nearbyStops.take(4).forEachIndexed { idx, ns ->
+                            val walk = "🚶 ${ns.walkMinutes} min (${ns.distanceMeters.toInt()} m)"
+                            Card(
+                                colors = CardDefaults.cardColors(containerColor = if (idx == 0) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)),
+                                modifier = Modifier.fillMaxWidth().clickable { viewModel.selectStop(ns.stop) }
+                            ) {
+                                Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Text(if (idx == 0) "📍" else "🚩", style = MaterialTheme.typography.titleSmall)
+                                        Column(Modifier.weight(1f)) {
+                                            Text(ns.stop.name, style = MaterialTheme.typography.bodyMedium)
+                                            Text(walk, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                                        }
+                                        if (idx == 0) {
+                                            AssistChip(onClick = {
+                                                val uri = android.net.Uri.parse("google.navigation:q=${ns.stop.lat},${ns.stop.lon}&mode=w")
+                                                val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, uri).setPackage("com.google.android.apps.maps")
+                                                runCatching { context.startActivity(intent) }.onFailure {
+                                                    val web = android.net.Uri.parse("https://www.google.com/maps/dir/?api=1&destination=${ns.stop.lat},${ns.stop.lon}&travelmode=walking")
+                                                    runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, web)) }
+                                                }
+                                            }, label = { Text("Nav") })
+                                        }
+                                    }
+                                    val deps = ns.departures.take(3)
+                                    if (deps.isEmpty()) {
+                                        Text("Geen vertrektijden", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                                    } else {
+                                        deps.forEach { d ->
+                                            val isHuub = (d.routeLongName ?: "").contains("huub", true) || (d.headsign ?: "").contains("huub", true)
+                                            val label = buildString {
+                                                append(d.departureTime.take(5))
+                                                append("  ")
+                                                append(d.routeShortName ?: "?")
+                                                d.headsign?.takeIf { it.isNotBlank() }?.let { append(" → $it") }
+                                                if (d.realtime) append(" • live")
+                                                if (d.isLastOfDay) append(" • laatste rit")
+                                                if (isHuub) append(" • HUUB")
+                                            }
+                                            Text(
+                                                label,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = when {
+                                                    d.isLastOfDay -> androidx.compose.ui.graphics.Color(0xFFD32F2F)
+                                                    isHuub -> androidx.compose.ui.graphics.Color(0xFF6A1B9A)
+                                                    d.realtime -> MaterialTheme.colorScheme.primary
+                                                    else -> MaterialTheme.colorScheme.onSurface
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -380,6 +440,9 @@ private fun TransitMap(
     routeFocusNonce: Int,
     nextDepartures: List<NextDeparture>,
     localizeNonce: Int,
+    stopRouteShapes: List<List<Pair<Double, Double>>>,
+    nearbyStops: List<NearbyStop>,
+    nearbyPanelOpen: Boolean,
     onSelect: (String?) -> Unit,
     onUserRouteDistance: (Double?) -> Unit,
     onSelectNextDeparture: (NextDeparture?) -> Unit,
@@ -397,6 +460,7 @@ private fun TransitMap(
     val latestOnSelect by rememberUpdatedState(onSelect)
     val latestStaticStops by rememberUpdatedState(staticStops)
     val latestOnSelectStop by rememberUpdatedState(onSelectStop)
+    val latestNearbyStops by rememberUpdatedState(nearbyStops)
 
     val mapView = remember {
         MapLibre.getInstance(context)
@@ -408,6 +472,18 @@ private fun TransitMap(
                 map.uiSettings.isRotateGesturesEnabled = true
                 map.addOnMapClickListener { point ->
                     val screen = map.projection.toScreenLocation(point)
+                    val nearbyHits = map.queryRenderedFeatures(screen, "nearby-stops-circle-layer", "nearby-stops-label-layer")
+                    val nearbyHit = nearbyHits.firstOrNull()
+                    if (nearbyHit != null) {
+                        val sid = nearbyHit.getStringProperty("stopId")
+                        val ns = latestNearbyStops.firstOrNull { it.stop.stopId == sid }
+                        if (ns != null) {
+                            latestOnSelectNextDeparture(null)
+                            latestOnSelect(null)
+                            latestOnSelectStop(ns.stop)
+                            return@addOnMapClickListener true
+                        }
+                    }
                     val ndHits = map.queryRenderedFeatures(screen, "next-departures-circle-layer", "next-departures-symbol-layer")
                     val ndHit = ndHits.firstOrNull()
                     if (ndHit != null) {
@@ -522,6 +598,40 @@ private fun TransitMap(
         if (!styleReady) return@LaunchedEffect
         val style = map.style ?: return@LaunchedEffect
         applyLineSelectionStyle(style, !lineFilter.isNullOrBlank())
+    }
+
+    LaunchedEffect(stopRouteShapes, styleReady, mapLibreMap) {
+        val map = mapLibreMap ?: return@LaunchedEffect
+        if (!styleReady) return@LaunchedEffect
+        val style = map.style ?: return@LaunchedEffect
+        val feats = stopRouteShapes.mapNotNull { pts ->
+            if (pts.size < 2) null else Feature.fromGeometry(LineString.fromLngLats(pts.map { (lat, lon) -> Point.fromLngLat(lon, lat) }))
+        }
+        style.getSourceAs<GeoJsonSource>("stop-routes-source")?.setGeoJson(FeatureCollection.fromFeatures(feats))
+    }
+
+    LaunchedEffect(nearbyStops, nearbyPanelOpen, styleReady, mapLibreMap) {
+        val map = mapLibreMap ?: return@LaunchedEffect
+        if (!styleReady) return@LaunchedEffect
+        val style = map.style ?: return@LaunchedEffect
+        val feats = if (nearbyPanelOpen) nearbyStops.mapIndexed { idx, ns ->
+            Feature.fromGeometry(Point.fromLngLat(ns.stop.lon, ns.stop.lat)).apply {
+                addStringProperty("stopId", ns.stop.stopId)
+                addStringProperty("name", ns.stop.name)
+                addStringProperty("walk", "${ns.walkMinutes} min")
+                addStringProperty("marker", if (idx == 0) "🚏" else "🚩")
+                addBooleanProperty("nearest", idx == 0)
+            }
+        } else emptyList()
+        style.getSourceAs<GeoJsonSource>("nearby-stops-source")?.setGeoJson(FeatureCollection.fromFeatures(feats))
+        val route = if (nearbyPanelOpen) nearbyStops.firstOrNull()?.walkRoute.orEmpty() else emptyList()
+        val routeFeat = if (route.size >= 2) arrayOf(Feature.fromGeometry(LineString.fromLngLats(route.map { (lat, lon) -> Point.fromLngLat(lon, lat) }))) else emptyArray()
+        style.getSourceAs<GeoJsonSource>("walk-route-source")?.setGeoJson(FeatureCollection.fromFeatures(routeFeat))
+        if (nearbyPanelOpen && route.size >= 2) {
+            val b = org.maplibre.android.geometry.LatLngBounds.Builder()
+            route.forEach { (lat, lon) -> b.include(LatLng(lat, lon)) }
+            runCatching { map.animateCamera(CameraUpdateFactory.newLatLngBounds(b.build(), 120)) }
+        }
     }
 
     val selectedVehicle = vehicles.firstOrNull { it.id == selectedId }
@@ -681,22 +791,39 @@ private fun applyStyle(map: MapLibreMap, context: android.content.Context, useSa
             style.addImage("station-minor", android.graphics.BitmapFactory.decodeResource(context.resources, R.drawable.station_minor))
         }
         val routes = GeoJsonSource("routes-source", FeatureCollection.fromFeatures(emptyArray<Feature>()))
+        val stopRoutes = GeoJsonSource("stop-routes-source", FeatureCollection.fromFeatures(emptyArray<Feature>()))
+        val walkRoute = GeoJsonSource("walk-route-source", FeatureCollection.fromFeatures(emptyArray<Feature>()))
         val stops = GeoJsonSource("stops-source", FeatureCollection.fromFeatures(emptyArray<Feature>()))
         val vehicles = GeoJsonSource("vehicles-source", FeatureCollection.fromFeatures(emptyArray<Feature>()),
             GeoJsonOptions().withCluster(true).withClusterRadius(30).withClusterMaxZoom(10)
         )
         val userLocation = GeoJsonSource("user-location-source", FeatureCollection.fromFeatures(emptyArray<Feature>()))
         val nextDepartures = GeoJsonSource("next-departures-source", FeatureCollection.fromFeatures(emptyArray<Feature>()))
+        val nearbyStops = GeoJsonSource("nearby-stops-source", FeatureCollection.fromFeatures(emptyArray<Feature>()))
         style.addSource(routes)
+        style.addSource(stopRoutes)
+        style.addSource(walkRoute)
         style.addSource(stops)
         style.addSource(vehicles)
         style.addSource(userLocation)
         style.addSource(nextDepartures)
+        style.addSource(nearbyStops)
 
         style.addLayer(LineLayer("routes-layer", "routes-source").withProperties(
             PropertyFactory.lineColor("#1976D2"),
             PropertyFactory.lineWidth(3f),
             PropertyFactory.lineOpacity(0.8f)
+        ))
+        style.addLayer(LineLayer("stop-routes-layer", "stop-routes-source").withProperties(
+            PropertyFactory.lineColor("#00897B"),
+            PropertyFactory.lineWidth(4f),
+            PropertyFactory.lineOpacity(0.75f)
+        ))
+        style.addLayer(LineLayer("walk-route-layer", "walk-route-source").withProperties(
+            PropertyFactory.lineColor("#1565C0"),
+            PropertyFactory.lineWidth(5f),
+            PropertyFactory.lineOpacity(0.9f),
+            PropertyFactory.lineDasharray(arrayOf(1.5f, 1.2f))
         ))
         val stopsLayer = CircleLayer("stops-layer", "stops-source").withProperties(
             PropertyFactory.circleColor("#FF6D00"),
@@ -771,6 +898,26 @@ private fun applyStyle(map: MapLibreMap, context: android.content.Context, useSa
             PropertyFactory.textHaloColor("#E65100"),
             PropertyFactory.textHaloWidth(1.0f),
             PropertyFactory.textOffset(arrayOf(0f, 1.8f)),
+            PropertyFactory.textIgnorePlacement(true),
+            PropertyFactory.textAllowOverlap(true)
+        ))
+        style.addLayer(CircleLayer("nearby-stops-circle-layer", "nearby-stops-source").withProperties(
+            PropertyFactory.circleColor(Expression.switchCase(
+                Expression.get("nearest"), Expression.literal("#1565C0"),
+                Expression.literal("#F57C00")
+            )),
+            PropertyFactory.circleRadius(Expression.switchCase(Expression.get("nearest"), Expression.literal(12f), Expression.literal(9f))),
+            PropertyFactory.circleOpacity(0.95f),
+            PropertyFactory.circleStrokeColor("#FFFFFF"),
+            PropertyFactory.circleStrokeWidth(2f)
+        ))
+        style.addLayer(SymbolLayer("nearby-stops-label-layer", "nearby-stops-source").withProperties(
+            PropertyFactory.textField(Expression.concat(Expression.get("marker"), Expression.literal(" "), Expression.get("walk"))),
+            PropertyFactory.textSize(11f),
+            PropertyFactory.textColor("#FFFFFF"),
+            PropertyFactory.textHaloColor("#263238"),
+            PropertyFactory.textHaloWidth(1.2f),
+            PropertyFactory.textOffset(arrayOf(0f, 1.9f)),
             PropertyFactory.textIgnorePlacement(true),
             PropertyFactory.textAllowOverlap(true)
         ))

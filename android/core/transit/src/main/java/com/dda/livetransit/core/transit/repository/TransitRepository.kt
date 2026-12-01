@@ -35,6 +35,12 @@ data class RealtimeStopPass(
     val source: String = "realtime",
 )
 
+data class WalkingRoute(
+    val distanceMeters: Double,
+    val durationSeconds: Double,
+    val geometry: List<Pair<Double, Double>>, // lat, lon
+)
+
 class TransitRepository(
     private val api: GtfsRtApi,
     private val parser: GtfsRealtimeParser,
@@ -218,6 +224,29 @@ class TransitRepository(
                 source = "drgl",
             )
         }?.distinctBy { "${it.time}|${it.line}|${it.destination}" }?.take(12).orEmpty()
+    }
+
+    suspend fun fetchWalkingRoute(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double): WalkingRoute? = withContext(Dispatchers.IO) {
+        runCatching {
+            val client = httpClient ?: OkHttpClient()
+            val url = "https://router.project-osrm.org/route/v1/foot/$fromLon,$fromLat;$toLon,$toLat?overview=full&geometries=geojson"
+            val req = Request.Builder().url(url).header("Accept", "application/json").build()
+            val body = client.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) return@withContext null
+                resp.body?.string() ?: return@withContext null
+            }
+            val root = json.parseToJsonElement(body).jsonObject
+            val route = (root["routes"] as? JsonArray)?.firstOrNull()?.jsonObject ?: return@withContext null
+            val distance = route["distance"]?.jsonPrimitive?.doubleOrNull ?: 0.0
+            val duration = route["duration"]?.jsonPrimitive?.doubleOrNull ?: 0.0
+            val coords = (route["geometry"]?.jsonObject?.get("coordinates") as? JsonArray)?.mapNotNull { c ->
+                val arr = c as? JsonArray ?: return@mapNotNull null
+                val lon = arr.getOrNull(0)?.jsonPrimitive?.doubleOrNull ?: return@mapNotNull null
+                val lat = arr.getOrNull(1)?.jsonPrimitive?.doubleOrNull ?: return@mapNotNull null
+                lat to lon
+            } ?: emptyList()
+            WalkingRoute(distance, duration, coords)
+        }.getOrNull()
     }
 
     private fun cacheFile(kind: String, source: String, url: String): File? {
