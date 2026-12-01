@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
@@ -110,6 +111,42 @@ private const val SATELLITE_RASTER_STYLE = """
 }
 """
 
+private const val DARK_RASTER_STYLE = """
+{
+  "version": 8,
+  "name": "Dark",
+  "sources": {
+    "dark": {
+      "type": "raster",
+      "tiles": ["https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png"],
+      "tileSize": 256,
+      "attribution": "© OpenStreetMap contributors © CARTO"
+    }
+  },
+  "layers": [
+    { "id": "dark", "type": "raster", "source": "dark" }
+  ]
+}
+"""
+
+private const val TERRAIN_RASTER_STYLE = """
+{
+  "version": 8,
+  "name": "Terrain",
+  "sources": {
+    "terrain": {
+      "type": "raster",
+      "tiles": ["https://tile.opentopomap.org/{z}/{x}/{y}.png"],
+      "tileSize": 256,
+      "attribution": "© OpenStreetMap contributors © OpenTopoMap"
+    }
+  },
+  "layers": [
+    { "id": "terrain", "type": "raster", "source": "terrain" }
+  ]
+}
+"""
+
 @Composable
 fun LiveMapScreen(
     modifier: Modifier = Modifier,
@@ -121,6 +158,13 @@ fun LiveMapScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var panelLevel by remember { mutableStateOf(0) } // 0=mini,1=small,2=medium,3=full
     var localizeNonce by remember { mutableStateOf(0) }
+    var nowClock by remember { mutableStateOf(java.time.ZonedDateTime.now()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            nowClock = java.time.ZonedDateTime.now()
+            kotlinx.coroutines.delay(1000)
+        }
+    }
     LaunchedEffect(externalLineFilter) {
         if (externalLineFilter != null) {
             viewModel.setLineFilter(externalLineFilter)
@@ -139,7 +183,7 @@ fun LiveMapScreen(
             followSelected = state.followSelected,
             routeShapes = state.routeShapes,
             staticStops = state.staticStops,
-            useSatellite = state.useSatellite,
+            mapMode = state.mapMode,
             use3D = state.use3D,
             locationEnabled = state.locationEnabled,
             lineFilter = state.lineFilter,
@@ -163,6 +207,18 @@ fun LiveMapScreen(
         )
 
         Card(
+            modifier = Modifier.align(Alignment.TopCenter).padding(top = 8.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f))
+        ) {
+            val fmtDate = java.time.format.DateTimeFormatter.ofPattern("EEE d MMM yyyy", java.util.Locale.getDefault())
+            val fmtTime = java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss")
+            Column(Modifier.padding(horizontal = 12.dp, vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(nowClock.format(fmtTime), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                Text(nowClock.format(fmtDate), style = MaterialTheme.typography.labelSmall)
+            }
+        }
+
+        Card(
             modifier = Modifier.align(Alignment.TopStart).padding(6.dp).then(if (panelLevel >= 3) Modifier.fillMaxWidth(0.60f) else Modifier),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.90f))
         ) {
@@ -171,6 +227,12 @@ fun LiveMapScreen(
                     AssistChip(
                         onClick = { panelLevel = (panelLevel + 1) % 4 },
                         label = { Text(if (panelLevel == 0) "DDA" else if (panelLevel == 3) "−" else "+") }
+                    )
+                    Image(
+                        painter = painterResource(R.drawable.dda_logo),
+                        contentDescription = "DDA Logo",
+                        modifier = Modifier.height(24.dp),
+                        contentScale = androidx.compose.ui.layout.ContentScale.Fit
                     )
                     Text(
                         if (panelLevel == 0) "${state.vehicles.size} 🚍" else "DDA Live Transit",
@@ -186,10 +248,12 @@ fun LiveMapScreen(
                 if (panelLevel >= 2) {
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         AssistChip(onClick = { viewModel.setLineFilter(null) }, label = { Text(if (state.lineFilter.isNullOrBlank()) "Alle ✓" else "Alle") })
-                        AssistChip(onClick = { viewModel.toggleSatellite() }, label = { Text(if (state.useSatellite) "Sat ✓" else "Sat") })
+                        AssistChip(onClick = { viewModel.cycleMapMode() }, label = { Text(when (state.mapMode) { "satellite" -> "Sat"; "dark" -> "Dark"; "terrain" -> "Terrein"; else -> "Kaart" }) })
                         AssistChip(onClick = { viewModel.toggle3D() }, label = { Text(if (state.use3D) "3D ✓" else "3D") })
                         AssistChip(onClick = { viewModel.toggleShowVehicleRoutes() }, label = { Text(if (state.showVehicleRoutes) "Routes ✓" else "Routes") })
                     }
+                }
+                if (panelLevel >= 3) {
                     OutlinedTextField(
                         value = state.lineFilter ?: "",
                         onValueChange = { viewModel.setLineFilter(it.ifBlank { null }) },
@@ -197,8 +261,6 @@ fun LiveMapScreen(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
-                }
-                if (panelLevel >= 3) {
                     StatusCard(state)
                     if (!state.lineFilter.isNullOrBlank()) {
                         val dist = state.userRouteDistanceMeters
@@ -476,7 +538,7 @@ private fun TransitMap(
     followSelected: Boolean,
     routeShapes: List<List<Pair<Double, Double>>>,
     staticStops: List<StaticStop>,
-    useSatellite: Boolean,
+    mapMode: String,
     use3D: Boolean,
     locationEnabled: Boolean,
     lineFilter: String?,
@@ -520,6 +582,9 @@ private fun TransitMap(
                 map.uiSettings.isAttributionEnabled = true
                 map.uiSettings.isCompassEnabled = true
                 map.uiSettings.isRotateGesturesEnabled = true
+                map.uiSettings.compassGravity = android.view.Gravity.TOP or android.view.Gravity.END
+                @Suppress("DEPRECATION")
+                map.uiSettings.setCompassMargins(0, 120, 24, 0)
                 map.addOnMapClickListener { point ->
                     val screen = map.projection.toScreenLocation(point)
                     val nearbyHits = map.queryRenderedFeatures(screen, "nearby-stops-circle-layer", "nearby-stops-label-layer")
@@ -599,10 +664,10 @@ private fun TransitMap(
         }
     }
 
-    LaunchedEffect(useSatellite, use3D, mapLibreMap) {
+    LaunchedEffect(mapMode, use3D, mapLibreMap) {
         val map = mapLibreMap ?: return@LaunchedEffect
         styleReady = false
-        applyStyle(map, context, useSatellite, use3D) { styleReady = true }
+        applyStyle(map, context, mapMode, use3D) { styleReady = true }
     }
 
     LaunchedEffect(routeShapes, staticStops, vehicleTrails, styleReady, mapLibreMap) {
@@ -864,9 +929,15 @@ private fun flexContactInfo(tag: String): String = when (tag) {
     else -> "Flexvervoer: check lokale vervoerder"
 }
 
-private fun applyStyle(map: MapLibreMap, context: android.content.Context, useSatellite: Boolean, use3D: Boolean, onReady: () -> Unit) {
+private fun applyStyle(map: MapLibreMap, context: android.content.Context, mapMode: String, use3D: Boolean, onReady: () -> Unit) {
     val currentZoom = map.cameraPosition.zoom
-    map.setStyle(Style.Builder().fromJson(if (useSatellite) SATELLITE_RASTER_STYLE else OSM_RASTER_STYLE)) { style ->
+    val styleJson = when (mapMode) {
+        "satellite" -> SATELLITE_RASTER_STYLE
+        "dark" -> DARK_RASTER_STYLE
+        "terrain" -> TERRAIN_RASTER_STYLE
+        else -> OSM_RASTER_STYLE
+    }
+    map.setStyle(Style.Builder().fromJson(styleJson)) { style ->
         runCatching {
             style.addImage("bus-delijn", android.graphics.BitmapFactory.decodeResource(context.resources, R.drawable.bus_delijn))
             style.addImage("bus-zeeland", android.graphics.BitmapFactory.decodeResource(context.resources, R.drawable.bus_zeeland))

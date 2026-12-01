@@ -7,6 +7,7 @@ import androidx.compose.material.icons.filled.DirectionsBus
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Map
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
@@ -26,6 +27,7 @@ import com.dda.livetransit.R
 import com.dda.livetransit.ui.favorites.FavoritesScreen
 import com.dda.livetransit.ui.history.HistoryScreen
 import com.dda.livetransit.ui.livemap.LiveMapScreen
+import com.dda.livetransit.ui.profile.ProfileScreen
 import com.dda.livetransit.ui.routes.RoutesScreen
 import com.dda.livetransit.ui.screens.SimplePlaceholderScreen
 import com.dda.livetransit.ui.settings.SettingsScreen
@@ -43,9 +45,10 @@ fun DdaApp() {
         stringResource(R.string.tab_favorites),
         stringResource(R.string.tab_history),
         stringResource(R.string.tab_tickets),
+        stringResource(R.string.tab_profile),
         stringResource(R.string.tab_settings),
     )
-    val icons = listOf(Icons.Default.Map, Icons.Default.DirectionsBus, Icons.Default.Place, Icons.Default.Favorite, Icons.Default.History, Icons.Default.ConfirmationNumber, Icons.Default.Settings)
+    val icons = listOf(Icons.Default.Map, Icons.Default.DirectionsBus, Icons.Default.Place, Icons.Default.Favorite, Icons.Default.History, Icons.Default.ConfirmationNumber, Icons.Default.Person, Icons.Default.Settings)
 
     Scaffold(
         bottomBar = {
@@ -68,7 +71,8 @@ fun DdaApp() {
             3 -> FavoritesScreen(modifier = Modifier.padding(padding))
             4 -> HistoryScreen(modifier = Modifier.padding(padding))
             5 -> TicketsScreen(modifier = Modifier.padding(padding))
-            6 -> SettingsScreen(modifier = Modifier.padding(padding))
+            6 -> ProfileScreen(modifier = Modifier.padding(padding))
+            7 -> SettingsScreen(modifier = Modifier.padding(padding))
         }
     }
 }

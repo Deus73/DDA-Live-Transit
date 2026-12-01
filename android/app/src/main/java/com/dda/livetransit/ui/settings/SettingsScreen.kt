@@ -137,6 +137,18 @@ fun SettingsScreen(
         }
         if (updateStatus.isNotBlank()) Text(updateStatus, style = MaterialTheme.typography.bodySmall)
 
+        Text("Geluid", style = MaterialTheme.typography.titleSmall)
+        Button(onClick = {
+            runCatching {
+                val tg = android.media.ToneGenerator(android.media.AudioManager.STREAM_MUSIC, 100)
+                tg.startTone(android.media.ToneGenerator.TONE_PROP_ACK, 150)
+                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                    runCatching { tg.startTone(android.media.ToneGenerator.TONE_PROP_BEEP, 120) }
+                }, 160)
+                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ runCatching { tg.release() } }, 400)
+            }
+        }) { Text("🔔 Instap-piepje") }
+
         Text(stringResource(R.string.data_sources_note), style = MaterialTheme.typography.bodySmall)
         Text(stringResource(R.string.location_privacy_note), style = MaterialTheme.typography.bodySmall)
         val uriHandler = LocalUriHandler.current

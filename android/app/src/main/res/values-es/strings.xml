@@ -1,0 +1,11 @@
+<resources>
+    <string name="app_name">DDA Live Transit v1.0.2</string>
+    <string name="tab_live_map">Mapa en vivo</string>
+    <string name="tab_lines">Líneas</string>
+    <string name="tab_stops">Paradas</string>
+    <string name="tab_favorites">Favoritos</string>
+    <string name="tab_history">Historial</string>
+    <string name="tab_tickets">Billetes</string>
+    <string name="tab_profile">Perfil</string>
+    <string name="tab_settings">Ajustes</string>
+</resources>

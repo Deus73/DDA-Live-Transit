@@ -40,3 +40,20 @@
 
 # Keep BuildConfig
 -keep class com.dda.livetransit.BuildConfig { *; }
+
+# Hardening
+-repackageclasses 'dda'
+-allowaccessmodification
+-optimizationpasses 5
+
+# Strip logging in release
+-assumenosideeffects class android.util.Log {
+    public static *** d(...);
+    public static *** v(...);
+    public static *** i(...);
+}
+-assumenosideeffects class timber.log.Timber {
+    public static *** d(...);
+    public static *** v(...);
+    public static *** i(...);
+}

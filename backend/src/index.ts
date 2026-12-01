@@ -149,10 +149,19 @@ app.get('/api/v1/providers/status', async () => ({
 }));
 
 // JSON aggregation endpoints for webapp / lightweight clients
-app.get('/api/v1/transit/vehicles', async () => {
+app.get('/api/v1/transit/vehicles', async (req, reply) => {
+  const q = req.query as any;
+  const minLat = Number(q.minLat), minLon = Number(q.minLon), maxLat = Number(q.maxLat), maxLon = Number(q.maxLon);
+  const hasBbox = [minLat,minLon,maxLat,maxLon].every(Number.isFinite);
+  const limit = Math.min(Math.max(Number(q.limit) || 5000, 1), 10000);
   const [ovapi, delijn, nmbs] = await Promise.all([getVehicles('ovapi'), getVehicles('delijn'), getVehicles('nmbs')]);
+  let vehicles = [...ovapi.vehicles, ...delijn.vehicles, ...nmbs.vehicles];
+  if (hasBbox) vehicles = vehicles.filter((v:any) => v.latitude >= minLat && v.latitude <= maxLat && v.longitude >= minLon && v.longitude <= maxLon);
+  if (vehicles.length > limit) vehicles = vehicles.slice(0, limit);
+  reply.header('Cache-Control', 'public, max-age=10');
   return {
-    vehicles: [...ovapi.vehicles, ...delijn.vehicles, ...nmbs.vehicles],
+    vehicles,
+    chunk: { limit, bbox: hasBbox ? { minLat,minLon,maxLat,maxLon } : null, total: vehicles.length },
     sources: {
       ovapi: { count: ovapi.vehicles.length, stale: ovapi.stale, error: ovapi.error },
       delijn: { count: delijn.vehicles.length, stale: delijn.stale, error: delijn.error },

@@ -75,7 +75,7 @@ data class LiveMapUiState(
     val lastUpdateEpochSeconds: Long? = null,
     val routeShapes: List<List<Pair<Double, Double>>> = emptyList(),
     val staticStops: List<StaticStop> = emptyList(),
-    val useSatellite: Boolean = false,
+    val mapMode: String = "normal", // normal, satellite, dark, terrain
     val use3D: Boolean = false,
     val locationEnabled: Boolean = false,
     val routeFocusNonce: Int = 0,
@@ -468,7 +468,15 @@ class LiveMapViewModel @Inject constructor(
         _uiState.value = _uiState.value.copy(userRouteDistanceMeters = distanceMeters)
     }
 
-    fun toggleSatellite() { _uiState.value = _uiState.value.copy(useSatellite = !_uiState.value.useSatellite) }
+    fun cycleMapMode() {
+        val next = when (_uiState.value.mapMode) {
+            "normal" -> "satellite"
+            "satellite" -> "dark"
+            "dark" -> "terrain"
+            else -> "normal"
+        }
+        _uiState.value = _uiState.value.copy(mapMode = next)
+    }
     fun toggle3D() { _uiState.value = _uiState.value.copy(use3D = !_uiState.value.use3D) }
     fun toggleShowVehicleRoutes() {
         val next = !_uiState.value.showVehicleRoutes
