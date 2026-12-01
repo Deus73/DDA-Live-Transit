@@ -1,6 +1,7 @@
 package com.dda.livetransit.ui.settings
 
 import android.content.Context
+import android.os.Environment
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.dda.livetransit.BuildConfig
@@ -26,7 +27,38 @@ class SettingsViewModel @Inject constructor(
         viewModelScope, SharingStarted.WhileSubscribed(5000), AppSettings()
     )
 
-    private val _syncStatus = MutableStateFlow("Nog niet gesynchroniseerd")
+    private val gtfsDir: File = resolveGtfsDir()
+
+    private fun resolveGtfsDir(): File {
+        val candidates = listOf(
+            File(Environment.getExternalStorageDirectory(), "DDA-Live-Transit/gtfs"),
+            context.getExternalFilesDir("gtfs"),
+            File(context.filesDir, "gtfs"),
+        ).filterNotNull()
+        for (dir in candidates) {
+            try {
+                if (dir.exists() || dir.mkdirs()) {
+                    val probe = File(dir, ".probe")
+                    if (probe.createNewFile() || probe.exists()) { probe.delete(); return dir }
+                }
+            } catch (_: Exception) {}
+        }
+        return File(context.filesDir, "gtfs").apply { mkdirs() }
+    }
+
+    private fun initialSyncStatus(): String {
+        val files = listOf("gtfs-nl.zip", "delijn-static.zip", "nmbs-static.zip")
+        val dirs = listOf(
+            gtfsDir,
+            File(Environment.getExternalStorageDirectory(), "DDA-Live-Transit/gtfs"),
+            context.getExternalFilesDir("gtfs"),
+            File(context.filesDir, "gtfs"),
+        ).filterNotNull().distinctBy { it.absolutePath }
+        val present = files.filter { name -> dirs.any { File(it, name).exists() } }
+        return if (present.isNotEmpty()) "GTFS-data aanwezig (${present.size}/3). Sync indien nodig." else "Nog niet gesynchroniseerd"
+    }
+
+    private val _syncStatus = MutableStateFlow(initialSyncStatus())
     val syncStatus: StateFlow<String> = _syncStatus.asStateFlow()
     private val _syncProgress = MutableStateFlow<Float?>(null)
     val syncProgress: StateFlow<Float?> = _syncProgress.asStateFlow()
@@ -81,7 +113,7 @@ class SettingsViewModel @Inject constructor(
             try {
                 _syncProgress.value = 0f
                 _syncStatus.value = "Bezig met OVapi (GitHub)..."
-                val ovapiFile = File(context.filesDir, "gtfs/gtfs-nl.zip")
+                val ovapiFile = File(gtfsDir, "gtfs-nl.zip")
                 val ovapiHosted = "https://raw.githubusercontent.com/Deus73/DDA-Live-Transit/master/gtfs-data/ovapi-zeeland.gtfs.zip"
                 val ovapi = staticRepo.syncSource("OVapi-NL", ovapiHosted, ovapiFile, onProgress = { read, total ->
                     _syncProgress.value = if (total > 0) (read.toFloat() / total.toFloat()).coerceIn(0f, 1f) else null
@@ -94,7 +126,7 @@ class SettingsViewModel @Inject constructor(
                 _syncProgress.value = 0f
                 _syncStatus.value = "OVapi klaar (${ovapi.routes.size} routes). Bezig met De Lijn (GitHub)..."
                 val delijnHosted = "https://raw.githubusercontent.com/Deus73/DDA-Live-Transit/master/gtfs-data/delijn-wov-oov.gtfs.zip"
-                val delijnFile = File(context.filesDir, "gtfs/delijn-static.zip")
+                val delijnFile = File(gtfsDir, "delijn-static.zip")
                 val delijn = staticRepo.syncSource("DeLijn", delijnHosted, delijnFile, onProgress = { read, total ->
                     _syncProgress.value = if (total > 0) (read.toFloat() / total.toFloat()).coerceIn(0f, 1f) else null
                     _syncStatus.value = if (total > 0) "De Lijn GitHub: ${read / 1024 / 1024}MB / ${total / 1024 / 1024}MB" else "De Lijn GitHub: ${read / 1024 / 1024}MB"
@@ -106,7 +138,7 @@ class SettingsViewModel @Inject constructor(
                 _syncProgress.value = 0f
                 _syncStatus.value = "De Lijn klaar (${delijn.routes.size} routes). Bezig met NMBS/SNCB..."
                 val nmbsHosted = "https://raw.githubusercontent.com/Deus73/DDA-Live-Transit/master/gtfs-data/nmbs-sncb.gtfs.zip"
-                val nmbsFile = File(context.filesDir, "gtfs/nmbs-static.zip")
+                val nmbsFile = File(gtfsDir, "nmbs-static.zip")
                 val nmbs = staticRepo.syncSource("NMBS-SNCB", nmbsHosted, nmbsFile, onProgress = { read, total ->
                     _syncProgress.value = if (total > 0) (read.toFloat() / total.toFloat()).coerceIn(0f, 1f) else null
                     _syncStatus.value = if (total > 0) "NMBS: ${read / 1024 / 1024}MB / ${total / 1024 / 1024}MB" else "NMBS: ${read / 1024 / 1024}MB"

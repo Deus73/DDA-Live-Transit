@@ -66,8 +66,13 @@ private enum class DocSlot { FACE, ID_FRONT, ID_BACK }
 fun ProfileScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val dir = remember { File(context.filesDir, "profile").apply { mkdirs() } }
-    var name by remember { mutableStateOf(readMeta(dir, "name")) }
-    var docNumber by remember { mutableStateOf(readMeta(dir, "docNumber")) }
+    var naam by remember { mutableStateOf(readMeta(dir, "naam").ifBlank { readMeta(dir, "name") }) }
+    var voornaam by remember { mutableStateOf(readMeta(dir, "voornaam")) }
+    var geboortedatum by remember { mutableStateOf(readMeta(dir, "geboortedatum")) }
+    var woonplaats by remember { mutableStateOf(readMeta(dir, "woonplaats")) }
+    var bloedgroep by remember { mutableStateOf(readMeta(dir, "bloedgroep")) }
+    var medicatie by remember { mutableStateOf(readMeta(dir, "medicatie")) }
+    var contactinfo by remember { mutableStateOf(readMeta(dir, "contactinfo")) }
     var refresh by remember { mutableStateOf(0) }
     var pendingSlot by remember { mutableStateOf<DocSlot?>(null) }
     var pendingCameraFile by remember { mutableStateOf<File?>(null) }
@@ -75,6 +80,7 @@ fun ProfileScreen(modifier: Modifier = Modifier) {
     var editIdMenu by remember { mutableStateOf(false) }
     var fullScreenSlot by remember { mutableStateOf<DocSlot?>(null) }
     var fullScreenFlipped by remember { mutableStateOf(false) }
+    var editingInfo by remember { mutableStateOf(false) }
 
     fun slotFile(slot: DocSlot) = File(dir, when (slot) {
         DocSlot.FACE -> "face.jpg"
@@ -116,17 +122,19 @@ fun ProfileScreen(modifier: Modifier = Modifier) {
     }
 
     if (fullScreenSlot != null) {
-        val targetBack = (fullScreenSlot == DocSlot.ID_BACK) xor fullScreenFlipped
+        val chosenBack = (fullScreenSlot == DocSlot.ID_BACK)
+        androidx.compose.runtime.LaunchedEffect(fullScreenSlot) { if (!fullScreenFlipped) fullScreenFlipped = true }
         val rotation by animateFloatAsState(if (fullScreenFlipped) 180f else 0f, animationSpec = tween(450), label = "flip")
-        val showingBack = if (rotation <= 90f) (fullScreenSlot == DocSlot.ID_BACK) else targetBack
-        val bmp = remember(refresh, showingBack) {
-            slotFile(if (showingBack) DocSlot.ID_BACK else DocSlot.ID_FRONT).takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.absolutePath)?.asImageBitmap() }
-        }
+        // base face (0deg) = opposite of chosen, flipped face (180deg) = chosen; animate in on open
+        val showingBack = if (rotation <= 90f) !chosenBack else chosenBack
+        val frontBmp = remember(refresh) { slotFile(DocSlot.ID_FRONT).takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.absolutePath)?.asImageBitmap() } }
+        val backBmp = remember(refresh) { slotFile(DocSlot.ID_BACK).takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.absolutePath)?.asImageBitmap() } }
+        val bmp = if (showingBack) backBmp else frontBmp
         Dialog(onDismissRequest = { fullScreenSlot = null; fullScreenFlipped = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             Box(Modifier.fillMaxSize().background(Color(0xFF0B1117)).clickable { fullScreenFlipped = !fullScreenFlipped }) {
                 Column(Modifier.fillMaxSize().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text(if (targetBack) stringResource(R.string.profile_id_back) else stringResource(R.string.profile_id_front), color = Color.White, style = MaterialTheme.typography.titleMedium)
+                        Text(if (if (rotation <= 90f) !chosenBack else chosenBack) stringResource(R.string.profile_id_back) else stringResource(R.string.profile_id_front), color = Color.White, style = MaterialTheme.typography.titleMedium)
                         Row {
                             IconButton(onClick = { fullScreenFlipped = !fullScreenFlipped }) { Icon(Icons.Default.Refresh, "Flip", tint = Color.White) }
                             IconButton(onClick = { fullScreenSlot = null; fullScreenFlipped = false }) { Icon(Icons.Default.Close, "Close", tint = Color.White) }
@@ -152,27 +160,42 @@ fun ProfileScreen(modifier: Modifier = Modifier) {
         Text(stringResource(R.string.profile_local_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
 
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f))) {
-            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                val faceFile = slotFile(DocSlot.FACE)
-                val faceBmp = remember(refresh) { faceFile.takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.absolutePath)?.asImageBitmap() } }
-                Box {
-                    Box(
-                        Modifier.size(96.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        if (faceBmp != null) Image(faceBmp, "Gezichtsfoto", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                        else Text(stringResource(R.string.profile_face), style = MaterialTheme.typography.labelLarge)
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = { editingInfo = !editingInfo }) { Text(if (editingInfo) "Klaar" else "Bewerken") }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    val faceFile = slotFile(DocSlot.FACE)
+                    val faceBmp = remember(refresh) { faceFile.takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.absolutePath)?.asImageBitmap() } }
+                    Box {
+                        Box(
+                            Modifier.size(88.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (faceBmp != null) Image(faceBmp, "Gezichtsfoto", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                            else Text(stringResource(R.string.profile_face), style = MaterialTheme.typography.labelSmall)
+                        }
+                        IconButton(onClick = { editFaceMenu = true }, modifier = Modifier.align(Alignment.BottomEnd).size(28.dp).background(MaterialTheme.colorScheme.primary, CircleShape)) {
+                            Icon(Icons.Default.Edit, "Edit", tint = Color.White, modifier = Modifier.size(14.dp))
+                        }
+                        DropdownMenu(expanded = editFaceMenu, onDismissRequest = { editFaceMenu = false }) {
+                            DropdownMenuItem(text = { Text(stringResource(R.string.profile_camera)) }, onClick = { editFaceMenu = false; launchCamera(DocSlot.FACE) })
+                            DropdownMenuItem(text = { Text(stringResource(R.string.profile_file)) }, onClick = { editFaceMenu = false; launchPick(DocSlot.FACE) })
+                        }
                     }
-                    IconButton(onClick = { editFaceMenu = true }, modifier = Modifier.align(Alignment.BottomEnd).size(32.dp).background(MaterialTheme.colorScheme.primary, CircleShape)) {
-                        Icon(Icons.Default.Edit, "Edit", tint = Color.White, modifier = Modifier.size(16.dp))
-                    }
-                    DropdownMenu(expanded = editFaceMenu, onDismissRequest = { editFaceMenu = false }) {
-                        DropdownMenuItem(text = { Text(stringResource(R.string.profile_camera)) }, onClick = { editFaceMenu = false; launchCamera(DocSlot.FACE) })
-                        DropdownMenuItem(text = { Text(stringResource(R.string.profile_file)) }, onClick = { editFaceMenu = false; launchPick(DocSlot.FACE) })
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        @Composable fun Field(label: String, value: String, onValue: (String) -> Unit) {
+                            OutlinedTextField(value = value, onValueChange = { if (editingInfo) onValue(it) }, label = { Text(label) }, singleLine = true, readOnly = !editingInfo, modifier = Modifier.fillMaxWidth())
+                        }
+                        Field("Naam", naam) { v -> naam = v; writeMeta(dir, "naam", v) }
+                        Field("Voornaam", voornaam) { v -> voornaam = v; writeMeta(dir, "voornaam", v) }
+                        Field("Geboortedatum", geboortedatum) { v -> geboortedatum = v; writeMeta(dir, "geboortedatum", v) }
+                        Field("Woonplaats", woonplaats) { v -> woonplaats = v; writeMeta(dir, "woonplaats", v) }
+                        Field("Bloedgroep", bloedgroep) { v -> bloedgroep = v; writeMeta(dir, "bloedgroep", v) }
+                        Field("Medicatie", medicatie) { v -> medicatie = v; writeMeta(dir, "medicatie", v) }
+                        Field("Contactinfo", contactinfo) { v -> contactinfo = v; writeMeta(dir, "contactinfo", v) }
                     }
                 }
-                OutlinedTextField(value = name, onValueChange = { name = it; writeMeta(dir, "name", it) }, label = { Text(stringResource(R.string.profile_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = docNumber, onValueChange = { docNumber = it; writeMeta(dir, "docNumber", it) }, label = { Text(stringResource(R.string.profile_doc_number)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
             }
         }
 
@@ -189,15 +212,9 @@ fun ProfileScreen(modifier: Modifier = Modifier) {
             }
         }
 
-        IdCard(title = stringResource(R.string.profile_id_front), slot = DocSlot.ID_FRONT, dir = dir, refresh = refresh, onClick = { fullScreenSlot = DocSlot.ID_FRONT; fullScreenFlipped = false })
-        IdCard(title = stringResource(R.string.profile_id_back), slot = DocSlot.ID_BACK, dir = dir, refresh = refresh, onClick = { fullScreenSlot = DocSlot.ID_BACK; fullScreenFlipped = false })
+        IdCard(title = stringResource(R.string.profile_id_front), slot = DocSlot.ID_FRONT, dir = dir, refresh = refresh, onClick = { fullScreenFlipped = false; fullScreenSlot = DocSlot.ID_FRONT })
+        IdCard(title = stringResource(R.string.profile_id_back), slot = DocSlot.ID_BACK, dir = dir, refresh = refresh, onClick = { fullScreenFlipped = false; fullScreenSlot = DocSlot.ID_BACK })
 
-        GuidelinesCard()
-
-        TextButton(onClick = {
-            listOf("face.jpg","id_front.jpg","id_back.jpg","name.txt","docNumber.txt").forEach { File(dir, it).delete() }
-            name = ""; docNumber = ""; refresh++
-        }) { Text(stringResource(R.string.profile_clear), color = MaterialTheme.colorScheme.error) }
     }
 }
 
@@ -219,20 +236,6 @@ private fun IdCard(title: String, slot: DocSlot, dir: File, refresh: Int, onClic
     }
 }
 
-@Composable
-private fun GuidelinesCard() {
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.35f))) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(stringResource(R.string.profile_guidelines), style = MaterialTheme.typography.titleSmall)
-            Text(stringResource(R.string.profile_face), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall)
-            Text(stringResource(R.string.profile_face_tips), style = MaterialTheme.typography.bodySmall)
-            Spacer(Modifier.height(2.dp))
-            Text(stringResource(R.string.profile_id_front) + " / " + stringResource(R.string.profile_id_back), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall)
-            Text(stringResource(R.string.profile_id_tips), style = MaterialTheme.typography.bodySmall)
-            Text(stringResource(R.string.profile_warning), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
-        }
-    }
-}
 
 private fun readMeta(dir: File, key: String): String = runCatching { File(dir, "$key.txt").takeIf { it.exists() }?.readText().orEmpty() }.getOrDefault("")
 private fun writeMeta(dir: File, key: String, value: String) { runCatching { File(dir, "$key.txt").writeText(value) } }
