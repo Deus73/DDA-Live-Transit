@@ -62,6 +62,8 @@ export default function App() {
   function addVehicleLayers(map: maplibregl.Map) {
     if (map.getSource('vehicles')) return
     map.addSource('vehicles', { type:'geojson', data: empty(), cluster:true, clusterRadius:30, clusterMaxZoom:10 } as any)
+    map.addSource('nearby-stops', { type:'geojson', data: empty() } as any)
+    map.addSource('walk-route', { type:'geojson', data: empty() } as any)
     map.addLayer({ id:'clusters', type:'circle', source:'vehicles', filter:['has','point_count'], paint:{'circle-color':'#6A1B9A','circle-radius':20,'circle-opacity':0.85} })
     map.addLayer({ id:'cluster-count', type:'symbol', source:'vehicles', filter:['has','point_count'], layout:{'text-field':['get','point_count_abbreviated'],'text-size':12,'text-font':['Noto Sans Regular']}, paint:{'text-color':'#fff'} })
     map.addLayer({ id:'unclustered', type:'symbol', source:'vehicles', filter:['!', ['has','point_count']], layout:{
@@ -78,6 +80,9 @@ export default function App() {
       'icon-rotation-alignment':'map','icon-allow-overlap':true,'icon-ignore-placement':true,
       'text-field':['get','line'],'text-size':11,'text-offset':[0,1.8],'text-anchor':'top','text-font':['Noto Sans Regular']
     }, paint:{ 'text-color':'#fff','text-halo-color':['case',['==',['get','operator'],'DeLijn'],'#7A5A00','#1B5E20'],'text-halo-width':1.5, 'icon-opacity':['case',['==',['get','selected'],true],1,0.95] } })
+    map.addLayer({ id:'walk-route-line', type:'line', source:'walk-route', paint:{ 'line-color':'#1565C0','line-width':5,'line-opacity':0.9,'line-dasharray':[1.5,1.2] } })
+    map.addLayer({ id:'nearby-stops-circle', type:'circle', source:'nearby-stops', paint:{ 'circle-color':['case',['==',['get','nearest'],true],'#1565C0','#F57C00'],'circle-radius':['case',['==',['get','nearest'],true],11,8],'circle-stroke-color':'#fff','circle-stroke-width':2 } })
+    map.addLayer({ id:'nearby-stops-label', type:'symbol', source:'nearby-stops', layout:{ 'text-field':['concat',['get','marker'],' ',['get','name']],'text-size':11,'text-offset':[0,1.8],'text-anchor':'top','text-font':['Noto Sans Regular'],'text-allow-overlap':true }, paint:{ 'text-color':'#fff','text-halo-color':'#263238','text-halo-width':1.2 } })
     map.on('click','unclustered',(e:any)=>{ const f=e.features?.[0]; const id=f?.properties?.id; if(!id) return; setSelected(p=>p?.id===id?null:vehiclesRef.current.find(v=>v.id===id)||null) })
     map.on('click','clusters',(e:any)=>{ const features=map.queryRenderedFeatures(e.point,{layers:['clusters']}); const clusterId=features[0]?.properties?.cluster_id; const src=map.getSource('vehicles') as GeoJSONSource; if(clusterId==null) return; src.getClusterExpansionZoom(clusterId).then((zoom)=>{ const geom:any=features[0].geometry; map.easeTo({center:geom.coordinates,zoom}); }).catch(()=>{}); })
     map.on('mouseenter','unclustered',()=>{ map.getCanvas().style.cursor='pointer' })
@@ -86,6 +91,13 @@ export default function App() {
 
   const vehiclesRef = useRef<Vehicle[]>([])
   useEffect(() => { vehiclesRef.current = vehicles; syncData() }, [vehicles, filter, selected])
+
+  useEffect(() => {
+    const map = mapRef.current; if (!map) return
+    const vis = (on:boolean) => on ? 'visible' : 'none'
+    ;['clusters','cluster-count','unclustered'].forEach(id => { if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', vis(showRoutes || showStops)) })
+    ;['nearby-stops-circle','nearby-stops-label','walk-route-line'].forEach(id => { if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', vis(showStops)) })
+  }, [showStops, showRoutes])
 
   function syncData(mapArg?: maplibregl.Map) {
     const map = mapArg || mapRef.current; if (!map) return
@@ -121,11 +133,30 @@ export default function App() {
         const j = await r.json()
         const stops = (j.stops || []).slice(0, 5)
         if (stops.length === 0) { setStatus('Geen nabijgelegen haltes gevonden'); return }
+        const map = mapRef.current
+        if (map) {
+          const feats = stops.filter((s:any)=>s.lon&&s.lat).map((s:any, idx:number) => ({
+            type:'Feature', geometry:{ type:'Point', coordinates: [s.lon,s.lat] }, properties:{ name:s.name||'Halte', marker: idx===0?'🚏':'🚩', nearest: idx===0 }
+          }))
+          const ns = map.getSource('nearby-stops') as GeoJSONSource | undefined
+          ns?.setData({ type:'FeatureCollection', features: feats } as any)
+        }
         const top = stops[0]
         setSelectedStop(top)
         const depR = await fetch(`${API}/api/v1/drgl/stop/${encodeURIComponent(top.stopId)}`)
         const depJ = await depR.json()
         setStopDepartures((depJ.departures || []).slice(0, 8))
+        // walking route to nearest (OSRM) - use stop coords if present, else geocode-like skip
+        if (map && top.lat && top.lon) {
+          try {
+            const rr = await fetch(`https://router.project-osrm.org/route/v1/foot/${lon},${lat};${top.lon},${top.lat}?overview=full&geometries=geojson`)
+            const rj = await rr.json()
+            const coords = rj?.routes?.[0]?.geometry?.coordinates || []
+            const wr = map.getSource('walk-route') as GeoJSONSource | undefined
+            wr?.setData({ type:'FeatureCollection', features: coords.length>=2 ? [{ type:'Feature', geometry:{ type:'LineString', coordinates: coords }, properties:{} }] : [] } as any)
+            if (coords.length>=2) { const b=new maplibregl.LngLatBounds(); coords.forEach((c:any)=>b.extend(c)); map.fitBounds(b,{padding:80,maxZoom:16,duration:500}) }
+          } catch {}
+        }
         setStatus(`Dichtstbij: ${top.name} • ${top.place || ''}`)
       } catch (e:any) { setStatus(`Nabij fout: ${e?.message||e}`) }
     }, () => setStatus('Locatie geweigerd'))
