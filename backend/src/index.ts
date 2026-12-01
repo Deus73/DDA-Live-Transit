@@ -179,6 +179,36 @@ app.get('/api/v1/gtfs/delijn-wov-oov.zip', async (_req, reply) => {
 const v0Cache = new Map<string, { ts: number; data: any }>();
 const V0_TTL_MS = 30_000;
 
+type OvapiStopArea = { code: string; lat: number; lon: number; name: string; town: string };
+let ovapiStopAreas: OvapiStopArea[] = [];
+try {
+  const fs = await import('node:fs');
+  const p = new URL('../data/ovapi-stopareacodes.json', import.meta.url);
+  const raw = JSON.parse(fs.readFileSync(p, 'utf-8'));
+  ovapiStopAreas = Object.entries(raw).flatMap(([code, v]: any) => {
+    const lat = Number(v?.Latitude), lon = Number(v?.Longitude);
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) return [];
+    if (lat < 50.5 || lat > 53.8 || lon < 3.0 || lon > 7.3) return [];
+    return [{ code: String(code), lat, lon, name: String(v?.TimingPointName||''), town: String(v?.TimingPointTown||'') }];
+  });
+  console.log(`[ovapi-v0] loaded ${ovapiStopAreas.length} stopareas`);
+} catch (e) { console.warn('[ovapi-v0] stoparea index not loaded', e); }
+
+function distM2(lat1:number,lon1:number,lat2:number,lon2:number){ const dx=(lon1-lon2)*70000*Math.cos(((lat1+lat2)/2)*Math.PI/180); const dy=(lat1-lat2)*111320; return dx*dx+dy*dy; }
+function nearestOvapiStopArea(lat:number, lon:number, name?: string){
+  let best: OvapiStopArea | null = null; let bestScore = Infinity;
+  const nl = (name||'').toLowerCase();
+  for (const p of ovapiStopAreas) {
+    const d2 = distM2(lat,lon,p.lat,p.lon);
+    if (d2 > 500*500) continue;
+    let score = d2;
+    const pn = p.name.toLowerCase();
+    if (nl && pn && (pn.includes(nl) || nl.includes(pn))) score -= 120*120;
+    if (score < bestScore) { bestScore = score; best = p; }
+  }
+  return best ? { ...best, distanceMeters: Math.round(Math.sqrt(Math.max(0, distM2(lat,lon,best.lat,best.lon)))) } : null;
+}
+
 function normalizeV0Stop(raw: any, stopAreaCode: string) {
   const passes: any[] = [];
   for (const tp of Object.values(raw?.[stopAreaCode] || {})) {
@@ -248,6 +278,88 @@ app.get('/api/v1/ovapi/line/:code', async (req: any, reply) => {
     if (cached) return { ...cached.data, stale: true, error: e?.message || String(e) };
     return reply.code(502).send({ error: e?.message || String(e) });
   }
+});
+
+app.get('/api/v1/ovapi/nearest', async (req: any, reply) => {
+  const lat = Number(req.query.lat); const lon = Number(req.query.lon); const name = String(req.query.name || '');
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return reply.code(400).send({ error: 'lat/lon required' });
+  const m = nearestOvapiStopArea(lat, lon, name);
+  if (!m) return reply.code(404).send({ error: 'no nearby ovapi stoparea' });
+  return { match: m, generatedAt: new Date().toISOString(), source: 'v0.ovapi.nl stopareacode index' };
+});
+
+app.get('/api/v1/ovapi/stop-by-location', async (req: any, reply) => {
+  const lat = Number(req.query.lat); const lon = Number(req.query.lon); const name = String(req.query.name || '');
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return reply.code(400).send({ error: 'lat/lon required' });
+  const m = nearestOvapiStopArea(lat, lon, name);
+  if (!m) return reply.code(404).send({ error: 'no nearby ovapi stoparea' });
+  const cached = v0Cache.get(m.code);
+  if (cached && Date.now() - cached.ts < V0_TTL_MS) return { ...cached.data, matchedStopArea: m };
+  try {
+    const url = `http://v0.ovapi.nl/stopareacode/${encodeURIComponent(m.code)}`;
+    const { buffer } = await fetchBuffer(url, { 'Accept': 'application/json' });
+    const raw = JSON.parse(buffer.toString('utf-8'));
+    const data = normalizeV0Stop(raw, m.code);
+    v0Cache.set(m.code, { ts: Date.now(), data });
+    return { ...data, matchedStopArea: m };
+  } catch (e: any) {
+    if (cached) return { ...cached.data, stale: true, error: e?.message || String(e), matchedStopArea: m };
+    return reply.code(502).send({ error: e?.message || String(e), matchedStopArea: m });
+  }
+});
+
+// drgl.nl adapter (HTML->JSON), cached
+const drglCache = new Map<string, { ts: number; data: any }>();
+const DRGL_TTL_MS = 30_000;
+function stripTags(s:string){ return s.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim(); }
+function decodeHtml(s:string){ return s.replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/&ndash;|&mdash;/g,'-').replace(/&lt;/g,'<').replace(/&gt;/g,'>'); }
+async function drglFetch(path: string){
+  const key = path;
+  const c = drglCache.get(key);
+  if (c && Date.now()-c.ts < DRGL_TTL_MS) return c.data;
+  const { buffer } = await fetchBuffer(`https://drgl.nl${path}`, { 'Accept': 'text/html' });
+  const html = buffer.toString('utf-8');
+  drglCache.set(key, { ts: Date.now(), data: html });
+  return html;
+}
+function parseDrglStops(html:string){
+  const items:any[]=[];
+  const re = /<a href="(\/stop\/[^"]+)"[\s\S]*?<span class="tt-main-stoparea-title">([\s\S]*?)<\/span>[\s\S]*?<b>([\s\S]*?)<\/b>\s*([\s\S]*?)<\/div>/g;
+  let m; while((m=re.exec(html))){
+    items.push({ stopPath: decodeHtml(m[1]), stopId: decodeHtml(m[1]).split('/').pop(), name: decodeHtml(stripTags(m[2])), type: decodeHtml(stripTags(m[3])), place: decodeHtml(stripTags(m[4])) });
+  }
+  return items;
+}
+function parseDrglDepartures(html:string){
+  const title = (html.match(/<p class="ttstoparea-title">([\s\S]*?)<\/p>/)||[])[1];
+  const items:any[]=[];
+  const re = /<a href="(\/journey\/[^"]+)"[\s\S]*?ott-departure-time[^>]*>([\s\S]*?)<\/div>[\s\S]*?ott-linecode[^>]*>([\s\S]*?)<\/div>[\s\S]*?ott-destination">([\s\S]*?)<\/div>[\s\S]*?ott-productcategory">([\s\S]*?)<\/div>/g;
+  let m; while((m=re.exec(html))){
+    const cat = decodeHtml(stripTags(m[5]));
+    const parts = cat.split('•').map(s=>s.trim());
+    items.push({ journeyPath: decodeHtml(m[1]), time: decodeHtml(stripTags(m[2])), line: decodeHtml(stripTags(m[3])), destination: decodeHtml(stripTags(m[4])), category: cat, mode: parts[0]||undefined, operator: parts[1]||undefined });
+  }
+  return { title: title?decodeHtml(stripTags(title)):undefined, departures: items };
+}
+
+app.get('/api/v1/drgl/search', async (req:any, reply) => {
+  const q = String(req.query.q||req.query.query||'').trim();
+  if (!q) return { query:q, stops:[], source:'drgl.nl' };
+  try { const html = await drglFetch(`/searchengine?query=${encodeURIComponent(q)}`); return { query:q, stops: parseDrglStops(html), generatedAt:new Date().toISOString(), source:'drgl.nl' }; }
+  catch(e:any){ return reply.code(502).send({ error:e?.message||String(e) }); }
+});
+app.get('/api/v1/drgl/nearby', async (req:any, reply) => {
+  const lat = Number(req.query.lat); const lon = Number(req.query.lon);
+  if (!Number.isFinite(lat)||!Number.isFinite(lon)) return reply.code(400).send({ error:'lat/lon required' });
+  try { const html = await drglFetch(`/proximityradar?latlng=${encodeURIComponent(lat+','+lon)}`); return { lat,lon, stops: parseDrglStops(html), generatedAt:new Date().toISOString(), source:'drgl.nl' }; }
+  catch(e:any){ return reply.code(502).send({ error:e?.message||String(e) }); }
+});
+app.get('/api/v1/drgl/stop/:id', async (req:any, reply) => {
+  const id = String(req.params.id||'').trim();
+  if (!id) return reply.code(400).send({ error:'missing stop id' });
+  const stopPath = id.startsWith('/') ? id : `/stop/${encodeURIComponent(id)}`;
+  try { const html = await drglFetch(stopPath); return { stopId:id, ...parseDrglDepartures(html), generatedAt:new Date().toISOString(), source:'drgl.nl' }; }
+  catch(e:any){ return reply.code(502).send({ error:e?.message||String(e) }); }
 });
 
 app.listen({ port: PORT, host: HOST }).catch((err) => { app.log.error(err); process.exit(1); });
