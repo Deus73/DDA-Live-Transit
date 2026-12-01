@@ -288,11 +288,14 @@ fun LiveMapScreen(
                             }
                             val rt = if (d.realtime) " • live" else ""
                             val last = if (d.isLastOfDay) " • laatste rit" else ""
+                            val tag = flexServiceTag(d.routeShortName, d.routeLongName, d.headsign)
+                            val tagTxt = if (tag != null) " • $tag" else ""
                             Text(
-                                stringResource(R.string.departure_row, d.departureTime, line, head) + rt + last,
+                                stringResource(R.string.departure_row, d.departureTime, line, head) + rt + last + tagTxt,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = when {
                                     d.isLastOfDay -> androidx.compose.ui.graphics.Color(0xFFD32F2F)
+                                    tag != null -> androidx.compose.ui.graphics.Color(0xFF6A1B9A)
                                     d.realtime -> MaterialTheme.colorScheme.primary
                                     else -> MaterialTheme.colorScheme.onSurface
                                 },
@@ -304,6 +307,10 @@ fun LiveMapScreen(
                                     }
                                 }.padding(vertical = 2.dp)
                             )
+                        }
+                        val flexTag = state.stopDepartures.firstNotNullOfOrNull { flexServiceTag(it.routeShortName, it.routeLongName, it.headsign) }
+                        if (flexTag != null) {
+                            Text(flexContactInfo(flexTag), style = MaterialTheme.typography.labelSmall, color = androidx.compose.ui.graphics.Color(0xFF6A1B9A))
                         }
                     }
                 }
@@ -352,7 +359,7 @@ fun LiveMapScreen(
                                         Text("Geen vertrektijden", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
                                     } else {
                                         deps.forEach { d ->
-                                            val isHuub = (d.routeLongName ?: "").contains("huub", true) || (d.headsign ?: "").contains("huub", true)
+                                            val tag = flexServiceTag(d.routeShortName, d.routeLongName, d.headsign)
                                             val label = buildString {
                                                 append(d.departureTime.take(5))
                                                 append("  ")
@@ -360,18 +367,22 @@ fun LiveMapScreen(
                                                 d.headsign?.takeIf { it.isNotBlank() }?.let { append(" → $it") }
                                                 if (d.realtime) append(" • live")
                                                 if (d.isLastOfDay) append(" • laatste rit")
-                                                if (isHuub) append(" • HUUB")
+                                                if (tag != null) append(" • $tag")
                                             }
                                             Text(
                                                 label,
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = when {
                                                     d.isLastOfDay -> androidx.compose.ui.graphics.Color(0xFFD32F2F)
-                                                    isHuub -> androidx.compose.ui.graphics.Color(0xFF6A1B9A)
+                                                    tag != null -> androidx.compose.ui.graphics.Color(0xFF6A1B9A)
                                                     d.realtime -> MaterialTheme.colorScheme.primary
                                                     else -> MaterialTheme.colorScheme.onSurface
                                                 }
                                             )
+                                        }
+                                        val flexTag = ns.departures.firstNotNullOfOrNull { flexServiceTag(it.routeShortName, it.routeLongName, it.headsign) }
+                                        if (flexTag != null) {
+                                            Text(flexContactInfo(flexTag), style = MaterialTheme.typography.labelSmall, color = androidx.compose.ui.graphics.Color(0xFF6A1B9A))
                                         }
                                     }
                                 }
@@ -822,6 +833,27 @@ private fun applyLineSelectionStyle(style: Style, lineSelected: Boolean) {
         PropertyFactory.textSize(Expression.switchCase(Expression.get("selected"), Expression.literal(13f), Expression.literal(if (lineSelected) 12f else 11f))),
         PropertyFactory.textHaloWidth(if (lineSelected) 1.6f else 1.4f),
     )
+}
+
+private fun flexServiceTag(routeShort: String?, routeLong: String?, headsign: String?): String? {
+    val hay = listOfNotNull(routeShort, routeLong, headsign).joinToString(" ").lowercase()
+    return when {
+        "huub" in hay -> "HUUB"
+        "belbus" in hay -> "Belbus"
+        "buurtbus" in hay -> "Buurtbus"
+        "halte-taxi" in hay || "haltetaxi" in hay || "haltex" in hay -> "Halte-taxi"
+        "flex" in hay || "vraagafhankelijk" in hay || "op afroep" in hay -> "Flex"
+        else -> null
+    }
+}
+
+private fun flexContactInfo(tag: String): String = when (tag) {
+    "HUUB" -> "HUUB (De Lijn): 051 23 16 00 • delijn.be/huub"
+    "Belbus" -> "Belbus (De Lijn): 015 40 88 88 • delijn.be/belbus"
+    "Buurtbus" -> "Buurtbus: check lokale vervoerder/OV-info"
+    "Halte-taxi" -> "Halte-taxi: check lokale vervoerder/OV-info"
+    "Flex" -> "Flexvervoer: check lokale vervoerder/OV-info"
+    else -> "Flexvervoer: check lokale vervoerder"
 }
 
 private fun applyStyle(map: MapLibreMap, context: android.content.Context, useSatellite: Boolean, use3D: Boolean, onReady: () -> Unit) {
