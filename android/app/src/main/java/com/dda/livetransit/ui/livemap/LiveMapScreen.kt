@@ -198,14 +198,15 @@ fun LiveMapScreen(
         }
     }
     LaunchedEffect(Unit) { viewModel.loadStaticOverlay() }
-    val selected = state.vehicles.firstOrNull { it.id == state.selectedVehicleId }
+    val selected = state.vehicles.firstOrNull { it.id == state.selectedVehicleId } ?: state.allVehicles.firstOrNull { it.id == state.selectedVehicleId }
+    val mapVehicles = if (selected != null && state.vehicles.none { it.id == selected.id }) state.vehicles + selected else state.vehicles
     var selectedNextDeparture by remember { mutableStateOf<NextDeparture?>(null) }
     LaunchedEffect(state.lineFilter) { selectedNextDeparture = null }
     LaunchedEffect(state.selectedStop?.stopId) { if (state.selectedStop != null) selectedNextDeparture = null }
 
     Box(modifier.fillMaxSize()) {
         TransitMap(
-            vehicles = state.vehicles,
+            vehicles = mapVehicles,
             selectedId = state.selectedVehicleId,
             followSelected = state.followSelected,
             routeShapes = state.routeShapes,

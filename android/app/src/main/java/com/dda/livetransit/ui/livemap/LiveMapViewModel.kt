@@ -99,6 +99,7 @@ data class LiveMapUiState(
     val tripPlanLoading: Boolean = false,
     val beepSoundIndex: Int = 0,
     val beepVolume: Int = 80,
+    val allVehicles: List<TransitVehicle> = emptyList(),
 )
 
 @HiltViewModel
@@ -321,6 +322,7 @@ class LiveMapViewModel @Inject constructor(
                 val trails = if (_uiState.value.showTrails) processed.filtered.mapNotNull { v -> trailPoints[v.id]?.takeIf { it.size >= 2 }?.toList() } else emptyList()
                 _uiState.value = _uiState.value.copy(
                     vehicles = processed.filtered,
+                    allVehicles = processed.allVehicles,
                     alerts = processed.alerts,
                     feedStatuses = processed.statuses,
                     loading = false,
@@ -454,11 +456,12 @@ class LiveMapViewModel @Inject constructor(
 
     fun followBusForRoute(routeShortName: String?) {
         val needle = routeShortName?.trim()?.lowercase()?.takeIf { it.isNotBlank() } ?: return
-        val vehicle = _uiState.value.vehicles.firstOrNull { v ->
+        val pool = (_uiState.value.vehicles + _uiState.value.allVehicles).distinctBy { it.id }
+        val vehicle = pool.firstOrNull { v ->
             (v.lineNumber ?: "").lowercase() == needle || (v.routeId ?: "").lowercase().contains(needle)
-        } ?: _uiState.value.vehicles.firstOrNull { v -> (v.lineNumber ?: "").lowercase().contains(needle) }
+        } ?: pool.firstOrNull { v -> (v.lineNumber ?: "").lowercase().contains(needle) }
         if (vehicle != null) {
-            _uiState.value = _uiState.value.copy(selectedVehicleId = vehicle.id, selectedStop = null, stopDepartures = emptyList(), stopRouteShapes = emptyList(), followSelected = true)
+            _uiState.value = _uiState.value.copy(selectedVehicleId = vehicle.id, selectedStop = null, stopDepartures = emptyList(), stopRouteShapes = emptyList(), followSelected = true, lineFilter = vehicle.lineNumber ?: routeShortName)
         }
     }
 
