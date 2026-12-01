@@ -204,6 +204,7 @@ fun LiveMapScreen(
             onUserRouteDistance = viewModel::reportUserRouteDistance,
             onSelectNextDeparture = { selectedNextDeparture = it; if (it != null) viewModel.selectStop(null) },
             onSelectStop = { viewModel.selectStop(it) },
+            onBboxChanged = { a, b, c, d -> viewModel.reportVisibleBbox(a, b, c, d) },
         )
 
         Card(
@@ -559,6 +560,7 @@ private fun TransitMap(
     onUserRouteDistance: (Double?) -> Unit,
     onSelectNextDeparture: (NextDeparture?) -> Unit,
     onSelectStop: (StaticStop?) -> Unit,
+    onBboxChanged: (Double, Double, Double, Double) -> Unit = { _, _, _, _ -> },
 ) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -573,6 +575,7 @@ private fun TransitMap(
     val latestStaticStops by rememberUpdatedState(staticStops)
     val latestOnSelectStop by rememberUpdatedState(onSelectStop)
     val latestNearbyStops by rememberUpdatedState(nearbyStops)
+    val latestOnBboxChanged by rememberUpdatedState(onBboxChanged)
 
     val mapView = remember {
         MapLibre.getInstance(context)
@@ -585,6 +588,10 @@ private fun TransitMap(
                 map.uiSettings.compassGravity = android.view.Gravity.TOP or android.view.Gravity.END
                 @Suppress("DEPRECATION")
                 map.uiSettings.setCompassMargins(0, 120, 24, 0)
+                map.addOnCameraIdleListener {
+                    val b = map.projection.visibleRegion.latLngBounds
+                    latestOnBboxChanged(b.latitudeSouth, b.longitudeWest, b.latitudeNorth, b.longitudeEast)
+                }
                 map.addOnMapClickListener { point ->
                     val screen = map.projection.toScreenLocation(point)
                     val nearbyHits = map.queryRenderedFeatures(screen, "nearby-stops-circle-layer", "nearby-stops-label-layer")
@@ -787,6 +794,7 @@ private fun TransitMap(
                     else -> "BUS"
                 }
                 addStringProperty("vehicleType", vt)
+                routeIconKey(v.operator, v.lineNumber, v.destination, vt)?.let { addStringProperty("iconKey", it) }
             }
         }
         style.getSourceAs<GeoJsonSource>("vehicles-source")?.setGeoJson(FeatureCollection.fromFeatures(features))
@@ -929,6 +937,32 @@ private fun flexContactInfo(tag: String): String = when (tag) {
     else -> "Flexvervoer: check lokale vervoerder"
 }
 
+private fun routeIconKey(operator: String, line: String?, destination: String?, vehicleType: String): String? {
+    val op = operator.lowercase()
+    val ln = (line ?: "").trim().lowercase()
+    val dest = (destination ?: "").lowercase()
+    return when {
+        vehicleType == "TRAIN" && "ns" in op && ("ic" in ln || "intercity" in dest) && "rotterdam" in dest -> "train-ns-ic-rotterdam"
+        vehicleType == "TRAIN" && "ns" in op && ("spr" in ln || "sprinter" in dest) && "middelburg" in dest -> "train-ns-spr-middelburg"
+        vehicleType == "TRAIN" && "arriva" in op && "roosendaal" in dest -> "train-arriva-roosendaal"
+        "huub" in ln || "huub" in dest || "buurtbus" in ln -> "buurtbus-huub"
+        "delijn" in op || "de lijn" in op -> when {
+            ln == "2" && "oostende" in dest -> "bus-delijn-2-oostende"
+            ln == "20" && "tielt" in dest -> "bus-delijn-20-tielt"
+            ln == "3" && "brugge" in dest -> "bus-delijn-3-brugge"
+            ln == "42" && "breskens" in dest -> "bus-delijn-42-breskens"
+            ln == "42" && "brugge" in dest -> "bus-delijn-42-brugge"
+            else -> null
+        }
+        else -> when {
+            ln == "104" && "vlissingen" in dest -> "bus-zeeland-104-vlissingen"
+            ln == "20" && "goes" in dest -> "bus-zeeland-20-goes"
+            ln == "50" && "middelburg" in dest -> "bus-zeeland-50-middelburg"
+            else -> null
+        }
+    }
+}
+
 private fun applyStyle(map: MapLibreMap, context: android.content.Context, mapMode: String, use3D: Boolean, onReady: () -> Unit) {
     val currentZoom = map.cameraPosition.zoom
     val styleJson = when (mapMode) {
@@ -947,6 +981,21 @@ private fun applyStyle(map: MapLibreMap, context: android.content.Context, mapMo
             style.addImage("train-generic", android.graphics.BitmapFactory.decodeResource(context.resources, R.drawable.train_generic))
             style.addImage("station-major", android.graphics.BitmapFactory.decodeResource(context.resources, R.drawable.station_major))
             style.addImage("station-minor", android.graphics.BitmapFactory.decodeResource(context.resources, R.drawable.station_minor))
+            // Route-specific OV icons
+            listOf(
+                "bus-delijn-2-oostende" to R.drawable.bus_delijn_2_oostende,
+                "bus-delijn-20-tielt" to R.drawable.bus_delijn_20_tielt,
+                "bus-delijn-3-brugge" to R.drawable.bus_delijn_3_brugge,
+                "bus-delijn-42-breskens" to R.drawable.bus_delijn_42_breskens,
+                "bus-delijn-42-brugge" to R.drawable.bus_delijn_42_brugge,
+                "bus-zeeland-104-vlissingen" to R.drawable.bus_zeeland_104_vlissingen,
+                "bus-zeeland-20-goes" to R.drawable.bus_zeeland_20_goes,
+                "bus-zeeland-50-middelburg" to R.drawable.bus_zeeland_50_middelburg,
+                "buurtbus-huub" to R.drawable.buurtbus_huub,
+                "train-arriva-roosendaal" to R.drawable.train_arriva_roosendaal,
+                "train-ns-ic-rotterdam" to R.drawable.train_ns_ic_rotterdam,
+                "train-ns-spr-middelburg" to R.drawable.train_ns_spr_middelburg,
+            ).forEach { (name, res) -> runCatching { style.addImage(name, android.graphics.BitmapFactory.decodeResource(context.resources, res)) } }
         }
         val routes = GeoJsonSource("routes-source", FeatureCollection.fromFeatures(emptyArray<Feature>()))
         val stopRoutes = GeoJsonSource("stop-routes-source", FeatureCollection.fromFeatures(emptyArray<Feature>()))
@@ -1032,6 +1081,7 @@ private fun applyStyle(map: MapLibreMap, context: android.content.Context, mapMo
         ).withFilter(Expression.has("point_count")))
         style.addLayer(SymbolLayer("vehicles-unclustered-layer", "vehicles-source").withProperties(
             PropertyFactory.iconImage(Expression.switchCase(
+                Expression.has("iconKey"), Expression.get("iconKey"),
                 Expression.any(
                     Expression.eq(Expression.get("vehicleType"), Expression.literal("TRAIN")),
                     Expression.eq(Expression.get("operator"), Expression.literal("NS"))

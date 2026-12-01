@@ -90,8 +90,10 @@ class TransitRepository(
         }
     }
 
-    suspend fun fetchVehiclesFromBackend(baseUrl: String): Pair<List<TransitVehicle>, List<FeedStatus>> = withContext(Dispatchers.IO) {
-        val url = baseUrl.trimEnd('/') + "/api/v1/transit/vehicles"
+    suspend fun fetchVehiclesFromBackend(baseUrl: String, minLat: Double? = null, minLon: Double? = null, maxLat: Double? = null, maxLon: Double? = null): Pair<List<TransitVehicle>, List<FeedStatus>> = withContext(Dispatchers.IO) {
+        val bboxQuery = if (listOf(minLat, minLon, maxLat, maxLon).all { it != null })
+            "?minLat=$minLat&minLon=$minLon&maxLat=$maxLat&maxLon=$maxLon&limit=5000" else ""
+        val url = baseUrl.trimEnd('/') + "/api/v1/transit/vehicles" + bboxQuery
         val cacheFile = cacheFile("vehicles", "backend", url)
         try {
             val client = httpClient ?: OkHttpClient()

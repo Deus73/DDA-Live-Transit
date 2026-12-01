@@ -116,6 +116,11 @@ class LiveMapViewModel @Inject constructor(
     @Volatile private var currentSettings: AppSettings = AppSettings()
     @Volatile private var backoffMs: Long = 0L
     private val trailPoints = mutableMapOf<String, MutableList<Pair<Double, Double>>>()
+    @Volatile private var visibleBbox: DoubleArray? = null // minLat,minLon,maxLat,maxLon
+
+    fun reportVisibleBbox(minLat: Double, minLon: Double, maxLat: Double, maxLon: Double) {
+        visibleBbox = doubleArrayOf(minLat, minLon, maxLat, maxLon)
+    }
 
     init {
         loadStaticOverlay()
@@ -247,7 +252,10 @@ class LiveMapViewModel @Inject constructor(
                 val ovapiAlerts = repository.fetchAlerts(BuildConfig.OVAPI_ALERTS_URL, "OVapi-NL")
                 val delijnAlerts = if (backend.isNotBlank()) repository.fetchAlerts("$backend/api/v1/feeds/delijn/alerts", "DeLijn") else emptyList()
 
-                val backendResult = if (backend.isNotBlank()) runCatching { repository.fetchVehiclesFromBackend(backend) }.getOrNull() else null
+                val bbox = visibleBbox
+                val backendResult = if (backend.isNotBlank()) runCatching {
+                    repository.fetchVehiclesFromBackend(backend, bbox?.getOrNull(0), bbox?.getOrNull(1), bbox?.getOrNull(2), bbox?.getOrNull(3))
+                }.getOrNull() else null
                 val useBackend = backendResult != null && (backendResult.first.isNotEmpty() || backendResult.second.any { it.ok })
                 val (vehicleList, statuses) = if (useBackend) {
                     backendResult!!
