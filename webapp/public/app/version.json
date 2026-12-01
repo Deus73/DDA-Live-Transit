@@ -1,8 +1,8 @@
 {
-  "version": "1.0.7",
-  "versionCode": 8,
+  "version": "1.0.8",
+  "versionCode": 9,
   "app": "DDA Live Transit",
-  "apkUrl": "https://transit.dda.network/app/dda-live-transit-v1.0.7.apk",
-  "releaseNotes": "Nieuwe bus/trein/buurtbus route-iconen (Zeeland/De Lijn/Connexxion/Arriva/NS).",
-  "updatedAt": "2026-12-01T19:40:00Z"
+  "apkUrl": "https://transit.dda.network/app/dda-live-transit-v1.0.8.apk",
+  "releaseNotes": "Aparte Dark/Nacht kaartknoppen, Carto via backend-proxy, webapp auto-locatie, BM GTFS-RT sync, BM APIM key support.",
+  "updatedAt": "2026-12-01T21:00:00Z"
 }

@@ -228,6 +228,7 @@ fun LiveMapScreen(
             showHuub = state.showHuub,
             showTrails = state.showTrails,
             vehicleTrails = state.vehicleTrails,
+            backendBaseUrl = state.backendBaseUrl,
             onSelect = { viewModel.selectVehicle(it); selectedNextDeparture = null },
             onUserRouteDistance = viewModel::reportUserRouteDistance,
             onSelectNextDeparture = { selectedNextDeparture = it; if (it != null) viewModel.selectStop(null) },
@@ -642,6 +643,7 @@ private fun TransitMap(
     showHuub: Boolean,
     showTrails: Boolean,
     vehicleTrails: List<List<Pair<Double, Double>>>,
+    backendBaseUrl: String,
     onSelect: (String?) -> Unit,
     onUserRouteDistance: (Double?) -> Unit,
     onSelectNextDeparture: (NextDeparture?) -> Unit,
@@ -760,10 +762,10 @@ private fun TransitMap(
         }
     }
 
-    LaunchedEffect(mapMode, use3D, state.backendBaseUrl, mapLibreMap) {
+    LaunchedEffect(mapMode, use3D, backendBaseUrl, mapLibreMap) {
         val map = mapLibreMap ?: return@LaunchedEffect
         styleReady = false
-        applyStyle(map, context, mapMode, use3D, state.backendBaseUrl) { styleReady = true }
+        applyStyle(map, context, mapMode, use3D, backendBaseUrl) { styleReady = true }
     }
 
     LaunchedEffect(routeShapes, staticStops, vehicleTrails, styleReady, mapLibreMap) {
