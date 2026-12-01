@@ -17,13 +17,24 @@ const vehicleCache = new Map<string, Cache<any[]>>();
 const alertCache = new Map<string, Cache<any[]>>();
 const TTL_MS = 15_000;
 
-function delijnHeaders(): Record<string, string> {
-  const key = process.env.DELIJN_API_KEY?.trim();
-  return key ? { 'Ocp-Apim-Subscription-Key': key, 'Accept': 'application/x-protobuf,application/octet-stream,*/*' } : {};
+function bmOrDelijnHeaders(url?: string): Record<string, string> {
+  const bmKey = process.env.BM_API_KEY?.trim() || process.env.NMBS_API_KEY?.trim();
+  const delijnKey = process.env.DELIJN_API_KEY?.trim();
+  const isBm = !!url && (url.includes('belgianmobility') || url.includes('api-management-opendata-production'));
+  if (isBm && bmKey) return { 'bmc-partner-key': bmKey, 'Accept': 'application/x-protobuf,application/octet-stream,application/json,*/*' };
+  if (delijnKey) return { 'Ocp-Apim-Subscription-Key': delijnKey, 'Accept': 'application/x-protobuf,application/octet-stream,*/*' };
+  if (bmKey) return { 'bmc-partner-key': bmKey, 'Accept': 'application/x-protobuf,application/octet-stream,application/json,*/*' };
+  return {};
 }
-function delijnStaticHeaders(): Record<string, string> {
-  const key = (process.env.DELIJN_STATIC_API_KEY || process.env.DELIJN_API_KEY)?.trim();
-  return key ? { 'Ocp-Apim-Subscription-Key': key, 'Accept': 'application/zip,application/octet-stream,*/*' } : {};
+function delijnHeaders(url?: string): Record<string, string> { return bmOrDelijnHeaders(url); }
+function delijnStaticHeaders(url?: string): Record<string, string> {
+  const bmKey = process.env.BM_API_KEY?.trim() || process.env.NMBS_API_KEY?.trim();
+  const delijnKey = (process.env.DELIJN_STATIC_API_KEY || process.env.DELIJN_API_KEY)?.trim();
+  const isBm = !!url && (url.includes('belgianmobility') || url.includes('api-management-opendata-production'));
+  if (isBm && bmKey) return { 'bmc-partner-key': bmKey, 'Accept': 'application/zip,application/octet-stream,*/*' };
+  if (delijnKey) return { 'Ocp-Apim-Subscription-Key': delijnKey, 'Accept': 'application/zip,application/octet-stream,*/*' };
+  if (bmKey) return { 'bmc-partner-key': bmKey, 'Accept': 'application/zip,application/octet-stream,*/*' };
+  return {};
 }
 function nmbsHeaders(): Record<string, string> {
   const key = process.env.NMBS_API_KEY?.trim();
@@ -51,7 +62,7 @@ async function getVehicles(source: 'ovapi'|'delijn'|'nmbs') {
     } else if (source === 'delijn') {
       const url = process.env.DELIJN_VEHICLE_POSITIONS_URL?.trim();
       if (!url) return { vehicles: cached?.data ?? [], stale: true, error: 'DELIJN_VEHICLE_POSITIONS_URL not configured' };
-      const { buffer } = await fetchBuffer(url, delijnHeaders());
+      const { buffer } = await fetchBuffer(url, delijnHeaders(url));
       const vehicles = parseVehiclePositions(new Uint8Array(buffer), 'DeLijn');
       vehicleCache.set(key, { ts: Date.now(), data: vehicles });
       return { vehicles, stale: false };
@@ -114,7 +125,7 @@ async function getAlerts(source: 'ovapi'|'delijn'|'nmbs') {
     } else if (source === 'delijn') {
       const url = process.env.DELIJN_ALERTS_URL?.trim();
       if (!url) return { alerts: cached?.data ?? [], stale: true, error: 'DELIJN_ALERTS_URL not configured' };
-      const { buffer } = await fetchBuffer(url, delijnHeaders());
+      const { buffer } = await fetchBuffer(url, delijnHeaders(url));
       const alerts = parseAlerts(new Uint8Array(buffer), 'DeLijn');
       alertCache.set(key, { ts: Date.now(), data: alerts });
       return { alerts, stale: false };
@@ -211,25 +222,25 @@ app.get('/api/v1/feeds/ovapi/train-updates', async (_req, reply) => {
 app.get('/api/v1/feeds/delijn/vehicle-positions', async (_req, reply) => {
   const url = process.env.DELIJN_VEHICLE_POSITIONS_URL?.trim();
   if (!url) return reply.code(503).send({ error: 'DELIJN_VEHICLE_POSITIONS_URL not configured' });
-  const { buffer, contentType } = await fetchBuffer(url, delijnHeaders());
+  const { buffer, contentType } = await fetchBuffer(url, delijnHeaders(url));
   reply.header('Content-Type', contentType).send(buffer);
 });
 app.get('/api/v1/feeds/delijn/trip-updates', async (_req, reply) => {
   const url = process.env.DELIJN_TRIP_UPDATES_URL?.trim();
   if (!url) return reply.code(503).send({ error: 'DELIJN_TRIP_UPDATES_URL not configured' });
-  const { buffer, contentType } = await fetchBuffer(url, delijnHeaders());
+  const { buffer, contentType } = await fetchBuffer(url, delijnHeaders(url));
   reply.header('Content-Type', contentType).send(buffer);
 });
 app.get('/api/v1/feeds/delijn/alerts', async (_req, reply) => {
   const url = process.env.DELIJN_ALERTS_URL?.trim();
   if (!url) return reply.code(503).send({ error: 'DELIJN_ALERTS_URL not configured' });
-  const { buffer, contentType } = await fetchBuffer(url, delijnHeaders());
+  const { buffer, contentType } = await fetchBuffer(url, delijnHeaders(url));
   reply.header('Content-Type', contentType).send(buffer);
 });
 app.get('/api/v1/feeds/delijn/static', async (_req, reply) => {
   const url = process.env.DELIJN_STATIC_GTFS_URL?.trim();
   if (!url) return reply.code(503).send({ error: 'DELIJN_STATIC_GTFS_URL not configured' });
-  const { buffer, contentType } = await fetchBuffer(url, delijnStaticHeaders());
+  const { buffer, contentType } = await fetchBuffer(url, delijnStaticHeaders(url));
   reply.header('Content-Type', contentType).send(buffer);
 });
 app.get('/api/v1/feeds/nmbs/vehicle-positions', async (_req, reply) => {
