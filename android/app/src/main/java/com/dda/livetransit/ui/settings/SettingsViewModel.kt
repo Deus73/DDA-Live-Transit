@@ -68,8 +68,20 @@ class SettingsViewModel @Inject constructor(
                     _syncStatus.value = "De Lijn parsen: $stage (${(fraction * 100).toInt()}%)"
                 })
 
+                _syncProgress.value = 0f
+                _syncStatus.value = "De Lijn klaar (${delijn.routes.size} routes). Bezig met NMBS/SNCB..."
+                val nmbsHosted = "https://raw.githubusercontent.com/Deus73/DDA-Live-Transit/master/gtfs-data/nmbs-sncb.gtfs.zip"
+                val nmbsFile = File(context.filesDir, "gtfs/nmbs-static.zip")
+                val nmbs = staticRepo.syncSource("NMBS-SNCB", nmbsHosted, nmbsFile, onProgress = { read, total ->
+                    _syncProgress.value = if (total > 0) (read.toFloat() / total.toFloat()).coerceIn(0f, 1f) else null
+                    _syncStatus.value = if (total > 0) "NMBS: ${read / 1024 / 1024}MB / ${total / 1024 / 1024}MB" else "NMBS: ${read / 1024 / 1024}MB"
+                }, onParsing = { stage, fraction ->
+                    _syncProgress.value = fraction
+                    _syncStatus.value = "NMBS parsen: $stage (${(fraction * 100).toInt()}%)"
+                })
+
                 _syncProgress.value = null
-                _syncStatus.value = "OVapi: ${ovapi.routes.size} routes/${ovapi.stops.size} haltes. De Lijn: ${delijn.routes.size} routes/${delijn.stops.size} haltes. (GitHub)"
+                _syncStatus.value = "OVapi: ${ovapi.routes.size}/${ovapi.stops.size}. De Lijn: ${delijn.routes.size}/${delijn.stops.size}. NMBS: ${nmbs.routes.size}/${nmbs.stops.size}. (GitHub)"
             } catch (e: Exception) {
                 _syncProgress.value = null
                 _syncStatus.value = "Sync mislukt: ${e.message ?: e.javaClass.simpleName}"

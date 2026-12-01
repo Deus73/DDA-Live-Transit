@@ -37,6 +37,12 @@ class GtfsSyncWorker @AssistedInject constructor(
             val delijn = staticRepo.syncSource("DeLijn", delijnHosted, delijnFile)
             if (delijn.routes.isNotEmpty()) anySuccess = true
         } catch (_: Exception) { }
+        try {
+            val nmbsFile = File(applicationContext.filesDir, "gtfs/nmbs-static.zip")
+            val nmbsHosted = "https://raw.githubusercontent.com/Deus73/DDA-Live-Transit/master/gtfs-data/nmbs-sncb.gtfs.zip"
+            val nmbs = staticRepo.syncSource("NMBS-SNCB", nmbsHosted, nmbsFile)
+            if (nmbs.routes.isNotEmpty()) anySuccess = true
+        } catch (_: Exception) { }
         return if (anySuccess) Result.success() else Result.retry()
     }
 

@@ -23,6 +23,11 @@ function delijnStaticHeaders(): Record<string, string> {
   const key = (process.env.DELIJN_STATIC_API_KEY || process.env.DELIJN_API_KEY)?.trim();
   return key ? { 'Ocp-Apim-Subscription-Key': key, 'Accept': 'application/zip,application/octet-stream,*/*' } : {};
 }
+function nmbsHeaders(): Record<string, string> {
+  const key = process.env.NMBS_API_KEY?.trim();
+  const header = process.env.NMBS_API_HEADER?.trim() || 'bmc-partner-key';
+  return key ? { [header]: key, 'Accept': 'application/x-protobuf,application/octet-stream,application/json,*/*' } : { 'Accept': 'application/x-protobuf,application/octet-stream,application/json,*/*' };
+}
 
 async function fetchBuffer(url: string, headers: Record<string,string> = {}) {
   const res = await fetch(url, { headers: { 'User-Agent': 'DDA-Live-Transit/1.0 (+https://transit.dda.network; contact: info@digitaldopeadvisors.com)', ...headers } });
@@ -31,7 +36,7 @@ async function fetchBuffer(url: string, headers: Record<string,string> = {}) {
   return { buffer: Buffer.from(ab), contentType: res.headers.get('content-type') || 'application/octet-stream', status: res.status };
 }
 
-async function getVehicles(source: 'ovapi'|'delijn') {
+async function getVehicles(source: 'ovapi'|'delijn'|'nmbs') {
   const key = source;
   const cached = vehicleCache.get(key);
   if (cached && Date.now() - cached.ts < TTL_MS) return { vehicles: cached.data, stale: false };
@@ -41,11 +46,18 @@ async function getVehicles(source: 'ovapi'|'delijn') {
       const vehicles = parseVehiclePositions(new Uint8Array(buffer), 'OVapi-NL');
       vehicleCache.set(key, { ts: Date.now(), data: vehicles });
       return { vehicles, stale: false };
-    } else {
+    } else if (source === 'delijn') {
       const url = process.env.DELIJN_VEHICLE_POSITIONS_URL?.trim();
       if (!url) return { vehicles: cached?.data ?? [], stale: true, error: 'DELIJN_VEHICLE_POSITIONS_URL not configured' };
       const { buffer } = await fetchBuffer(url, delijnHeaders());
       const vehicles = parseVehiclePositions(new Uint8Array(buffer), 'DeLijn');
+      vehicleCache.set(key, { ts: Date.now(), data: vehicles });
+      return { vehicles, stale: false };
+    } else {
+      const url = process.env.NMBS_VEHICLE_POSITIONS_URL?.trim();
+      if (!url) return { vehicles: cached?.data ?? [], stale: true, error: 'NMBS_VEHICLE_POSITIONS_URL not configured' };
+      const { buffer } = await fetchBuffer(url, nmbsHeaders());
+      const vehicles = parseVehiclePositions(new Uint8Array(buffer), 'NMBS-SNCB');
       vehicleCache.set(key, { ts: Date.now(), data: vehicles });
       return { vehicles, stale: false };
     }
@@ -54,7 +66,7 @@ async function getVehicles(source: 'ovapi'|'delijn') {
   }
 }
 
-async function getAlerts(source: 'ovapi'|'delijn') {
+async function getAlerts(source: 'ovapi'|'delijn'|'nmbs') {
   const key = source;
   const cached = alertCache.get(key);
   if (cached && Date.now() - cached.ts < TTL_MS) return { alerts: cached.data, stale: false };
@@ -64,11 +76,18 @@ async function getAlerts(source: 'ovapi'|'delijn') {
       const alerts = parseAlerts(new Uint8Array(buffer), 'OVapi-NL');
       alertCache.set(key, { ts: Date.now(), data: alerts });
       return { alerts, stale: false };
-    } else {
+    } else if (source === 'delijn') {
       const url = process.env.DELIJN_ALERTS_URL?.trim();
       if (!url) return { alerts: cached?.data ?? [], stale: true, error: 'DELIJN_ALERTS_URL not configured' };
       const { buffer } = await fetchBuffer(url, delijnHeaders());
       const alerts = parseAlerts(new Uint8Array(buffer), 'DeLijn');
+      alertCache.set(key, { ts: Date.now(), data: alerts });
+      return { alerts, stale: false };
+    } else {
+      const url = process.env.NMBS_ALERTS_URL?.trim();
+      if (!url) return { alerts: cached?.data ?? [], stale: true, error: 'NMBS_ALERTS_URL not configured' };
+      const { buffer } = await fetchBuffer(url, nmbsHeaders());
+      const alerts = parseAlerts(new Uint8Array(buffer), 'NMBS-SNCB');
       alertCache.set(key, { ts: Date.now(), data: alerts });
       return { alerts, stale: false };
     }
@@ -81,37 +100,41 @@ app.get('/api/v1/health', async () => ({ status: 'ok', time: new Date().toISOStr
 
 app.get('/api/v1/providers', async () => ([
   { id: 'ovapi-nl', name: 'OVapi NL', type: 'gtfs-rt', enabled: true },
-  { id: 'delijn', name: 'De Lijn', type: 'gtfs-rt', enabled: Boolean(process.env.DELIJN_API_KEY && process.env.DELIJN_VEHICLE_POSITIONS_URL) }
+  { id: 'delijn', name: 'De Lijn', type: 'gtfs-rt', enabled: Boolean(process.env.DELIJN_API_KEY && process.env.DELIJN_VEHICLE_POSITIONS_URL) },
+  { id: 'nmbs-sncb', name: 'NMBS/SNCB', type: 'gtfs-rt', enabled: Boolean(process.env.NMBS_VEHICLE_POSITIONS_URL) }
 ]));
 
 app.get('/api/v1/providers/status', async () => ({
   providers: [
     { id: 'ovapi-nl', configured: true, url: 'https://gtfs.ovapi.nl/nl/vehiclePositions.pb' },
-    { id: 'delijn', configured: Boolean(process.env.DELIJN_API_KEY && process.env.DELIJN_VEHICLE_POSITIONS_URL), hasTripUpdates: Boolean(process.env.DELIJN_TRIP_UPDATES_URL), hasAlerts: Boolean(process.env.DELIJN_ALERTS_URL), hasStatic: Boolean(process.env.DELIJN_STATIC_GTFS_URL) }
+    { id: 'delijn', configured: Boolean(process.env.DELIJN_API_KEY && process.env.DELIJN_VEHICLE_POSITIONS_URL), hasTripUpdates: Boolean(process.env.DELIJN_TRIP_UPDATES_URL), hasAlerts: Boolean(process.env.DELIJN_ALERTS_URL), hasStatic: Boolean(process.env.DELIJN_STATIC_GTFS_URL) },
+    { id: 'nmbs-sncb', configured: Boolean(process.env.NMBS_VEHICLE_POSITIONS_URL), hasTripUpdates: Boolean(process.env.NMBS_TRIP_UPDATES_URL), hasAlerts: Boolean(process.env.NMBS_ALERTS_URL), hasStatic: true }
   ],
   generatedAt: new Date().toISOString()
 }));
 
 // JSON aggregation endpoints for webapp / lightweight clients
 app.get('/api/v1/transit/vehicles', async () => {
-  const [ovapi, delijn] = await Promise.all([getVehicles('ovapi'), getVehicles('delijn')]);
+  const [ovapi, delijn, nmbs] = await Promise.all([getVehicles('ovapi'), getVehicles('delijn'), getVehicles('nmbs')]);
   return {
-    vehicles: [...ovapi.vehicles, ...delijn.vehicles],
+    vehicles: [...ovapi.vehicles, ...delijn.vehicles, ...nmbs.vehicles],
     sources: {
       ovapi: { count: ovapi.vehicles.length, stale: ovapi.stale, error: ovapi.error },
       delijn: { count: delijn.vehicles.length, stale: delijn.stale, error: delijn.error },
+      nmbs: { count: nmbs.vehicles.length, stale: nmbs.stale, error: nmbs.error },
     },
     generatedAt: new Date().toISOString(),
   };
 });
 
 app.get('/api/v1/transit/alerts', async () => {
-  const [ovapi, delijn] = await Promise.all([getAlerts('ovapi'), getAlerts('delijn')]);
+  const [ovapi, delijn, nmbs] = await Promise.all([getAlerts('ovapi'), getAlerts('delijn'), getAlerts('nmbs')]);
   return {
-    alerts: [...ovapi.alerts, ...delijn.alerts],
+    alerts: [...ovapi.alerts, ...delijn.alerts, ...nmbs.alerts],
     sources: {
       ovapi: { count: ovapi.alerts.length, stale: ovapi.stale, error: ovapi.error },
       delijn: { count: delijn.alerts.length, stale: delijn.stale, error: delijn.error },
+      nmbs: { count: nmbs.alerts.length, stale: nmbs.stale, error: nmbs.error },
     },
     generatedAt: new Date().toISOString(),
   };
@@ -120,7 +143,8 @@ app.get('/api/v1/transit/alerts', async () => {
 app.get('/api/v1/transit/status', async () => {
   const [v, a] = await Promise.all([getVehicles('ovapi'), getAlerts('ovapi')]);
   const [dv, da] = await Promise.all([getVehicles('delijn'), getAlerts('delijn')]);
-  return { ok: true, ovapi: { vehicles: v.vehicles.length, stale: v.stale }, delijn: { vehicles: dv.vehicles.length, stale: dv.stale }, generatedAt: new Date().toISOString() };
+  const [nv] = await Promise.all([getVehicles('nmbs')]);
+  return { ok: true, ovapi: { vehicles: v.vehicles.length, stale: v.stale }, delijn: { vehicles: dv.vehicles.length, stale: dv.stale }, nmbs: { vehicles: nv.vehicles.length, stale: nv.stale }, generatedAt: new Date().toISOString() };
 });
 
 // Raw GTFS-RT proxies (existing)
@@ -164,6 +188,24 @@ app.get('/api/v1/feeds/delijn/static', async (_req, reply) => {
   const { buffer, contentType } = await fetchBuffer(url, delijnStaticHeaders());
   reply.header('Content-Type', contentType).send(buffer);
 });
+app.get('/api/v1/feeds/nmbs/vehicle-positions', async (_req, reply) => {
+  const url = process.env.NMBS_VEHICLE_POSITIONS_URL?.trim();
+  if (!url) return reply.code(503).send({ error: 'NMBS_VEHICLE_POSITIONS_URL not configured' });
+  const { buffer, contentType } = await fetchBuffer(url, nmbsHeaders());
+  reply.header('Content-Type', contentType).send(buffer);
+});
+app.get('/api/v1/feeds/nmbs/trip-updates', async (_req, reply) => {
+  const url = process.env.NMBS_TRIP_UPDATES_URL?.trim();
+  if (!url) return reply.code(503).send({ error: 'NMBS_TRIP_UPDATES_URL not configured' });
+  const { buffer, contentType } = await fetchBuffer(url, nmbsHeaders());
+  reply.header('Content-Type', contentType).send(buffer);
+});
+app.get('/api/v1/feeds/nmbs/alerts', async (_req, reply) => {
+  const url = process.env.NMBS_ALERTS_URL?.trim();
+  if (!url) return reply.code(503).send({ error: 'NMBS_ALERTS_URL not configured' });
+  const { buffer, contentType } = await fetchBuffer(url, nmbsHeaders());
+  reply.header('Content-Type', contentType).send(buffer);
+});
 
 // GitHub-hosted GTFS static passthrough (no origin burden)
 app.get('/api/v1/gtfs/ovapi-zeeland.zip', async (_req, reply) => {
@@ -172,6 +214,10 @@ app.get('/api/v1/gtfs/ovapi-zeeland.zip', async (_req, reply) => {
 });
 app.get('/api/v1/gtfs/delijn-wov-oov.zip', async (_req, reply) => {
   const { buffer, contentType } = await fetchBuffer('https://raw.githubusercontent.com/Deus73/DDA-Live-Transit/master/gtfs-data/delijn-wov-oov.gtfs.zip');
+  reply.header('Content-Type', contentType).header('Cache-Control', 'public, max-age=3600').send(buffer);
+});
+app.get('/api/v1/gtfs/nmbs-sncb.zip', async (_req, reply) => {
+  const { buffer, contentType } = await fetchBuffer('https://raw.githubusercontent.com/Deus73/DDA-Live-Transit/master/gtfs-data/nmbs-sncb.gtfs.zip');
   reply.header('Content-Type', contentType).header('Cache-Control', 'public, max-age=3600').send(buffer);
 });
 

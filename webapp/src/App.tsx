@@ -154,8 +154,9 @@ function detectVehicleType(v: Vehicle): string {
   const line = (v.lineNumber||'').toUpperCase();
   const route = (v.routeId||'').toUpperCase();
   const trip = (v.tripId||'').toUpperCase();
-  if (op.includes('ns') || op.includes('train')) return 'TRAIN';
+  if (op.includes('ns') || op.includes('train') || op.includes('nmbs') || op.includes('sncb')) return 'TRAIN';
   if (line.startsWith('SPR') || line.startsWith('IC') || line.includes('SPRINTER') || line.includes('INTERCITY')) return 'TRAIN';
+  if (/^S\d{1,3}$/.test(line)) return 'TRAIN';
   if (route.includes('IFF:') || trip.includes('IFF:')) return 'TRAIN';
   return 'BUS';
 }

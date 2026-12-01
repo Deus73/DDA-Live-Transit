@@ -697,7 +697,8 @@ private fun TransitMap(
                 v.bearing?.let { addNumberProperty("bearing", it.toDouble()) }
                 val vt = when {
                     v.operator.contains("NS", ignoreCase = true) || v.operator.contains("train", ignoreCase = true) -> "TRAIN"
-                    (v.lineNumber ?: "").let { it.startsWith("SPR", true) || it.startsWith("IC", true) } -> "TRAIN"
+                    v.operator.contains("NMBS", ignoreCase = true) || v.operator.contains("SNCB", ignoreCase = true) -> "TRAIN"
+                    (v.lineNumber ?: "").let { it.startsWith("SPR", true) || it.startsWith("IC", true) || it.startsWith("S", true) && it.length <= 4 } -> "TRAIN"
                     (v.routeId ?: "").contains("IFF:", true) || (v.tripId ?: "").contains("IFF:", true) -> "TRAIN"
                     else -> "BUS"
                 }
