@@ -5,6 +5,7 @@
     <string name="tab_stops">Haltes</string>
     <string name="tab_favorites">Favorieten</string>
     <string name="tab_history">Historie</string>
+    <string name="tab_tickets">Tickets</string>
     <string name="tab_settings">Instellingen</string>
     <string name="search_hint">Zoek halte, lijn of bestemming</string>
     <string name="refresh">Vernieuwen</string>
