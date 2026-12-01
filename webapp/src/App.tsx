@@ -23,6 +23,7 @@ export default function App() {
   const [stopDepartures, setStopDepartures] = useState<any[]>([])
   const didFit = useRef(false)
   const stopsDataRef = useRef<any[]>([])
+  const routeShapesRef = useRef<any | null>(null)
 
   useEffect(() => {
     if (!divRef.current || mapRef.current) return
@@ -67,6 +68,7 @@ export default function App() {
     map.addSource('nearby-stops', { type:'geojson', data: empty() } as any)
     map.addSource('walk-route', { type:'geojson', data: empty() } as any)
     map.addSource('stops', { type:'geojson', data: empty() } as any)
+    map.addSource('route-shapes', { type:'geojson', data: empty() } as any)
     map.addLayer({ id:'clusters', type:'circle', source:'vehicles', filter:['has','point_count'], paint:{'circle-color':'#6A1B9A','circle-radius':20,'circle-opacity':0.85} })
     map.addLayer({ id:'cluster-count', type:'symbol', source:'vehicles', filter:['has','point_count'], layout:{'text-field':['get','point_count_abbreviated'],'text-size':12,'text-font':['Noto Sans Regular']}, paint:{'text-color':'#fff'} })
     map.addLayer({ id:'unclustered', type:'symbol', source:'vehicles', filter:['!', ['has','point_count']], layout:{
@@ -83,6 +85,7 @@ export default function App() {
       'icon-rotation-alignment':'map','icon-allow-overlap':true,'icon-ignore-placement':true,
       'text-field':['get','line'],'text-size':11,'text-offset':[0,1.8],'text-anchor':'top','text-font':['Noto Sans Regular']
     }, paint:{ 'text-color':'#fff','text-halo-color':['case',['==',['get','operator'],'DeLijn'],'#7A5A00','#1B5E20'],'text-halo-width':1.5, 'icon-opacity':['case',['==',['get','selected'],true],1,0.95] } })
+    map.addLayer({ id:'route-shapes-line', type:'line', source:'route-shapes', paint:{ 'line-color':'#1976D2','line-width':4,'line-opacity':0.75 } })
     map.addLayer({ id:'walk-route-line', type:'line', source:'walk-route', paint:{ 'line-color':'#1565C0','line-width':5,'line-opacity':0.9,'line-dasharray':[1.5,1.2] } })
     map.addLayer({ id:'stops-circle', type:'circle', source:'stops', filter:['!=',['get','kind'],'train'], paint:{ 'circle-color':'#FF6D00','circle-radius':['interpolate',['linear'],['zoom'],8,2.5,11,4.5,14,7],'circle-stroke-color':'#fff','circle-stroke-width':1.5,'circle-opacity':0.9 } })
     map.addLayer({ id:'stations-icon', type:'symbol', source:'stops', filter:['==',['get','kind'],'train'], layout:{ 'icon-image':'station-major','icon-size':['interpolate',['linear'],['zoom'],6,0.08,10,0.14,14,0.22],'icon-allow-overlap':true,'text-field':['get','name'],'text-size':10,'text-offset':[0,1.6],'text-anchor':'top','text-font':['Noto Sans Regular'],'text-optional':true }, paint:{ 'text-color':'#fff','text-halo-color':'#263238','text-halo-width':1.1 } })
@@ -128,7 +131,31 @@ export default function App() {
     const vis = (on:boolean) => on ? 'visible' : 'none'
     ;['clusters','cluster-count','unclustered'].forEach(id => { if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', vis(showRoutes || showStops)) })
     ;['stops-circle','stations-icon','nearby-stops-circle','nearby-stops-label','walk-route-line'].forEach(id => { if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', vis(showStops)) })
+    ;['route-shapes-line'].forEach(id => { if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', vis(showRoutes)) })
   }, [showStops, showRoutes])
+
+  useEffect(() => {
+    const map = mapRef.current; if (!map) return
+    const src = map.getSource('route-shapes') as GeoJSONSource | undefined; if (!src) return
+    const line = filter.trim()
+    if (!line) { src.setData(empty()); return }
+    let cancelled = false
+    ;(async () => {
+      try {
+        if (!routeShapesRef.current) {
+          const r = await fetch('/data/route-shapes.json')
+          routeShapesRef.current = await r.json()
+        }
+        if (cancelled) return
+        const all = routeShapesRef.current || {}
+        const key = Object.keys(all).find(k => k.toLowerCase() === line.toLowerCase()) || Object.keys(all).find(k => k.toLowerCase().includes(line.toLowerCase()))
+        const shapes = key ? all[key] : []
+        const feats = shapes.map((s:any) => ({ type:'Feature', geometry:{ type:'LineString', coordinates:s.coords }, properties:{ name:s.name||'' } }))
+        src.setData({ type:'FeatureCollection', features: feats } as any)
+      } catch { src.setData(empty()) }
+    })()
+    return () => { cancelled = true }
+  }, [filter])
 
   function syncData(mapArg?: maplibregl.Map) {
     const map = mapArg || mapRef.current; if (!map) return

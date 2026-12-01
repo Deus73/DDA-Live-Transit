@@ -50,7 +50,7 @@ fun TicketsScreen(modifier: Modifier = Modifier) {
 
     Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("Tickets & Passen", style = MaterialTheme.typography.headlineMedium)
-        Text("Importeer tickets/passen voor weergave. Betalen/inchecken gaat via je wallet (Google Wallet/Apple Pay/Revolut/OV-chipkaart).", style = MaterialTheme.typography.bodySmall)
+        Text("Importeer tickets/passen voor weergave. Voor inchecken/betalen gebruik je je wallet (Google Wallet/Apple Pay/Revolut/OV-chipkaart): houd je telefoon tegen de lezer. De app opent alleen de wallet.", style = MaterialTheme.typography.bodySmall)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = { importLauncher.launch(arrayOf("application/pdf", "image/*", "application/vnd.apple.pkpass", "*/*")) }) { Text("Importeer ticket") }
             TextButton(onClick = {
