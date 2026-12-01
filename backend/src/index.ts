@@ -175,4 +175,79 @@ app.get('/api/v1/gtfs/delijn-wov-oov.zip', async (_req, reply) => {
   reply.header('Content-Type', contentType).header('Cache-Control', 'public, max-age=3600').send(buffer);
 });
 
+// v0.ovapi.nl adapter - live pass info per stop area, cached
+const v0Cache = new Map<string, { ts: number; data: any }>();
+const V0_TTL_MS = 30_000;
+
+function normalizeV0Stop(raw: any, stopAreaCode: string) {
+  const passes: any[] = [];
+  for (const tp of Object.values(raw?.[stopAreaCode] || {})) {
+    const tpObj: any = tp;
+    for (const [passId, p] of Object.entries(tpObj?.Passes || {})) {
+      const pass: any = p;
+      passes.push({
+        passId,
+        lineNumber: pass.LinePublicNumber || pass.LinePlanningNumber,
+        lineName: pass.LineName,
+        destination: pass.DestinationName50,
+        expectedArrival: pass.ExpectedArrivalTime,
+        expectedDeparture: pass.ExpectedDepartureTime,
+        targetArrival: pass.TargetArrivalTime,
+        targetDeparture: pass.TargetDepartureTime,
+        transportType: pass.TransportType,
+        operator: pass.OperatorCode || pass.DataOwnerCode,
+        stopAreaCode: pass.StopAreaCode || stopAreaCode,
+        timingPointCode: pass.TimingPointCode,
+        timingPointName: pass.TimingPointName,
+        timingPointTown: pass.TimingPointTown,
+        latitude: pass.Latitude,
+        longitude: pass.Longitude,
+        status: pass.TripStopStatus,
+        wheelchairAccessible: pass.WheelChairAccessible || pass.TimingPointWheelChairAccessible,
+        realtime: Boolean(pass.ExpectedDepartureTime || pass.ExpectedArrivalTime),
+        lastUpdate: pass.LastUpdateTimeStamp,
+      });
+    }
+  }
+  passes.sort((a,b)=>String(a.expectedDeparture||a.expectedArrival||'').localeCompare(String(b.expectedDeparture||b.expectedArrival||'')));
+  return { stopAreaCode, passes, generatedAt: new Date().toISOString(), source: 'v0.ovapi.nl' };
+}
+
+app.get('/api/v1/ovapi/stop/:code', async (req: any, reply) => {
+  const code = String(req.params.code || '').trim();
+  if (!code) return reply.code(400).send({ error: 'missing stop code' });
+  const cached = v0Cache.get(code);
+  if (cached && Date.now() - cached.ts < V0_TTL_MS) return cached.data;
+  try {
+    const url = `http://v0.ovapi.nl/stopareacode/${encodeURIComponent(code)}`;
+    const { buffer } = await fetchBuffer(url, { 'Accept': 'application/json' });
+    const raw = JSON.parse(buffer.toString('utf-8'));
+    const data = normalizeV0Stop(raw, code);
+    v0Cache.set(code, { ts: Date.now(), data });
+    return data;
+  } catch (e: any) {
+    if (cached) return { ...cached.data, stale: true, error: e?.message || String(e) };
+    return reply.code(502).send({ error: e?.message || String(e) });
+  }
+});
+
+app.get('/api/v1/ovapi/line/:code', async (req: any, reply) => {
+  const code = String(req.params.code || '').trim();
+  if (!code) return reply.code(400).send({ error: 'missing line code' });
+  const cacheKey = `line:${code}`;
+  const cached = v0Cache.get(cacheKey);
+  if (cached && Date.now() - cached.ts < V0_TTL_MS) return cached.data;
+  try {
+    const url = `http://v0.ovapi.nl/line/${encodeURIComponent(code)}`;
+    const { buffer } = await fetchBuffer(url, { 'Accept': 'application/json' });
+    const raw = JSON.parse(buffer.toString('utf-8'));
+    const data = { line: code, raw, generatedAt: new Date().toISOString(), source: 'v0.ovapi.nl' };
+    v0Cache.set(cacheKey, { ts: Date.now(), data });
+    return data;
+  } catch (e: any) {
+    if (cached) return { ...cached.data, stale: true, error: e?.message || String(e) };
+    return reply.code(502).send({ error: e?.message || String(e) });
+  }
+});
+
 app.listen({ port: PORT, host: HOST }).catch((err) => { app.log.error(err); process.exit(1); });
