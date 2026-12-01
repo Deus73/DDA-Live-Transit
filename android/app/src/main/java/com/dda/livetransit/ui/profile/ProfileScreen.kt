@@ -170,13 +170,9 @@ fun ProfileScreen(modifier: Modifier = Modifier) {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text(stringResource(R.string.profile_title), style = MaterialTheme.typography.headlineMedium)
-        Text(stringResource(R.string.profile_local_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
 
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f))) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = { editingInfo = !editingInfo }) { Text(if (editingInfo) "Klaar" else "Bewerken") }
-                }
                 @Composable fun Field(label: String, value: String, singleLine: Boolean = true, minLines: Int = 1, onValue: (String) -> Unit) {
                     OutlinedTextField(
                         value = value,
@@ -192,27 +188,21 @@ fun ProfileScreen(modifier: Modifier = Modifier) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
                     val faceFile = slotFile(DocSlot.FACE)
                     val faceBmp = remember(refresh) { faceFile.takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.absolutePath)?.asImageBitmap() } }
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Box(Modifier.fillMaxWidth()) {
-                            Box(
-                                Modifier.fillMaxWidth().aspectRatio(0.85f).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                if (faceBmp != null) Image(faceBmp, "Gezichtsfoto", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                                else Text(stringResource(R.string.profile_face), style = MaterialTheme.typography.labelSmall)
-                            }
-                            IconButton(onClick = { editFaceMenu = true }, modifier = Modifier.align(Alignment.BottomEnd).padding(4.dp).size(30.dp).background(MaterialTheme.colorScheme.primary, CircleShape)) {
-                                Icon(Icons.Default.Edit, "Edit", tint = Color.White, modifier = Modifier.size(15.dp))
-                            }
-                            DropdownMenu(expanded = editFaceMenu, onDismissRequest = { editFaceMenu = false }) {
-                                DropdownMenuItem(text = { Text(stringResource(R.string.profile_camera)) }, onClick = { editFaceMenu = false; launchCamera(DocSlot.FACE) })
-                                DropdownMenuItem(text = { Text(stringResource(R.string.profile_file)) }, onClick = { editFaceMenu = false; launchPick(DocSlot.FACE) })
-                            }
+                    Box(Modifier.weight(1f)) {
+                        Box(
+                            Modifier.fillMaxWidth().aspectRatio(0.85f).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (faceBmp != null) Image(faceBmp, "Gezichtsfoto", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                            else Text(stringResource(R.string.profile_face), style = MaterialTheme.typography.labelSmall)
                         }
-                        Field("Woonplaats", woonplaats) { v -> woonplaats = v; writeMeta(dir, "woonplaats", v) }
-                        Field("Bloedgroep", bloedgroep) { v -> bloedgroep = v; writeMeta(dir, "bloedgroep", v) }
-                        Field("Medicatie", medicatie) { v -> medicatie = v; writeMeta(dir, "medicatie", v) }
-                        Field("Contactinfo", contactinfo, singleLine = false, minLines = 2) { v -> contactinfo = v; writeMeta(dir, "contactinfo", v) }
+                        IconButton(onClick = { editFaceMenu = true }, modifier = Modifier.align(Alignment.BottomEnd).padding(4.dp).size(30.dp).background(MaterialTheme.colorScheme.primary, CircleShape)) {
+                            Icon(Icons.Default.Edit, "Edit", tint = Color.White, modifier = Modifier.size(15.dp))
+                        }
+                        DropdownMenu(expanded = editFaceMenu, onDismissRequest = { editFaceMenu = false }) {
+                            DropdownMenuItem(text = { Text(stringResource(R.string.profile_camera)) }, onClick = { editFaceMenu = false; launchCamera(DocSlot.FACE) })
+                            DropdownMenuItem(text = { Text(stringResource(R.string.profile_file)) }, onClick = { editFaceMenu = false; launchPick(DocSlot.FACE) })
+                        }
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Field("Naam", naam) { v -> naam = v; writeMeta(dir, "naam", v) }
@@ -220,11 +210,15 @@ fun ProfileScreen(modifier: Modifier = Modifier) {
                         Field("Geboortedatum", geboortedatum) { v -> geboortedatum = v; writeMeta(dir, "geboortedatum", v) }
                     }
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
+                Field("Woonplaats", woonplaats) { v -> woonplaats = v; writeMeta(dir, "woonplaats", v) }
+                Field("Bloedgroep", bloedgroep) { v -> bloedgroep = v; writeMeta(dir, "bloedgroep", v) }
+                Field("Medicatie", medicatie) { v -> medicatie = v; writeMeta(dir, "medicatie", v) }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     IconButton(onClick = { editingInfo = !editingInfo }) {
                         Icon(Icons.Default.Edit, contentDescription = if (editingInfo) "Klaar" else "Bewerken", tint = MaterialTheme.colorScheme.primary)
                     }
                 }
+                Field("Contactinfo", contactinfo, singleLine = false, minLines = 2) { v -> contactinfo = v; writeMeta(dir, "contactinfo", v) }
             }
         }
 
@@ -244,6 +238,8 @@ fun ProfileScreen(modifier: Modifier = Modifier) {
         IdCard(title = stringResource(R.string.profile_id_front), slot = DocSlot.ID_FRONT, dir = dir, refresh = refresh, onClick = { fullScreenFlipped = false; fullScreenSlot = DocSlot.ID_FRONT })
         IdCard(title = stringResource(R.string.profile_id_back), slot = DocSlot.ID_BACK, dir = dir, refresh = refresh, onClick = { fullScreenFlipped = false; fullScreenSlot = DocSlot.ID_BACK })
 
+        Spacer(Modifier.height(8.dp))
+        Text(stringResource(R.string.profile_local_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
     }
 }
 

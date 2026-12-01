@@ -14,6 +14,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -43,12 +44,11 @@ fun DdaApp() {
         stringResource(R.string.tab_lines),
         stringResource(R.string.tab_stops),
         stringResource(R.string.tab_favorites),
-        stringResource(R.string.tab_history),
         stringResource(R.string.tab_tickets),
         stringResource(R.string.tab_profile),
         stringResource(R.string.tab_settings),
     )
-    val icons = listOf(Icons.Default.Map, Icons.Default.DirectionsBus, Icons.Default.Place, Icons.Default.Favorite, Icons.Default.History, Icons.Default.ConfirmationNumber, Icons.Default.Person, Icons.Default.Settings)
+    val icons = listOf(Icons.Default.Map, Icons.Default.DirectionsBus, Icons.Default.Place, Icons.Default.Favorite, Icons.Default.ConfirmationNumber, Icons.Default.Person, Icons.Default.Settings)
 
     Scaffold(
         bottomBar = {
@@ -58,21 +58,20 @@ fun DdaApp() {
                         selected = selectedTab == index,
                         onClick = { selectedTab = index },
                         icon = { Icon(icons[index], contentDescription = label) },
-                        label = { Text(label) }
+                        label = { Text(label, maxLines = 1, style = MaterialTheme.typography.labelSmall, softWrap = false) }
                     )
                 }
             }
         }
     ) { padding ->
         when (selectedTab) {
-            0 -> LiveMapScreen(modifier = Modifier.padding(padding), externalLineFilter = pendingLineFilter, onExternalLineConsumed = { pendingLineFilter = null }, onOpenSettings = { selectedTab = 7 })
-            1 -> RoutesScreen(modifier = Modifier.padding(padding), onRouteSelected = { line -> pendingLineFilter = line; selectedTab = 0 })
+            0 -> LiveMapScreen(modifier = Modifier.padding(padding), externalLineFilter = pendingLineFilter, onExternalLineConsumed = { pendingLineFilter = null }, onOpenSettings = { selectedTab = 6 })
+            1 -> RoutesScreen(modifier = Modifier.padding(padding), activeLine = pendingLineFilter, onRouteSelected = { line -> pendingLineFilter = line; selectedTab = 0 })
             2 -> StopsScreen(modifier = Modifier.padding(padding))
             3 -> FavoritesScreen(modifier = Modifier.padding(padding))
-            4 -> HistoryScreen(modifier = Modifier.padding(padding))
-            5 -> TicketsScreen(modifier = Modifier.padding(padding))
-            6 -> ProfileScreen(modifier = Modifier.padding(padding))
-            7 -> SettingsScreen(modifier = Modifier.padding(padding))
+            4 -> TicketsScreen(modifier = Modifier.padding(padding))
+            5 -> ProfileScreen(modifier = Modifier.padding(padding))
+            6 -> SettingsScreen(modifier = Modifier.padding(padding))
         }
     }
 }

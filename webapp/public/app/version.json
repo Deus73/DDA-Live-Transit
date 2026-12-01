@@ -1,8 +1,8 @@
 {
-  "version": "1.0.3",
-  "versionCode": 4,
+  "version": "1.0.4",
+  "versionCode": 5,
   "app": "DDA Live Transit",
-  "apkUrl": "https://transit.dda.network/app/dda-live-transit-v1.0.3.apk",
-  "releaseNotes": "Nachtvisie, ritplanner, 10 instap-piepjes, taalvlaggen, dynamische route-iconen, compacter instellingen, logo-knop menu.",
-  "updatedAt": "2026-12-01T11:45:00Z"
+  "apkUrl": "https://transit.dda.network/app/dda-live-transit-v1.0.4.apk",
+  "releaseNotes": "Profiel herwerkt, ID fullscreen 90°, bus-tap volgt live, ritplanner-knop op kaart, historie in instellingen, lijnen zoeken/favorieten bovenaan, compacte nav-labels, GTFS buiten appmap.",
+  "updatedAt": "2026-12-01T18:30:00Z"
 }

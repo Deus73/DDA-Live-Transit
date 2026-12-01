@@ -357,11 +357,17 @@ fun LiveMapScreen(
             ) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Image(painter = painterResource(R.drawable.bus_zeeland), contentDescription = "Bus", modifier = Modifier.width(72.dp))
+                        val next = state.stopDepartures.firstOrNull()
+                        Image(
+                            painter = painterResource(R.drawable.bus_zeeland),
+                            contentDescription = "Volg bus",
+                            modifier = Modifier.width(72.dp).clickable {
+                                viewModel.followBusForRoute(next?.routeShortName ?: next?.routeLongName)
+                            }
+                        )
                         Column(Modifier.weight(1f)) {
                             Text(stringResource(R.string.stop_timetable_title, stopSel.name), style = MaterialTheme.typography.titleSmall)
-                            val next = state.stopDepartures.firstOrNull()
-                            if (next != null) Text("Volgende: ${next.departureTime} • ${next.routeShortName ?: next.routeLongName ?: "?"}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                            if (next != null) Text("Volgende: ${next.departureTime} • ${next.routeShortName ?: next.routeLongName ?: "?"} • tik bus om te volgen", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                         }
                     }
                     if (state.stopDepartures.isEmpty()) {
@@ -484,7 +490,7 @@ fun LiveMapScreen(
 
         SmallFloatingActionButton(
             onClick = { planOpen = !planOpen },
-            modifier = Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = 132.dp)
+            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 184.dp)
         ) { Text("🧭") }
 
         if (planOpen) {

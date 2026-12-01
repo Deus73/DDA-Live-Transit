@@ -3,9 +3,9 @@
     <string name="tab_live_map">Live-Karte</string>
     <string name="tab_lines">Linien</string>
     <string name="tab_stops">Haltestellen</string>
-    <string name="tab_favorites">Favoriten</string>
-    <string name="tab_history">Verlauf</string>
-    <string name="tab_settings">Einstellungen</string>
+    <string name="tab_favorites">Favs</string>
+    <string name="tab_history">Hist.</string>
+    <string name="tab_settings">Settings</string>
     <string name="search_hint">Haltestelle, Linie oder Ziel suchen</string>
     <string name="refresh">Aktualisieren</string>
     <string name="no_vehicles">Keine Fahrzeuge gefunden</string>

@@ -15,8 +15,10 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -26,20 +28,24 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @Composable
-fun RoutesScreen(modifier: Modifier = Modifier, viewModel: RoutesViewModel = hiltViewModel(), onRouteSelected: (String) -> Unit = {}) {
+fun RoutesScreen(modifier: Modifier = Modifier, viewModel: RoutesViewModel = hiltViewModel(), activeLine: String? = null, onRouteSelected: (String) -> Unit = {}) {
     val routes by viewModel.routes.collectAsStateWithLifecycle()
     val msg by viewModel.msg.collectAsStateWithLifecycle()
     val favorites by viewModel.favorites.collectAsStateWithLifecycle()
+    val query by viewModel.query.collectAsStateWithLifecycle()
+    LaunchedEffect(activeLine) { viewModel.setActiveLine(activeLine) }
     Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(R.string.routes_title), style = MaterialTheme.typography.headlineMedium)
+        OutlinedTextField(value = query, onValueChange = viewModel::setQuery, label = { Text("Zoek lijn of bestemming") }, singleLine = true, modifier = Modifier.fillMaxWidth())
         msg?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(routes, key={ "${it.source}:${it.routeId}" }) { r ->
                 val favKey = "route:${r.source}:${r.routeId}:${r.shortName ?: ""}"
                 val isFav = favKey in favorites
+                val isActive = activeLine != null && (r.shortName ?: "").equals(activeLine, ignoreCase = true)
                 Card(onClick = { r.shortName?.let(onRouteSelected) }, modifier = Modifier.fillMaxWidth()) { Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Column(Modifier.weight(1f)) {
-                        Text(stringResource(R.string.route_line_title, r.shortName ?: "?", r.longName ?: ""), style = MaterialTheme.typography.titleSmall)
+                        Text((if (isActive) "• " else "") + stringResource(R.string.route_line_title, r.shortName ?: "?", r.longName ?: ""), style = MaterialTheme.typography.titleSmall)
                         Text(stringResource(R.string.route_id_label, r.routeId), style = MaterialTheme.typography.bodySmall)
                         Text(stringResource(R.string.route_agency_source, r.agencyId ?: "n/b", r.source), style = MaterialTheme.typography.bodySmall)
                     }

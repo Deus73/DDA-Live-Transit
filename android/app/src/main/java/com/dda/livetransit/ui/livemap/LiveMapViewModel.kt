@@ -452,6 +452,16 @@ class LiveMapViewModel @Inject constructor(
         _uiState.value = _uiState.value.copy(followSelected = !_uiState.value.followSelected)
     }
 
+    fun followBusForRoute(routeShortName: String?) {
+        val needle = routeShortName?.trim()?.lowercase()?.takeIf { it.isNotBlank() } ?: return
+        val vehicle = _uiState.value.vehicles.firstOrNull { v ->
+            (v.lineNumber ?: "").lowercase() == needle || (v.routeId ?: "").lowercase().contains(needle)
+        } ?: _uiState.value.vehicles.firstOrNull { v -> (v.lineNumber ?: "").lowercase().contains(needle) }
+        if (vehicle != null) {
+            _uiState.value = _uiState.value.copy(selectedVehicleId = vehicle.id, selectedStop = null, stopDepartures = emptyList(), stopRouteShapes = emptyList(), followSelected = true)
+        }
+    }
+
     fun toggleAlarmForSelected() {
         val selected = _uiState.value.selectedVehicleId ?: return
         val current = _uiState.value.alarmVehicleId

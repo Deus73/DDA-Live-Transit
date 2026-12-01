@@ -31,6 +31,7 @@ import androidx.core.content.ContextCompat
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
 import com.dda.livetransit.R
+import com.dda.livetransit.ui.history.HistoryScreen
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.Manifest
@@ -47,6 +48,14 @@ fun SettingsScreen(
     val updateStatus by viewModel.updateStatus.collectAsStateWithLifecycle()
     val updateUrl by viewModel.updateUrl.collectAsStateWithLifecycle()
     var backendDraft by remember(settings.backendBaseUrl) { mutableStateOf(settings.backendBaseUrl) }
+    var showHistory by remember { mutableStateOf(false) }
+    if (showHistory) {
+        Column(modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { showHistory = false }) { Text("← Terug naar instellingen") }
+            HistoryScreen(modifier = Modifier.fillMaxSize())
+        }
+        return
+    }
 
     Column(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(10.dp),
@@ -172,6 +181,10 @@ fun SettingsScreen(
                 }
             }
         }
+
+        androidx.compose.material3.HorizontalDivider()
+        Text("Historie", style = MaterialTheme.typography.labelLarge)
+        Button(onClick = { showHistory = true }) { Text("Open historie") }
 
         Text(stringResource(R.string.data_sources_note), style = MaterialTheme.typography.labelSmall)
         Text(stringResource(R.string.location_privacy_note), style = MaterialTheme.typography.labelSmall)
