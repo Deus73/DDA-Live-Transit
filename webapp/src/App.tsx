@@ -17,6 +17,10 @@ export default function App() {
   const [sat, setSat] = useState(false)
   const [autoFit, setAutoFit] = useState(true)
   const [panelSize, setPanelSize] = useState(0) // 0 mini,1 small,2 medium,3 full
+  const [showStops, setShowStops] = useState(true)
+  const [showRoutes, setShowRoutes] = useState(true)
+  const [selectedStop, setSelectedStop] = useState<any|null>(null)
+  const [stopDepartures, setStopDepartures] = useState<any[]>([])
   const didFit = useRef(false)
 
   useEffect(() => {
@@ -108,6 +112,25 @@ export default function App() {
     } catch (e:any) { setStatus(`Fout: ${e?.message||e}`) }
   }
 
+  async function loadNearby() {
+    if (!navigator.geolocation) { setStatus('Geolocatie niet beschikbaar'); return }
+    navigator.geolocation.getCurrentPosition(async (pos) => {
+      try {
+        const lat = pos.coords.latitude, lon = pos.coords.longitude
+        const r = await fetch(`${API}/api/v1/drgl/nearby?lat=${lat}&lon=${lon}`)
+        const j = await r.json()
+        const stops = (j.stops || []).slice(0, 5)
+        if (stops.length === 0) { setStatus('Geen nabijgelegen haltes gevonden'); return }
+        const top = stops[0]
+        setSelectedStop(top)
+        const depR = await fetch(`${API}/api/v1/drgl/stop/${encodeURIComponent(top.stopId)}`)
+        const depJ = await depR.json()
+        setStopDepartures((depJ.departures || []).slice(0, 8))
+        setStatus(`Dichtstbij: ${top.name} • ${top.place || ''}`)
+      } catch (e:any) { setStatus(`Nabij fout: ${e?.message||e}`) }
+    }, () => setStatus('Locatie geweigerd'))
+  }
+
   useEffect(() => { load(); const t=setInterval(load, 15000); return ()=>clearInterval(t) }, [])
   function fitVehicles() { const map=mapRef.current; const f=getFiltered(); if(!map||!f.length) return; const b=new maplibregl.LngLatBounds(); f.forEach(v=>b.extend([v.longitude,v.latitude])); if(!b.isEmpty()) map.fitBounds(b,{padding:40,maxZoom:13,duration:400}) }
 
@@ -131,6 +154,11 @@ export default function App() {
           <button onClick={fitVehicles}>Fit</button>
           <button className={autoFit?'active':''} onClick={()=>{setAutoFit(a=>!a); didFit.current=false}}>Auto-fit</button>
         </div>
+        <div className="row">
+          <button className={showStops?'active':''} onClick={()=>setShowStops(v=>!v)}>Haltes</button>
+          <button className={showRoutes?'active':''} onClick={()=>setShowRoutes(v=>!v)}>Routes</button>
+          <button onClick={loadNearby}>🚏 Nabij</button>
+        </div>
         <div className="muted">{status}</div>
       </>}
       {panelSize>=2 && <>
@@ -138,6 +166,12 @@ export default function App() {
         {selected && <div className="item" style={{marginTop:8}}>
           <div><span className="badge">{selected.lineNumber||'?'}</span>{selected.operator}</div>
           <div className="muted">{selected.destination?`→ ${selected.destination}`:''} {selected.nextStop?`• halte: ${selected.nextStop}`:''} {selected.bearing!=null?`• ${Math.round(selected.bearing)}°`:''}</div>
+        </div>}
+        {selectedStop && <div className="item" style={{marginTop:8}}>
+          <div><strong>🚏 {selectedStop.name}</strong> <span className="muted">{selectedStop.place||''}</span></div>
+          {stopDepartures.length === 0 ? <div className="muted">Geen vertrektijden</div> : stopDepartures.slice(0,6).map((d:any,i:number)=>(
+            <div key={i} className="muted" style={{color: i>=stopDepartures.length-2 ? '#ff8a80' : '#9fb3c8'}}>{d.time} <span className="badge" style={{marginLeft:4,marginRight:4}}>{d.line||'?'}</span>{d.destination||''}</div>
+          ))}
         </div>}
       </>}
       {panelSize>=3 && <>
