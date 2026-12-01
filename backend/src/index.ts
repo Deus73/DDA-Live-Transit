@@ -1,6 +1,8 @@
 import Fastify from 'fastify';
 import cors from '@fastify/cors';
 import 'dotenv/config';
+import fs from 'node:fs';
+import path from 'node:path';
 import { parseVehiclePositions, parseAlerts } from './gtfsrt.js';
 
 const app = Fastify({ logger: true });
@@ -406,6 +408,43 @@ app.get('/api/v1/drgl/stop/:id', async (req:any, reply) => {
   const stopPath = id.startsWith('/') ? id : `/stop/${encodeURIComponent(id)}`;
   try { const html = await drglFetch(stopPath); return { stopId:id, ...parseDrglDepartures(html), generatedAt:new Date().toISOString(), source:'drgl.nl' }; }
   catch(e:any){ return reply.code(502).send({ error:e?.message||String(e) }); }
+});
+
+// Stops bbox endpoint (static GTFS stops index)
+type StopIndexItem = { id: string; name: string; lat: number; lon: number; kind?: string };
+let stopsIndex: StopIndexItem[] | null = null;
+function getStopsIndex(): StopIndexItem[] {
+  if (stopsIndex) return stopsIndex;
+  const candidates = [
+    process.env.STOPS_DATA_PATH?.trim(),
+    './data/stops.json',
+    '../webapp/public/data/stops.json',
+    './webapp/public/data/stops.json',
+  ].filter(Boolean) as string[];
+  for (const p of candidates) {
+    try {
+      const raw = fs.readFileSync(path.resolve(p), 'utf8');
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) { stopsIndex = parsed; return stopsIndex; }
+    } catch {}
+  }
+  stopsIndex = [];
+  return stopsIndex;
+}
+
+app.get('/api/v1/stops/bbox', async (req, reply) => {
+  const q = req.query as any;
+  const minLat = Number(q.minLat), minLon = Number(q.minLon), maxLat = Number(q.maxLat), maxLon = Number(q.maxLon);
+  const limit = Math.min(Math.max(Number(q.limit) || 2000, 1), 5000);
+  if (![minLat,minLon,maxLat,maxLon].every(Number.isFinite)) return reply.code(400).send({ error: 'minLat,minLon,maxLat,maxLon required' });
+  const all = getStopsIndex();
+  const out: StopIndexItem[] = [];
+  for (let i = 0; i < all.length && out.length < limit; i++) {
+    const s = all[i];
+    if (s.lat < minLat || s.lat > maxLat || s.lon < minLon || s.lon > maxLon) continue;
+    out.push(s);
+  }
+  reply.header('Cache-Control', 'public, max-age=300').send({ stops: out, count: out.length, total: all.length });
 });
 
 app.listen({ port: PORT, host: HOST }).catch((err) => { app.log.error(err); process.exit(1); });
