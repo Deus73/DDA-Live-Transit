@@ -1,8 +1,8 @@
 {
-  "version": "1.0.11",
-  "versionCode": 12,
+  "version": "1.0.12",
+  "versionCode": 13,
   "app": "DDA Live Transit",
-  "apkUrl": "https://transit.dda.network/app/dda-live-transit-v1.0.11.apk",
-  "releaseNotes": "Fix crash bij openen door TaxiViewModel init-volgorde; taxi-tab, favorieten in instellingen, waterbarrière.",
-  "updatedAt": "2026-12-01T21:45:00Z"
+  "apkUrl": "https://transit.dda.network/app/dda-live-transit-v1.0.12.apk",
+  "releaseNotes": "Sluis: grens-taxi's Knokke-Heist en Brugge toegevoegd.",
+  "updatedAt": "2026-12-02T00:05:00Z"
 }
