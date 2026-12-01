@@ -24,6 +24,7 @@ export default function App() {
   const didFit = useRef(false)
   const stopsDataRef = useRef<any[]>([])
   const routeShapesRef = useRef<any | null>(null)
+  const stopRoutesRef = useRef<any | null>(null)
 
   useEffect(() => {
     if (!divRef.current || mapRef.current) return
@@ -114,6 +115,19 @@ export default function App() {
             const sid = dj.stops?.[0]?.stopId
             if (sid) { const sr = await fetch(`${API}/api/v1/drgl/stop/${encodeURIComponent(sid)}`); const sj = await sr.json(); setStopDepartures((sj.departures||[]).slice(0,8)) }
           }
+        } catch {}
+        try {
+          if (!stopRoutesRef.current) { const rr = await fetch('/data/stop-routes.json'); stopRoutesRef.current = await rr.json() }
+          if (!routeShapesRef.current) { const rs = await fetch('/data/route-shapes.json'); routeShapesRef.current = await rs.json() }
+          const lines: string[] = (stopRoutesRef.current?.[p.id] || []).slice(0, 6)
+          const feats:any[] = []
+          for (const ln of lines) {
+            const key = Object.keys(routeShapesRef.current||{}).find(k => k.toLowerCase() === String(ln).toLowerCase())
+            const shapes = key ? (routeShapesRef.current[key]||[]) : []
+            shapes.forEach((s:any)=>feats.push({ type:'Feature', geometry:{ type:'LineString', coordinates:s.coords }, properties:{ name:s.name||'' } }))
+          }
+          const src = mapRef.current?.getSource('route-shapes') as GeoJSONSource | undefined
+          src?.setData({ type:'FeatureCollection', features: feats } as any)
         } catch {}
       }
     }
