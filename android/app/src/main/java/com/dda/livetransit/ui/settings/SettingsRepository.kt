@@ -19,6 +19,11 @@ data class AppSettings(
     val backendBaseUrl: String = "https://api.transit.dda.network",
     val historyRetentionHours: Int = 6,
     val locationEnabled: Boolean = false,
+    val showBusStops: Boolean = true,
+    val showBusRoutes: Boolean = true,
+    val showTrainStops: Boolean = true,
+    val showTrainRoutes: Boolean = true,
+    val showHuub: Boolean = true,
 )
 
 @Singleton
@@ -29,6 +34,11 @@ class SettingsRepository @Inject constructor(
     private val backendKey = stringPreferencesKey("backend_base_url")
     private val retentionKey = intPreferencesKey("history_retention_hours")
     private val locationKey = booleanPreferencesKey("location_enabled")
+    private val showBusStopsKey = booleanPreferencesKey("show_bus_stops")
+    private val showBusRoutesKey = booleanPreferencesKey("show_bus_routes")
+    private val showTrainStopsKey = booleanPreferencesKey("show_train_stops")
+    private val showTrainRoutesKey = booleanPreferencesKey("show_train_routes")
+    private val showHuubKey = booleanPreferencesKey("show_huub")
 
     val settings: Flow<AppSettings> = context.settingsDataStore.data.map { p ->
         AppSettings(
@@ -36,22 +46,21 @@ class SettingsRepository @Inject constructor(
             backendBaseUrl = p[backendKey]?.ifBlank { "https://api.transit.dda.network" } ?: "https://api.transit.dda.network",
             historyRetentionHours = p[retentionKey] ?: 6,
             locationEnabled = p[locationKey] ?: false,
+            showBusStops = p[showBusStopsKey] ?: true,
+            showBusRoutes = p[showBusRoutesKey] ?: true,
+            showTrainStops = p[showTrainStopsKey] ?: true,
+            showTrainRoutes = p[showTrainRoutesKey] ?: true,
+            showHuub = p[showHuubKey] ?: true,
         )
     }
 
-    suspend fun setRefreshSeconds(value: Int) {
-        context.settingsDataStore.edit { it[refreshKey] = value.coerceIn(5, 60) }
-    }
-
-    suspend fun setBackendBaseUrl(value: String) {
-        context.settingsDataStore.edit { it[backendKey] = value.trim() }
-    }
-
-    suspend fun setHistoryRetentionHours(value: Int) {
-        context.settingsDataStore.edit { it[retentionKey] = value.coerceIn(1, 24) }
-    }
-
-    suspend fun setLocationEnabled(value: Boolean) {
-        context.settingsDataStore.edit { it[locationKey] = value }
-    }
+    suspend fun setRefreshSeconds(value: Int) { context.settingsDataStore.edit { it[refreshKey] = value.coerceIn(5, 60) } }
+    suspend fun setBackendBaseUrl(value: String) { context.settingsDataStore.edit { it[backendKey] = value.trim() } }
+    suspend fun setHistoryRetentionHours(value: Int) { context.settingsDataStore.edit { it[retentionKey] = value.coerceIn(1, 24) } }
+    suspend fun setLocationEnabled(value: Boolean) { context.settingsDataStore.edit { it[locationKey] = value } }
+    suspend fun setShowBusStops(value: Boolean) { context.settingsDataStore.edit { it[showBusStopsKey] = value } }
+    suspend fun setShowBusRoutes(value: Boolean) { context.settingsDataStore.edit { it[showBusRoutesKey] = value } }
+    suspend fun setShowTrainStops(value: Boolean) { context.settingsDataStore.edit { it[showTrainStopsKey] = value } }
+    suspend fun setShowTrainRoutes(value: Boolean) { context.settingsDataStore.edit { it[showTrainRoutesKey] = value } }
+    suspend fun setShowHuub(value: Boolean) { context.settingsDataStore.edit { it[showHuubKey] = value } }
 }

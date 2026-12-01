@@ -16,6 +16,7 @@ export default function App() {
   const [selected, setSelected] = useState<Vehicle|null>(null)
   const [sat, setSat] = useState(false)
   const [autoFit, setAutoFit] = useState(true)
+  const [panelSize, setPanelSize] = useState(0) // 0 mini,1 small,2 medium,3 full
   const didFit = useRef(false)
 
   useEffect(() => {
@@ -113,29 +114,38 @@ export default function App() {
   const filtered = getFiltered()
   return <div className="app">
     <div ref={divRef} className="map" />
-    <div className="panel">
-      <h1>DDA Live Transit</h1>
-      <div className="row">
-        <input value={filter} onChange={e=>setFilter(e.target.value)} placeholder="Filter lijn/operator..." />
-        <button onClick={load}>Refresh</button>
+    <div className={`panel ${panelSize===0?'mini':panelSize===1?'small':''}`}>
+      <div style={{display:'flex',gap:6,alignItems:'center'}}>
+        <h1 style={{flex:1}}>{panelSize===0 ? `🚍 ${filtered.length}` : 'DDA Live Transit'}</h1>
+        <button onClick={()=>setPanelSize(s => (s+1)%4)} title="Paneel grootte">{panelSize===0?'◀':panelSize===3?'•':'▾'}</button>
       </div>
-      <div className="row">
-        <button className={sat?'active':''} onClick={()=>setSat(s=>!s)}>Sat</button>
-        <button onClick={fitVehicles}>Fit</button>
-        <button className={autoFit?'active':''} onClick={()=>{setAutoFit(a=>!a); didFit.current=false}}>Auto-fit</button>
-      </div>
-      <div className="muted">{status}</div>
-      <div className="muted" style={{marginTop:4}}>API: {API}</div>
-      {selected && <div className="item" style={{marginTop:8}}>
-        <div><span className="badge">{selected.lineNumber||'?'}</span>{selected.operator}</div>
-        <div className="muted">{selected.destination?`→ ${selected.destination}`:''} {selected.nextStop?`• halte: ${selected.nextStop}`:''} {selected.bearing!=null?`• ${Math.round(selected.bearing)}°`:''}</div>
-      </div>}
-      <div className="list" style={{marginTop:8}}>
-        {filtered.slice(0,40).map(v => <div key={v.id} className="item" onClick={()=>setSelected(v)} style={{cursor:'pointer',background:selected?.id===v.id?'rgba(29,233,182,.12)':'transparent'}}>
-          <span className="badge">{v.lineNumber||'?'}</span>{v.operator} <span className="muted">{v.positionType||''} {v.bearing!=null?`${Math.round(v.bearing)}°`:''}</span>
-        </div>)}
-      </div>
-      <div className="muted" style={{marginTop:8}}><a href="https://github.com/Deus73/DDA-Live-Transit/blob/master/PRIVACY_POLICY.md" target="_blank" rel="noreferrer" style={{color:'#9fb3c8'}}>Privacy</a></div>
+      {panelSize>=1 && <>
+        <div className="row">
+          <input value={filter} onChange={e=>setFilter(e.target.value)} placeholder="Filter lijn/operator..." />
+          <button onClick={load}>Refresh</button>
+        </div>
+        <div className="row">
+          <button className={sat?'active':''} onClick={()=>setSat(s=>!s)}>Sat</button>
+          <button onClick={fitVehicles}>Fit</button>
+          <button className={autoFit?'active':''} onClick={()=>{setAutoFit(a=>!a); didFit.current=false}}>Auto-fit</button>
+        </div>
+        <div className="muted">{status}</div>
+      </>}
+      {panelSize>=2 && <>
+        <div className="muted" style={{marginTop:4}}>API: {API}</div>
+        {selected && <div className="item" style={{marginTop:8}}>
+          <div><span className="badge">{selected.lineNumber||'?'}</span>{selected.operator}</div>
+          <div className="muted">{selected.destination?`→ ${selected.destination}`:''} {selected.nextStop?`• halte: ${selected.nextStop}`:''} {selected.bearing!=null?`• ${Math.round(selected.bearing)}°`:''}</div>
+        </div>}
+      </>}
+      {panelSize>=3 && <>
+        <div className="list" style={{marginTop:8}}>
+          {filtered.slice(0,40).map(v => <div key={v.id} className="item" onClick={()=>setSelected(v)} style={{cursor:'pointer',background:selected?.id===v.id?'rgba(29,233,182,.12)':'transparent'}}>
+            <span className="badge">{v.lineNumber||'?'}</span>{v.operator} <span className="muted">{v.positionType||''} {v.bearing!=null?`${Math.round(v.bearing)}°`:''}</span>
+          </div>)}
+        </div>
+        <div className="muted" style={{marginTop:8}}><a href="https://github.com/Deus73/DDA-Live-Transit/blob/master/PRIVACY_POLICY.md" target="_blank" rel="noreferrer" style={{color:'#9fb3c8'}}>Privacy</a></div>
+      </>}
     </div>
   </div>
 }

@@ -85,6 +85,21 @@ fun SettingsScreen(
                 }
             })
         }
+        Text("Kaartlagen", style = MaterialTheme.typography.titleSmall)
+        listOf(
+            Triple("Bushaltes tonen", settings.showBusStops, viewModel::setShowBusStops),
+            Triple("Bustrajecten tonen", settings.showBusRoutes, viewModel::setShowBusRoutes),
+            Triple("Treinhaltes tonen", settings.showTrainStops, viewModel::setShowTrainStops),
+            Triple("Treintrajecten tonen", settings.showTrainRoutes, viewModel::setShowTrainRoutes),
+            Triple("Huub / buurtbus tonen", settings.showHuub, viewModel::setShowHuub),
+        ).forEach { (label, checked, setter) ->
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+                Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                Switch(checked = checked, onCheckedChange = setter)
+            }
+        }
+        Text("Huub / buurtbus: bel 088 - 1539 777 (Vlaanderen) of check de vervoerder in je regio.", style = MaterialTheme.typography.bodySmall)
+
         OutlinedTextField(
             value = backendDraft,
             onValueChange = {

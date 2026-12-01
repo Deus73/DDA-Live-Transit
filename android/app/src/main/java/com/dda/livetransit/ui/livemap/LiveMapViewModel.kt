@@ -88,6 +88,11 @@ data class LiveMapUiState(
     val nearbyLoading: Boolean = false,
     val nearbyPanelOpen: Boolean = false,
     val stopRouteShapes: List<List<Pair<Double, Double>>> = emptyList(),
+    val showBusStops: Boolean = true,
+    val showBusRoutes: Boolean = true,
+    val showTrainStops: Boolean = true,
+    val showTrainRoutes: Boolean = true,
+    val showHuub: Boolean = true,
 )
 
 @HiltViewModel
@@ -116,7 +121,14 @@ class LiveMapViewModel @Inject constructor(
             settingsRepository.settings.collect { s ->
                 val changed = first || s.refreshSeconds != currentSettings.refreshSeconds || s.backendBaseUrl != currentSettings.backendBaseUrl
                 currentSettings = s
-                _uiState.value = _uiState.value.copy(locationEnabled = s.locationEnabled)
+                _uiState.value = _uiState.value.copy(
+                    locationEnabled = s.locationEnabled,
+                    showBusStops = s.showBusStops,
+                    showBusRoutes = s.showBusRoutes,
+                    showTrainStops = s.showTrainStops,
+                    showTrainRoutes = s.showTrainRoutes,
+                    showHuub = s.showHuub,
+                )
                 if (changed) startPolling((s.refreshSeconds.coerceIn(5, 60) * 1000L))
                 first = false
             }

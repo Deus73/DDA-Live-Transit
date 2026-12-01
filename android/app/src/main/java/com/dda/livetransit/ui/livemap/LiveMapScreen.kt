@@ -119,7 +119,7 @@ fun LiveMapScreen(
 ) {
     val context = LocalContext.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    var menuExpanded by remember { mutableStateOf(false) }
+    var panelLevel by remember { mutableStateOf(0) } // 0=mini,1=small,2=medium,3=full
     var localizeNonce by remember { mutableStateOf(0) }
     LaunchedEffect(externalLineFilter) {
         if (externalLineFilter != null) {
@@ -149,6 +149,11 @@ fun LiveMapScreen(
             stopRouteShapes = state.stopRouteShapes,
             nearbyStops = state.nearbyStops,
             nearbyPanelOpen = state.nearbyPanelOpen,
+            showBusStops = state.showBusStops,
+            showBusRoutes = state.showBusRoutes,
+            showTrainStops = state.showTrainStops,
+            showTrainRoutes = state.showTrainRoutes,
+            showHuub = state.showHuub,
             onSelect = { viewModel.selectVehicle(it); selectedNextDeparture = null },
             onUserRouteDistance = viewModel::reportUserRouteDistance,
             onSelectNextDeparture = { selectedNextDeparture = it; if (it != null) viewModel.selectStop(null) },
@@ -156,17 +161,19 @@ fun LiveMapScreen(
         )
 
         Card(
-            modifier = Modifier.align(Alignment.TopStart).padding(8.dp).then(if (menuExpanded) Modifier.fillMaxWidth(0.62f) else Modifier),
+            modifier = Modifier.align(Alignment.TopStart).padding(8.dp).then(if (panelLevel >= 3) Modifier.fillMaxWidth(0.62f) else Modifier),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f))
         ) {
             Column(Modifier.padding(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    AssistChip(onClick = { menuExpanded = !menuExpanded }, label = { Text(if (menuExpanded) "◀" else "▶") })
-                    Text(if (menuExpanded) "Live" else "${state.vehicles.size} 🚍", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
-                    if (!menuExpanded && !state.lineFilter.isNullOrBlank()) Text(state.lineFilter ?: "", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                    AssistChip(onClick = { panelLevel = (panelLevel + 1) % 4 }, label = { Text(if (panelLevel == 0) "▶" else if (panelLevel == 3) "•" else "▾") })
+                    Text(if (panelLevel == 0) "${state.vehicles.size} 🚍" else "DDA Live Transit", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+                    if (panelLevel == 0 && !state.lineFilter.isNullOrBlank()) Text(state.lineFilter ?: "", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                 }
-                if (menuExpanded) {
-                    StatusCard(state)
+                if (panelLevel >= 1) {
+                    Text(if (state.loading) stringResource(R.string.loading) else stringResource(R.string.vehicles_count, state.vehicles.size), style = MaterialTheme.typography.bodySmall)
+                }
+                if (panelLevel >= 2) {
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         AssistChip(onClick = { viewModel.setLineFilter(null) }, label = { Text(if (state.lineFilter.isNullOrBlank()) "Alle ✓" else "Alle") })
                         AssistChip(onClick = { viewModel.toggleSatellite() }, label = { Text(if (state.useSatellite) "Sat ✓" else "Sat") })
@@ -180,6 +187,9 @@ fun LiveMapScreen(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
+                }
+                if (panelLevel >= 3) {
+                    StatusCard(state)
                     if (!state.lineFilter.isNullOrBlank()) {
                         val dist = state.userRouteDistanceMeters
                         val proximity = when {
@@ -205,6 +215,18 @@ fun LiveMapScreen(
                 val loc = if (fine || coarse) listOf(android.location.LocationManager.GPS_PROVIDER, android.location.LocationManager.NETWORK_PROVIDER, android.location.LocationManager.FUSED_PROVIDER).firstNotNullOfOrNull { p -> runCatching { lm.getLastKnownLocation(p) }.getOrNull() } else null
                 if (loc != null) viewModel.openNearbyStops(loc.latitude, loc.longitude)
             }) { Text("🚏", style = MaterialTheme.typography.titleMedium) }
+            SmallFloatingActionButton(onClick = {
+                val intents = listOf(
+                    context.packageManager.getLaunchIntentForPackage("com.google.android.apps.walletnfcrel"),
+                    context.packageManager.getLaunchIntentForPackage("be.revolut.revo"),
+                    context.packageManager.getLaunchIntentForPackage("nl.ovchipkaart.ovchip"),
+                    context.packageManager.getLaunchIntentForPackage("nl.ns.android.activity"),
+                    context.packageManager.getLaunchIntentForPackage("com.bancontact.app"),
+                )
+                val intent = intents.firstOrNull { it != null }
+                if (intent != null) runCatching { context.startActivity(intent) }
+                else runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://wallet.google/"))) }
+            }) { Text("💳", style = MaterialTheme.typography.titleMedium) }
         }
 
         val ndSel = selectedNextDeparture
@@ -443,6 +465,11 @@ private fun TransitMap(
     stopRouteShapes: List<List<Pair<Double, Double>>>,
     nearbyStops: List<NearbyStop>,
     nearbyPanelOpen: Boolean,
+    showBusStops: Boolean,
+    showBusRoutes: Boolean,
+    showTrainStops: Boolean,
+    showTrainRoutes: Boolean,
+    showHuub: Boolean,
     onSelect: (String?) -> Unit,
     onUserRouteDistance: (Double?) -> Unit,
     onSelectNextDeparture: (NextDeparture?) -> Unit,
@@ -598,6 +625,16 @@ private fun TransitMap(
         if (!styleReady) return@LaunchedEffect
         val style = map.style ?: return@LaunchedEffect
         applyLineSelectionStyle(style, !lineFilter.isNullOrBlank())
+    }
+
+    LaunchedEffect(showBusStops, showBusRoutes, showTrainStops, showTrainRoutes, styleReady, mapLibreMap) {
+        val map = mapLibreMap ?: return@LaunchedEffect
+        if (!styleReady) return@LaunchedEffect
+        val style = map.style ?: return@LaunchedEffect
+        fun vis(on: Boolean) = if (on) org.maplibre.android.style.layers.Property.VISIBLE else org.maplibre.android.style.layers.Property.NONE
+        style.getLayer("stops-layer")?.setProperties(PropertyFactory.visibility(vis(showBusStops)))
+        style.getLayer("routes-layer")?.setProperties(PropertyFactory.visibility(vis(showBusRoutes)))
+        style.getLayer("stop-routes-layer")?.setProperties(PropertyFactory.visibility(vis(showTrainRoutes || showBusRoutes)))
     }
 
     LaunchedEffect(stopRouteShapes, styleReady, mapLibreMap) {

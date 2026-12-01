@@ -35,6 +35,11 @@ class SettingsViewModel @Inject constructor(
     fun setBackendBaseUrl(value: String) { viewModelScope.launch { repo.setBackendBaseUrl(value) } }
     fun setHistoryRetentionHours(value: Int) { viewModelScope.launch { repo.setHistoryRetentionHours(value) } }
     fun setLocationEnabled(value: Boolean) { viewModelScope.launch { repo.setLocationEnabled(value) } }
+    fun setShowBusStops(value: Boolean) { viewModelScope.launch { repo.setShowBusStops(value) } }
+    fun setShowBusRoutes(value: Boolean) { viewModelScope.launch { repo.setShowBusRoutes(value) } }
+    fun setShowTrainStops(value: Boolean) { viewModelScope.launch { repo.setShowTrainStops(value) } }
+    fun setShowTrainRoutes(value: Boolean) { viewModelScope.launch { repo.setShowTrainRoutes(value) } }
+    fun setShowHuub(value: Boolean) { viewModelScope.launch { repo.setShowHuub(value) } }
 
     fun syncStaticData() {
         viewModelScope.launch {
