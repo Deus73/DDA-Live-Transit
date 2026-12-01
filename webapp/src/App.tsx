@@ -43,6 +43,7 @@ export default function App() {
       addVehicleLayers(map)
       loadStops()
     })
+    map.on('moveend', () => syncStopsByBounds())
     mapRef.current = map
     return () => { map.remove(); mapRef.current = null }
   }, [])
@@ -229,14 +230,33 @@ export default function App() {
     } catch (e:any) { setStatus(`Fout: ${e?.message||e}`) }
   }
 
+  function syncStopsByBounds() {
+    const map = mapRef.current; if (!map) return
+    const src = map.getSource('stops') as GeoJSONSource | undefined; if (!src) return
+    const all = stopsDataRef.current || []
+    if (all.length === 0) return
+    const z = map.getZoom()
+    if (z < 10) { src.setData(empty()); return }
+    const b = map.getBounds()
+    const pad = 0.02
+    const minLon = b.getWest() - pad, maxLon = b.getEast() + pad, minLat = b.getSouth() - pad, maxLat = b.getNorth() + pad
+    const limit = z < 12 ? 800 : z < 14 ? 2000 : 5000
+    const feats:any[] = []
+    for (let i = 0; i < all.length && feats.length < limit; i++) {
+      const s = all[i]
+      if (s.lon < minLon || s.lon > maxLon || s.lat < minLat || s.lat > maxLat) continue
+      if (z < 12 && s.kind !== 'train') continue
+      feats.push({ type:'Feature', geometry:{ type:'Point', coordinates:[s.lon,s.lat] }, properties:{ id:s.id, name:s.name, kind:s.kind } })
+    }
+    src.setData({ type:'FeatureCollection', features: feats } as any)
+  }
+
   async function loadStops() {
     try {
       const r = await fetch('/data/stops.json')
       const j = await r.json()
       stopsDataRef.current = j || []
-      const map = mapRef.current; if (!map) return
-      const src = map.getSource('stops') as GeoJSONSource | undefined
-      if (src) src.setData({ type:'FeatureCollection', features: stopsDataRef.current.map((s:any)=>({ type:'Feature', geometry:{ type:'Point', coordinates:[s.lon,s.lat] }, properties:{ id:s.id, name:s.name, kind:s.kind } })) } as any)
+      syncStopsByBounds()
     } catch {}
   }
 
