@@ -1079,16 +1079,16 @@ private fun cartoTileUrl(backendBaseUrl: String, style: String): String {
     else "https://basemaps.cartocdn.com/$style/{z}/{x}/{y}.png"
 }
 
-private fun darkStyleJson(backendBaseUrl: String): String = """
+private fun darkStyleJson(@Suppress("UNUSED_PARAMETER") backendBaseUrl: String): String = """
 {
   "version": 8,
   "name": "Dark",
   "sources": {
     "dark": {
       "type": "raster",
-      "tiles": ["${cartoTileUrl(backendBaseUrl, "dark_all")}"],
+      "tiles": ["https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}"],
       "tileSize": 256,
-      "attribution": "© OpenStreetMap contributors © CARTO"
+      "attribution": "© Esri, HERE, Garmin, OpenStreetMap contributors"
     }
   },
   "layers": [
@@ -1097,16 +1097,16 @@ private fun darkStyleJson(backendBaseUrl: String): String = """
 }
 """.trimIndent()
 
-private fun nightVisionStyleJson(backendBaseUrl: String): String = """
+private fun nightVisionStyleJson(@Suppress("UNUSED_PARAMETER") backendBaseUrl: String): String = """
 {
   "version": 8,
   "name": "NightVision",
   "sources": {
     "nv-base": {
       "type": "raster",
-      "tiles": ["${cartoTileUrl(backendBaseUrl, "dark_all")}"],
+      "tiles": ["https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}"],
       "tileSize": 256,
-      "attribution": "© OpenStreetMap contributors © CARTO"
+      "attribution": "© Esri, HERE, Garmin, OpenStreetMap contributors"
     },
     "nv-overlay": {
       "type": "geojson",

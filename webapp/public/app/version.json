@@ -1,8 +1,8 @@
 {
-  "version": "1.0.8",
-  "versionCode": 9,
+  "version": "1.0.9",
+  "versionCode": 10,
   "app": "DDA Live Transit",
-  "apkUrl": "https://transit.dda.network/app/dda-live-transit-v1.0.8.apk",
-  "releaseNotes": "Aparte Dark/Nacht kaartknoppen, Carto via backend-proxy, webapp auto-locatie, BM GTFS-RT sync, BM APIM key support.",
-  "updatedAt": "2026-12-01T21:00:00Z"
+  "apkUrl": "https://transit.dda.network/app/dda-live-transit-v1.0.9.apk",
+  "releaseNotes": "Dark/Nacht kaart gebruikt gratis ESRI dark basemap (geen Carto API-key vereist).",
+  "updatedAt": "2026-12-01T21:15:00Z"
 }
