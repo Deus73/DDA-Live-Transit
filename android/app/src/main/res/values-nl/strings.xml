@@ -4,6 +4,7 @@
     <string name="tab_lines">Lijnen</string>
     <string name="tab_stops">Haltes</string>
     <string name="tab_favorites">Favo’s</string>
+    <string name="tab_taxi">Taxi’s</string>
     <string name="tab_history">Hist.</string>
     <string name="tab_settings">Settings</string>
     <string name="search_hint">Zoek halte, lijn of bestemming</string>

@@ -31,6 +31,7 @@ import androidx.core.content.ContextCompat
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
 import com.dda.livetransit.R
+import com.dda.livetransit.ui.favorites.FavoritesScreen
 import com.dda.livetransit.ui.history.HistoryScreen
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -49,10 +50,18 @@ fun SettingsScreen(
     val updateUrl by viewModel.updateUrl.collectAsStateWithLifecycle()
     var backendDraft by remember(settings.backendBaseUrl) { mutableStateOf(settings.backendBaseUrl) }
     var showHistory by remember { mutableStateOf(false) }
+    var showFavorites by remember { mutableStateOf(false) }
     if (showHistory) {
         Column(modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = { showHistory = false }) { Text("← Terug naar instellingen") }
             HistoryScreen(modifier = Modifier.fillMaxSize())
+        }
+        return
+    }
+    if (showFavorites) {
+        Column(modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { showFavorites = false }) { Text("← Terug naar instellingen") }
+            FavoritesScreen(modifier = Modifier.fillMaxSize())
         }
         return
     }
@@ -183,6 +192,8 @@ fun SettingsScreen(
         }
 
         androidx.compose.material3.HorizontalDivider()
+        Text("Favorieten", style = MaterialTheme.typography.labelLarge)
+        Button(onClick = { showFavorites = true }) { Text("Open favorieten") }
         Text("Historie", style = MaterialTheme.typography.labelLarge)
         Button(onClick = { showHistory = true }) { Text("Open historie") }
 

@@ -1,8 +1,8 @@
 {
-  "version": "1.0.9",
-  "versionCode": 10,
+  "version": "1.0.10",
+  "versionCode": 11,
   "app": "DDA Live Transit",
-  "apkUrl": "https://transit.dda.network/app/dda-live-transit-v1.0.9.apk",
-  "releaseNotes": "Dark/Nacht kaart gebruikt gratis ESRI dark basemap (geen Carto API-key vereist).",
-  "updatedAt": "2026-12-01T21:15:00Z"
+  "apkUrl": "https://transit.dda.network/app/dda-live-transit-v1.0.10.apk",
+  "releaseNotes": "Taxi-tabblad met Zeeuwse taxi's per gemeente/gebied, favorieten verplaatst naar instellingen, waterbarrière Zeeland/ZZV.",
+  "updatedAt": "2026-12-01T21:30:00Z"
 }

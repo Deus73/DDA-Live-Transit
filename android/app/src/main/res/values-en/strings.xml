@@ -4,6 +4,7 @@
     <string name="tab_lines">Lines</string>
     <string name="tab_stops">Stops</string>
     <string name="tab_favorites">Faves</string>
+    <string name="tab_taxi">Taxis</string>
     <string name="tab_history">Hist.</string>
     <string name="tab_settings">Settings</string>
     <string name="search_hint">Search stop, line or destination</string>
