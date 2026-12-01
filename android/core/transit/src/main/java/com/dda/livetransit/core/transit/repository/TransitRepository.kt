@@ -25,6 +25,16 @@ import retrofit2.HttpException
 import timber.log.Timber
 import java.io.File
 
+data class RealtimeStopPass(
+    val time: String,
+    val line: String?,
+    val destination: String?,
+    val mode: String? = null,
+    val operator: String? = null,
+    val realtime: Boolean = false,
+    val source: String = "realtime",
+)
+
 class TransitRepository(
     private val api: GtfsRtApi,
     private val parser: GtfsRealtimeParser,
@@ -153,6 +163,61 @@ class TransitRepository(
             listOf(FeedStatus(source = "Backend", ok = staleError == null, lastError = staleError, lastSuccessEpochSeconds = if (staleError == null) now else null, vehicleCount = vehicles.size))
         }
         return vehicles to statuses
+    }
+
+    suspend fun fetchRealtimeStopPasses(baseUrl: String, lat: Double, lon: Double, stopName: String?): List<RealtimeStopPass> = withContext(Dispatchers.IO) {
+        val base = baseUrl.trimEnd('/')
+        if (base.isBlank()) return@withContext emptyList()
+        val client = httpClient ?: OkHttpClient()
+        fun getJson(url: String): JsonObject? = runCatching {
+            val req = Request.Builder().url(url).header("Accept", "application/json").build()
+            client.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) return@runCatching null
+                val body = resp.body?.string() ?: return@runCatching null
+                json.parseToJsonElement(body).jsonObject
+            }
+        }.getOrNull()
+
+        val encName = java.net.URLEncoder.encode(stopName ?: "", "UTF-8")
+        // 1) v0 via our backend (nearest stoparea by location)
+        val v0 = getJson("$base/api/v1/ovapi/stop-by-location?lat=$lat&lon=$lon&name=$encName")
+        val v0Passes = (v0?.get("passes") as? JsonArray)?.mapNotNull { el ->
+            val o = el as? JsonObject ?: return@mapNotNull null
+            val timeRaw = o["expectedDeparture"]?.jsonPrimitive?.contentOrNull
+                ?: o["expectedArrival"]?.jsonPrimitive?.contentOrNull
+                ?: o["targetDeparture"]?.jsonPrimitive?.contentOrNull
+                ?: o["targetArrival"]?.jsonPrimitive?.contentOrNull
+            val time = timeRaw?.substringAfter('T')?.take(5) ?: return@mapNotNull null
+            RealtimeStopPass(
+                time = time,
+                line = o["lineNumber"]?.jsonPrimitive?.contentOrNull,
+                destination = o["destination"]?.jsonPrimitive?.contentOrNull ?: o["lineName"]?.jsonPrimitive?.contentOrNull,
+                mode = o["transportType"]?.jsonPrimitive?.contentOrNull,
+                operator = o["operator"]?.jsonPrimitive?.contentOrNull,
+                realtime = o["realtime"]?.jsonPrimitive?.contentOrNull?.toBooleanStrictOrNull() ?: (o["expectedDeparture"] != null || o["expectedArrival"] != null),
+                source = "v0",
+            )
+        }?.distinctBy { "${it.time}|${it.line}|${it.destination}" }?.take(12).orEmpty()
+        if (v0Passes.isNotEmpty()) return@withContext v0Passes
+
+        // 2) drgl fallback: nearby -> first stop -> departures
+        val nearby = getJson("$base/api/v1/drgl/nearby?lat=$lat&lon=$lon")
+        val stopId = (nearby?.get("stops") as? JsonArray)?.firstOrNull()?.jsonObject?.get("stopId")?.jsonPrimitive?.contentOrNull
+        if (stopId.isNullOrBlank()) return@withContext emptyList()
+        val dep = getJson("$base/api/v1/drgl/stop/${java.net.URLEncoder.encode(stopId, "UTF-8")}")
+        (dep?.get("departures") as? JsonArray)?.mapNotNull { el ->
+            val o = el as? JsonObject ?: return@mapNotNull null
+            val time = o["time"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+            RealtimeStopPass(
+                time = time.take(5),
+                line = o["line"]?.jsonPrimitive?.contentOrNull,
+                destination = o["destination"]?.jsonPrimitive?.contentOrNull,
+                mode = o["mode"]?.jsonPrimitive?.contentOrNull,
+                operator = o["operator"]?.jsonPrimitive?.contentOrNull,
+                realtime = true,
+                source = "drgl",
+            )
+        }?.distinctBy { "${it.time}|${it.line}|${it.destination}" }?.take(12).orEmpty()
     }
 
     private fun cacheFile(kind: String, source: String, url: String): File? {

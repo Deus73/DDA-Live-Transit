@@ -268,10 +268,11 @@ fun LiveMapScreen(
                                 !d.routeLongName.isNullOrBlank() -> d.routeLongName
                                 else -> stringResource(R.string.line_unknown)
                             }
+                            val rt = if (d.realtime) " • live" else ""
                             Text(
-                                stringResource(R.string.departure_row, d.departureTime, line, head),
+                                stringResource(R.string.departure_row, d.departureTime, line, head) + rt,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurface,
+                                color = if (d.realtime) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.fillMaxWidth().clickable {
                                     val f = d.routeShortName?.takeIf { it.isNotBlank() } ?: d.routeLongName
                                     if (!f.isNullOrBlank()) {

@@ -47,6 +47,8 @@ data class StopDeparture(
     val headsign: String?,
     val routeShortName: String?,
     val routeLongName: String? = null,
+    val realtime: Boolean = false,
+    val sourceLabel: String? = null,
 )
 
 private data class Quad<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
@@ -328,6 +330,30 @@ class LiveMapViewModel @Inject constructor(
             }
             if (_uiState.value.selectedStop?.stopId == stop.stopId) {
                 _uiState.value = _uiState.value.copy(stopDepartures = deps)
+            }
+
+            // Realtime enrichment via backend (v0 OVapi, fallback drgl)
+            val realtime = withContext(Dispatchers.IO) {
+                runCatching {
+                    val base = currentSettings.backendBaseUrl.trim().trimEnd('/').ifBlank { com.dda.livetransit.BuildConfig.BACKEND_BASE_URL.trim().trimEnd('/') }
+                    repository.fetchRealtimeStopPasses(base, stop.lat, stop.lon, stop.name)
+                }.getOrDefault(emptyList())
+            }
+            if (_uiState.value.selectedStop?.stopId == stop.stopId && realtime.isNotEmpty()) {
+                val rtDeps = realtime.map { p ->
+                    StopDeparture(
+                        departureTime = p.time,
+                        headsign = p.destination,
+                        routeShortName = p.line,
+                        routeLongName = p.operator ?: p.mode,
+                        realtime = p.realtime,
+                        sourceLabel = p.source,
+                    )
+                }
+                val merged = (rtDeps + _uiState.value.stopDepartures)
+                    .distinctBy { "${it.departureTime.take(5)}|${it.routeShortName}|${it.headsign}" }
+                    .take(15)
+                _uiState.value = _uiState.value.copy(stopDepartures = merged)
             }
         }
     }
