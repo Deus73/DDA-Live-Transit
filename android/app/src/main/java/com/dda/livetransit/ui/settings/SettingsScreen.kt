@@ -45,6 +45,7 @@ fun SettingsScreen(
     val syncStatus by viewModel.syncStatus.collectAsStateWithLifecycle()
     val syncProgress by viewModel.syncProgress.collectAsStateWithLifecycle()
     val updateStatus by viewModel.updateStatus.collectAsStateWithLifecycle()
+    val updateUrl by viewModel.updateUrl.collectAsStateWithLifecycle()
     var backendDraft by remember(settings.backendBaseUrl) { mutableStateOf(settings.backendBaseUrl) }
 
     Column(
@@ -139,10 +140,13 @@ fun SettingsScreen(
         Text("v${com.dda.livetransit.BuildConfig.VERSION_NAME} (${com.dda.livetransit.BuildConfig.VERSION_CODE})", style = MaterialTheme.typography.labelSmall)
         val uriHandlerUpdate = LocalUriHandler.current
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Button(onClick = { viewModel.checkForUpdates { url -> uriHandlerUpdate.openUri(url) } }) { Text(stringResource(R.string.check_updates)) }
+            Button(onClick = { viewModel.checkForUpdates() }) { Text(stringResource(R.string.check_updates)) }
             androidx.compose.material3.TextButton(onClick = { uriHandlerUpdate.openUri("https://transit.dda.network/app/") }) { Text(stringResource(R.string.dda_app_store)) }
         }
         if (updateStatus.isNotBlank()) Text(updateStatus, style = MaterialTheme.typography.labelSmall)
+        if (!updateUrl.isNullOrBlank()) {
+            Button(onClick = { uriHandlerUpdate.openUri(updateUrl!!) }) { Text("Download update") }
+        }
 
         Text(stringResource(R.string.sound), style = MaterialTheme.typography.labelLarge)
         Text("Kies je instap-piepje (1-10)", style = MaterialTheme.typography.labelSmall)

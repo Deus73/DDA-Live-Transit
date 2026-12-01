@@ -1,8 +1,8 @@
 {
-  "version": "1.0.2",
-  "versionCode": 3,
+  "version": "1.0.3",
+  "versionCode": 4,
   "app": "DDA Live Transit",
-  "apkUrl": "https://transit.dda.network/app/dda-live-transit.apk",
-  "releaseNotes": "Trajecten/route-shapes webapp, Android voertuigtrajecten toggle, halte-klik routes, lazy route data.",
-  "updatedAt": "2026-12-01T00:00:00Z"
+  "apkUrl": "https://transit.dda.network/app/dda-live-transit-v1.0.3.apk",
+  "releaseNotes": "Nachtvisie, ritplanner, 10 instap-piepjes, taalvlaggen, dynamische route-iconen, compacter instellingen, logo-knop menu.",
+  "updatedAt": "2026-12-01T11:45:00Z"
 }

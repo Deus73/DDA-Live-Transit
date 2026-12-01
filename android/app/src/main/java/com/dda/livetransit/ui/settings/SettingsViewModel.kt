@@ -32,6 +32,8 @@ class SettingsViewModel @Inject constructor(
     val syncProgress: StateFlow<Float?> = _syncProgress.asStateFlow()
     private val _updateStatus = MutableStateFlow("")
     val updateStatus: StateFlow<String> = _updateStatus.asStateFlow()
+    private val _updateUrl = MutableStateFlow<String?>(null)
+    val updateUrl: StateFlow<String?> = _updateUrl.asStateFlow()
 
     fun setRefreshSeconds(value: Int) { viewModelScope.launch { repo.setRefreshSeconds(value) } }
     fun setBackendBaseUrl(value: String) { viewModelScope.launch { repo.setBackendBaseUrl(value) } }
@@ -48,17 +50,22 @@ class SettingsViewModel @Inject constructor(
     fun checkForUpdates(onUpdateUrl: (String) -> Unit = {}) {
         viewModelScope.launch {
             _updateStatus.value = "Controleren..."
+            _updateUrl.value = null
             try {
                 val json = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    java.net.URL("https://transit.dda.network/app/version.json").readText()
+                    java.net.URL("https://transit.dda.network/app/version.json?ts=${System.currentTimeMillis()}").readText()
                 }
                 val obj = org.json.JSONObject(json)
                 val latest = obj.optString("version", "")
                 val url = obj.optString("apkUrl", "https://transit.dda.network/app/dda-live-transit.apk")
+                val notes = obj.optString("releaseNotes", "")
                 val current = BuildConfig.VERSION_NAME
-                if (latest.isNotBlank() && latest != current) {
-                    _updateStatus.value = "Update beschikbaar: v$latest (huidig v$current)"
-                    onUpdateUrl(url)
+                val currentCode = BuildConfig.VERSION_CODE
+                val latestCode = obj.optInt("versionCode", 0)
+                val hasUpdate = (latestCode > currentCode) || (latest.isNotBlank() && latest != current)
+                if (hasUpdate) {
+                    _updateStatus.value = "Update beschikbaar: v$latest (huidig v$current)" + if (notes.isNotBlank()) "\n$notes" else ""
+                    _updateUrl.value = url
                 } else {
                     _updateStatus.value = "Je hebt de nieuwste versie (v$current)."
                 }

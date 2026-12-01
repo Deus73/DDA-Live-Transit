@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">DDA Live Transit v1.0.2</string>
+    <string name="app_name">DDA Live Transit</string>
     <string name="tab_live_map">Live kaart</string>
     <string name="tab_lines">Lijnen</string>
     <string name="tab_stops">Haltes</string>
