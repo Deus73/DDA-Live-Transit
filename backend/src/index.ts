@@ -25,7 +25,7 @@ function delijnStaticHeaders(): Record<string, string> {
 }
 
 async function fetchBuffer(url: string, headers: Record<string,string> = {}) {
-  const res = await fetch(url, { headers: { 'User-Agent': 'DDA-Live-Transit-Backend/1.0', ...headers } });
+  const res = await fetch(url, { headers: { 'User-Agent': 'DDA-Live-Transit/1.0 (+https://transit.dda.network; contact: info@digitaldopeadvisors.com)', ...headers } });
   if (!res.ok) throw new Error(`Upstream ${res.status} ${res.statusText}`);
   const ab = await res.arrayBuffer();
   return { buffer: Buffer.from(ab), contentType: res.headers.get('content-type') || 'application/octet-stream', status: res.status };
