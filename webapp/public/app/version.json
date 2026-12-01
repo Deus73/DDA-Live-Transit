@@ -1,8 +1,8 @@
 {
-  "version": "1.0.4",
-  "versionCode": 5,
+  "version": "1.0.5",
+  "versionCode": 6,
   "app": "DDA Live Transit",
-  "apkUrl": "https://transit.dda.network/app/dda-live-transit-v1.0.4.apk",
-  "releaseNotes": "Profiel herwerkt, ID fullscreen 90°, bus-tap volgt live, ritplanner-knop op kaart, historie in instellingen, lijnen zoeken/favorieten bovenaan, compacte nav-labels, GTFS buiten appmap.",
-  "updatedAt": "2026-12-01T18:30:00Z"
+  "apkUrl": "https://transit.dda.network/app/dda-live-transit-v1.0.5.apk",
+  "releaseNotes": "Crashfix: tikken op oude voertuigiconen zonder lijn/plaatsnaam crasht niet meer; kaartklik-handler gehard.",
+  "updatedAt": "2026-12-01T19:00:00Z"
 }

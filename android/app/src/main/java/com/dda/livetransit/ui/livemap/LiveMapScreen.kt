@@ -672,57 +672,60 @@ private fun TransitMap(
                     latestOnBboxChanged(b.latitudeSouth, b.longitudeWest, b.latitudeNorth, b.longitudeEast)
                 }
                 map.addOnMapClickListener { point ->
-                    val screen = map.projection.toScreenLocation(point)
-                    val nearbyHits = map.queryRenderedFeatures(screen, "nearby-stops-circle-layer", "nearby-stops-label-layer")
-                    val nearbyHit = nearbyHits.firstOrNull()
-                    if (nearbyHit != null) {
-                        val sid = nearbyHit.getStringProperty("stopId")
-                        val ns = latestNearbyStops.firstOrNull { it.stop.stopId == sid }
-                        if (ns != null) {
-                            latestOnSelectNextDeparture(null)
+                    runCatching {
+                        val screen = map.projection.toScreenLocation(point)
+                        val nearbyHits = map.queryRenderedFeatures(screen, "nearby-stops-circle-layer", "nearby-stops-label-layer")
+                        val nearbyHit = nearbyHits.firstOrNull()
+                        if (nearbyHit != null) {
+                            val sid = runCatching { nearbyHit.getStringProperty("stopId") }.getOrNull()
+                            val ns = sid?.let { id -> latestNearbyStops.firstOrNull { it.stop.stopId == id } }
+                            if (ns != null) {
+                                latestOnSelectNextDeparture(null)
+                                latestOnSelect(null)
+                                latestOnSelectStop(ns.stop)
+                                return@addOnMapClickListener true
+                            }
+                        }
+                        val ndHits = map.queryRenderedFeatures(screen, "next-departures-circle-layer", "next-departures-symbol-layer")
+                        val ndHit = ndHits.firstOrNull()
+                        if (ndHit != null) {
+                            val ndid = runCatching { ndHit.getStringProperty("ndid") }.getOrNull()
+                            val nd = ndid?.let { id -> latestNextDepartures.firstOrNull { idxNd -> "${latestNextDepartures.indexOf(idxNd)}_${idxNd.departureTime}_${idxNd.stopName}" == id } }
+                            latestOnSelectNextDeparture(nd)
+                            latestOnSelectStop(null)
                             latestOnSelect(null)
-                            latestOnSelectStop(ns.stop)
                             return@addOnMapClickListener true
                         }
-                    }
-                    val ndHits = map.queryRenderedFeatures(screen, "next-departures-circle-layer", "next-departures-symbol-layer")
-                    val ndHit = ndHits.firstOrNull()
-                    if (ndHit != null) {
-                        val ndid = ndHit.getStringProperty("ndid")
-                        val nd = latestNextDepartures.firstOrNull { idxNd -> "${latestNextDepartures.indexOf(idxNd)}_${idxNd.departureTime}_${idxNd.stopName}" == ndid }
-                        latestOnSelectNextDeparture(nd)
-                        latestOnSelectStop(null)
-                        latestOnSelect(null)
-                        return@addOnMapClickListener true
-                    }
-                    val vehicleHits = map.queryRenderedFeatures(screen, "vehicles-unclustered-layer", "vehicles-cluster-layer")
-                    val hit = vehicleHits.firstOrNull()
-                    if (hit != null) {
-                        val cluster = hit.getBooleanProperty("cluster")
-                        if (cluster) {
-                            val src = map.style?.getSourceAs<GeoJsonSource>("vehicles-source")
-                            val nextZoom = (src?.getClusterExpansionZoom(hit)?.toDouble() ?: (map.cameraPosition.zoom + 2.0))
-                            val geom = hit.geometry() as? Point
-                            val target = if (geom != null) LatLng(geom.latitude(), geom.longitude()) else point
-                            map.animateCamera(CameraUpdateFactory.newLatLngZoom(target, nextZoom))
+                        val vehicleHits = map.queryRenderedFeatures(screen, "vehicles-unclustered-layer", "vehicles-cluster-layer")
+                        val hit = vehicleHits.firstOrNull()
+                        if (hit != null) {
+                            val cluster = runCatching { hit.getBooleanProperty("cluster") }.getOrDefault(false)
+                            if (cluster) {
+                                val src = map.style?.getSourceAs<GeoJsonSource>("vehicles-source")
+                                val nextZoom = (src?.getClusterExpansionZoom(hit)?.toDouble() ?: (map.cameraPosition.zoom + 2.0))
+                                val geom = hit.geometry() as? Point
+                                val target = if (geom != null) LatLng(geom.latitude(), geom.longitude()) else point
+                                map.animateCamera(CameraUpdateFactory.newLatLngZoom(target, nextZoom))
+                            } else {
+                                val vid = runCatching { if (hit.hasProperty("id")) hit.getStringProperty("id") else null }.getOrNull()
+                                latestOnSelectNextDeparture(null)
+                                latestOnSelectStop(null)
+                                latestOnSelect(vid)
+                            }
                         } else {
-                            latestOnSelectNextDeparture(null)
-                            latestOnSelectStop(null)
-                            latestOnSelect(hit.getStringProperty("id"))
-                        }
-                    } else {
-                        val stopHits = map.queryRenderedFeatures(screen, "stops-layer", "stations-layer")
-                        val stopHit = stopHits.firstOrNull()
-                        if (stopHit != null) {
-                            val sid = stopHit.getStringProperty("stopId")
-                            val st = latestStaticStops.firstOrNull { it.stopId == sid }
-                            latestOnSelectNextDeparture(null)
-                            latestOnSelect(null)
-                            latestOnSelectStop(st)
-                        } else {
-                            latestOnSelectNextDeparture(null)
-                            latestOnSelectStop(null)
-                            latestOnSelect(null)
+                            val stopHits = map.queryRenderedFeatures(screen, "stops-layer", "stations-layer")
+                            val stopHit = stopHits.firstOrNull()
+                            if (stopHit != null) {
+                                val sid = runCatching { stopHit.getStringProperty("stopId") }.getOrNull()
+                                val st = sid?.let { id -> latestStaticStops.firstOrNull { it.stopId == id } }
+                                latestOnSelectNextDeparture(null)
+                                latestOnSelect(null)
+                                latestOnSelectStop(st)
+                            } else {
+                                latestOnSelectNextDeparture(null)
+                                latestOnSelectStop(null)
+                                latestOnSelect(null)
+                            }
                         }
                     }
                     true
