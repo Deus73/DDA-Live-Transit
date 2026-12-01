@@ -19,12 +19,14 @@ export default function App() {
   const [panelSize, setPanelSize] = useState(0) // 0 mini,1 small,2 medium,3 full
   const [showStops, setShowStops] = useState(true)
   const [showRoutes, setShowRoutes] = useState(true)
+  const [showTrails, setShowTrails] = useState(false)
   const [selectedStop, setSelectedStop] = useState<any|null>(null)
   const [stopDepartures, setStopDepartures] = useState<any[]>([])
   const didFit = useRef(false)
   const stopsDataRef = useRef<any[]>([])
   const routeShapesRef = useRef<any | null>(null)
   const stopRoutesRef = useRef<any | null>(null)
+  const trailsRef = useRef<Record<string, [number,number][]>>({})
 
   useEffect(() => {
     if (!divRef.current || mapRef.current) return
@@ -70,6 +72,7 @@ export default function App() {
     map.addSource('walk-route', { type:'geojson', data: empty() } as any)
     map.addSource('stops', { type:'geojson', data: empty() } as any)
     map.addSource('route-shapes', { type:'geojson', data: empty() } as any)
+    map.addSource('trails', { type:'geojson', data: empty() } as any)
     map.addLayer({ id:'clusters', type:'circle', source:'vehicles', filter:['has','point_count'], paint:{'circle-color':'#6A1B9A','circle-radius':20,'circle-opacity':0.85} })
     map.addLayer({ id:'cluster-count', type:'symbol', source:'vehicles', filter:['has','point_count'], layout:{'text-field':['get','point_count_abbreviated'],'text-size':12,'text-font':['Noto Sans Regular']}, paint:{'text-color':'#fff'} })
     map.addLayer({ id:'unclustered', type:'symbol', source:'vehicles', filter:['!', ['has','point_count']], layout:{
@@ -87,6 +90,7 @@ export default function App() {
       'text-field':['get','line'],'text-size':11,'text-offset':[0,1.8],'text-anchor':'top','text-font':['Noto Sans Regular']
     }, paint:{ 'text-color':'#fff','text-halo-color':['case',['==',['get','operator'],'DeLijn'],'#7A5A00','#1B5E20'],'text-halo-width':1.5, 'icon-opacity':['case',['==',['get','selected'],true],1,0.95] } })
     map.addLayer({ id:'route-shapes-line', type:'line', source:'route-shapes', paint:{ 'line-color':'#1976D2','line-width':4,'line-opacity':0.75 } })
+    map.addLayer({ id:'trails-line', type:'line', source:'trails', paint:{ 'line-color':['coalesce',['get','color'],'#7B1FA2'],'line-width':3,'line-opacity':0.55 } })
     map.addLayer({ id:'walk-route-line', type:'line', source:'walk-route', paint:{ 'line-color':'#1565C0','line-width':5,'line-opacity':0.9,'line-dasharray':[1.5,1.2] } })
     map.addLayer({ id:'stops-circle', type:'circle', source:'stops', filter:['!=',['get','kind'],'train'], paint:{ 'circle-color':'#FF6D00','circle-radius':['interpolate',['linear'],['zoom'],8,2.5,11,4.5,14,7],'circle-stroke-color':'#fff','circle-stroke-width':1.5,'circle-opacity':0.9 } })
     map.addLayer({ id:'stations-icon', type:'symbol', source:'stops', filter:['==',['get','kind'],'train'], layout:{ 'icon-image':'station-major','icon-size':['interpolate',['linear'],['zoom'],6,0.08,10,0.14,14,0.22],'icon-allow-overlap':true,'text-field':['get','name'],'text-size':10,'text-offset':[0,1.6],'text-anchor':'top','text-font':['Noto Sans Regular'],'text-optional':true }, paint:{ 'text-color':'#fff','text-halo-color':'#263238','text-halo-width':1.1 } })
@@ -136,7 +140,7 @@ export default function App() {
   }
 
   const vehiclesRef = useRef<Vehicle[]>([])
-  useEffect(() => { vehiclesRef.current = vehicles; syncData() }, [vehicles, filter, selected])
+  useEffect(() => { vehiclesRef.current = vehicles; syncData() }, [vehicles, filter, selected, showTrails])
 
   useEffect(() => {
     const map = mapRef.current; if (!map) return
@@ -144,7 +148,8 @@ export default function App() {
     ;['clusters','cluster-count','unclustered'].forEach(id => { if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', vis(showRoutes || showStops)) })
     ;['stops-circle','stations-icon','nearby-stops-circle','nearby-stops-label','walk-route-line'].forEach(id => { if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', vis(showStops)) })
     ;['route-shapes-line'].forEach(id => { if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', vis(showRoutes)) })
-  }, [showStops, showRoutes])
+    ;['trails-line'].forEach(id => { if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', vis(showTrails)) })
+  }, [showStops, showRoutes, showTrails])
 
   async function getRouteShapesForLine(line: string): Promise<any[]> {
     const key = line.trim()
@@ -188,6 +193,22 @@ export default function App() {
     const src = map.getSource('vehicles') as GeoJSONSource | undefined; if (!src) return
     const filtered = getFiltered()
     src.setData({ type:'FeatureCollection', features: filtered.map(v => ({ type:'Feature', geometry:{ type:'Point', coordinates:[v.longitude, v.latitude] }, properties:{ id:v.id, line:v.lineNumber||'?', selected:selected?.id===v.id, bearing:v.bearing??null, operator:v.operator||'OVapi-NL', vehicleType: detectVehicleType(v) } })) } as any)
+    for (const v of filtered) {
+      if (v.latitude == null || v.longitude == null) continue
+      const arr = trailsRef.current[v.id] || (trailsRef.current[v.id] = [])
+      const last = arr[arr.length - 1]
+      if (!last || Math.abs(last[0]-v.longitude) > 0.00001 || Math.abs(last[1]-v.latitude) > 0.00001) {
+        arr.push([v.longitude, v.latitude])
+        if (arr.length > 20) arr.splice(0, arr.length - 20)
+      }
+    }
+    const tsrc = map.getSource('trails') as GeoJSONSource | undefined
+    if (tsrc) {
+      const feats = showTrails ? Object.entries(trailsRef.current)
+        .filter(([id, pts]) => pts.length >= 2 && filtered.some(v => v.id === id))
+        .map(([id, pts]) => ({ type:'Feature', geometry:{ type:'LineString', coordinates: pts }, properties:{ id, color: '#7B1FA2' } })) : []
+      tsrc.setData({ type:'FeatureCollection', features: feats } as any)
+    }
     if (autoFit && !didFit.current && filtered.length > 0) {
       const bounds = new maplibregl.LngLatBounds()
       filtered.forEach(v => bounds.extend([v.longitude, v.latitude]))
@@ -283,6 +304,7 @@ export default function App() {
         <div className="row">
           <button className={showStops?'active':''} onClick={()=>setShowStops(v=>!v)}>Haltes</button>
           <button className={showRoutes?'active':''} onClick={()=>setShowRoutes(v=>!v)}>Routes</button>
+          <button className={showTrails?'active':''} onClick={()=>setShowTrails(v=>!v)}>Trajecten</button>
           <button onClick={loadNearby}>🚏 Nabij</button>
         </div>
         <div className="muted">{status}</div>
