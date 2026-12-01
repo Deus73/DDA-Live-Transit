@@ -161,14 +161,22 @@ fun LiveMapScreen(
         )
 
         Card(
-            modifier = Modifier.align(Alignment.TopStart).padding(8.dp).then(if (panelLevel >= 3) Modifier.fillMaxWidth(0.62f) else Modifier),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f))
+            modifier = Modifier.align(Alignment.TopStart).padding(6.dp).then(if (panelLevel >= 3) Modifier.fillMaxWidth(0.60f) else Modifier),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.90f))
         ) {
-            Column(Modifier.padding(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(Modifier.padding(horizontal = 6.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    AssistChip(onClick = { panelLevel = (panelLevel + 1) % 4 }, label = { Text(if (panelLevel == 0) "▶" else if (panelLevel == 3) "•" else "▾") })
-                    Text(if (panelLevel == 0) "${state.vehicles.size} 🚍" else "DDA Live Transit", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
-                    if (panelLevel == 0 && !state.lineFilter.isNullOrBlank()) Text(state.lineFilter ?: "", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                    AssistChip(
+                        onClick = { panelLevel = (panelLevel + 1) % 4 },
+                        label = { Text(if (panelLevel == 0) "DDA" else if (panelLevel == 3) "−" else "+") }
+                    )
+                    Text(
+                        if (panelLevel == 0) "${state.vehicles.size} 🚍" else "DDA Live Transit",
+                        style = MaterialTheme.typography.labelMedium,
+                        modifier = Modifier.weight(1f),
+                        maxLines = 1
+                    )
+                    if (panelLevel == 0 && !state.lineFilter.isNullOrBlank()) Text(state.lineFilter ?: "", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, maxLines = 1)
                 }
                 if (panelLevel >= 1) {
                     Text(if (state.loading) stringResource(R.string.loading) else stringResource(R.string.vehicles_count, state.vehicles.size), style = MaterialTheme.typography.bodySmall)
