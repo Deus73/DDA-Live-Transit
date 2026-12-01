@@ -145,16 +145,22 @@ fun SettingsScreen(
         if (updateStatus.isNotBlank()) Text(updateStatus, style = MaterialTheme.typography.labelSmall)
 
         Text(stringResource(R.string.sound), style = MaterialTheme.typography.labelLarge)
-        Button(onClick = {
-            runCatching {
-                val tg = android.media.ToneGenerator(android.media.AudioManager.STREAM_MUSIC, 100)
-                tg.startTone(android.media.ToneGenerator.TONE_PROP_ACK, 150)
-                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
-                    runCatching { tg.startTone(android.media.ToneGenerator.TONE_PROP_BEEP, 120) }
-                }, 160)
-                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ runCatching { tg.release() } }, 400)
+        Text("Kies je instap-piepje (1-10)", style = MaterialTheme.typography.labelSmall)
+        val beeps = com.dda.livetransit.ui.BeepPlayer.beeps
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            beeps.chunked(5).forEachIndexed { rowIdx, rowBeeps ->
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    rowBeeps.forEachIndexed { colIdx, beep ->
+                        val idx = rowIdx * 5 + colIdx
+                        val selected = settings.beepSoundIndex == idx
+                        AssistChip(
+                            onClick = { viewModel.setBeepSoundIndex(idx); com.dda.livetransit.ui.BeepPlayer.play(idx) },
+                            label = { Text(if (selected) "✓ ${beep.name}" else beep.name) }
+                        )
+                    }
+                }
             }
-        }) { Text(stringResource(R.string.boarding_beep)) }
+        }
 
         Text(stringResource(R.string.data_sources_note), style = MaterialTheme.typography.labelSmall)
         Text(stringResource(R.string.location_privacy_note), style = MaterialTheme.typography.labelSmall)

@@ -180,6 +180,7 @@ fun LiveMapScreen(
     val context = LocalContext.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var panelOpen by remember { mutableStateOf(false) }
+    var planOpen by remember { mutableStateOf(false) }
     var localizeNonce by remember { mutableStateOf(0) }
     var nowClock by remember { mutableStateOf(java.time.ZonedDateTime.now()) }
     LaunchedEffect(Unit) {
@@ -318,14 +319,7 @@ fun LiveMapScreen(
         }
 
         SmallFloatingActionButton(
-            onClick = {
-                runCatching {
-                    val tg = android.media.ToneGenerator(android.media.AudioManager.STREAM_MUSIC, 100)
-                    tg.startTone(android.media.ToneGenerator.TONE_PROP_ACK, 150)
-                    android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ runCatching { tg.startTone(android.media.ToneGenerator.TONE_PROP_BEEP, 120) } }, 160)
-                    android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ runCatching { tg.release() } }, 400)
-                }
-            },
+            onClick = { com.dda.livetransit.ui.BeepPlayer.play(state.beepSoundIndex) },
             modifier = Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 132.dp)
         ) { Text("🔔") }
 
@@ -483,10 +477,18 @@ fun LiveMapScreen(
                     }
                 }
             }
-        } else {
+        }
+
+        SmallFloatingActionButton(
+            onClick = { planOpen = !planOpen },
+            modifier = Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = 132.dp)
+        ) { Text("🧭") }
+
+        if (planOpen) {
             TripPlannerBar(
-                modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp).fillMaxWidth(),
+                modifier = Modifier.align(Alignment.BottomCenter).padding(start = 12.dp, end = 12.dp, bottom = 72.dp).fillMaxWidth(),
                 onCalculate = { dest, time -> viewModel.planTrip(dest, time) },
+                onClose = { planOpen = false },
                 result = state.tripPlanResult,
                 loading = state.tripPlanLoading
             )
@@ -495,12 +497,15 @@ fun LiveMapScreen(
 }
 
 @Composable
-private fun TripPlannerBar(modifier: Modifier = Modifier, onCalculate: (String, String) -> Unit, result: String?, loading: Boolean) {
+private fun TripPlannerBar(modifier: Modifier = Modifier, onCalculate: (String, String) -> Unit, onClose: () -> Unit = {}, result: String?, loading: Boolean) {
     var dest by remember { mutableStateOf("") }
     var time by remember { mutableStateOf(java.time.LocalTime.now().plusMinutes(5).format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))) }
     Card(modifier = modifier, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f))) {
         Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Rit plannen", style = MaterialTheme.typography.labelLarge)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Rit plannen", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+                AssistChip(onClick = onClose, label = { Text("Sluit") })
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(value = dest, onValueChange = { dest = it }, label = { Text("Bestemming") }, singleLine = true, modifier = Modifier.weight(1f))
                 OutlinedTextField(value = time, onValueChange = { time = it }, label = { Text("Tijd") }, singleLine = true, modifier = Modifier.width(88.dp))

@@ -25,6 +25,7 @@ data class AppSettings(
     val showTrainRoutes: Boolean = true,
     val showHuub: Boolean = true,
     val showTrails: Boolean = false,
+    val beepSoundIndex: Int = 0,
 )
 
 @Singleton
@@ -41,6 +42,7 @@ class SettingsRepository @Inject constructor(
     private val showTrainRoutesKey = booleanPreferencesKey("show_train_routes")
     private val showHuubKey = booleanPreferencesKey("show_huub")
     private val showTrailsKey = booleanPreferencesKey("show_trails")
+    private val beepSoundIndexKey = intPreferencesKey("beep_sound_index")
 
     val settings: Flow<AppSettings> = context.settingsDataStore.data.map { p ->
         AppSettings(
@@ -54,6 +56,7 @@ class SettingsRepository @Inject constructor(
             showTrainRoutes = p[showTrainRoutesKey] ?: true,
             showHuub = p[showHuubKey] ?: true,
             showTrails = p[showTrailsKey] ?: false,
+            beepSoundIndex = (p[beepSoundIndexKey] ?: 0).coerceIn(0, 9),
         )
     }
 
@@ -67,4 +70,5 @@ class SettingsRepository @Inject constructor(
     suspend fun setShowTrainRoutes(value: Boolean) { context.settingsDataStore.edit { it[showTrainRoutesKey] = value } }
     suspend fun setShowHuub(value: Boolean) { context.settingsDataStore.edit { it[showHuubKey] = value } }
     suspend fun setShowTrails(value: Boolean) { context.settingsDataStore.edit { it[showTrailsKey] = value } }
+    suspend fun setBeepSoundIndex(value: Int) { context.settingsDataStore.edit { it[beepSoundIndexKey] = value.coerceIn(0, 9) } }
 }
