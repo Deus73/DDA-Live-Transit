@@ -31,7 +31,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
-data class StaticStop(val stopId: String, val name: String, val lat: Double, val lon: Double)
+data class StaticStop(val stopId: String, val name: String, val lat: Double, val lon: Double, val kind: String = "bus") // bus, train, hub
 
 data class NextDeparture(
     val departureTime: String,
@@ -197,7 +197,12 @@ class LiveMapViewModel @Inject constructor(
                         val lat = s.lat ?: return@mapNotNull null
                         val lon = s.lon ?: return@mapNotNull null
                         if (!RegionTransitFilter.inServiceArea(lat, lon)) return@mapNotNull null
-                        StaticStop(s.stopId, s.name ?: s.stopId, lat, lon)
+                        val name = s.name ?: s.stopId
+                        val kind = when {
+                            name.contains("station", true) || name.contains("treinstation", true) -> "train"
+                            else -> "bus"
+                        }
+                        StaticStop(s.stopId, name, lat, lon, kind)
                     }.distinctBy { "${it.lat},${it.lon}" }.take(1500)
                     val shapes = if (routeIds.isNotEmpty()) {
                         rawShapes.groupBy { it.shapeId }
@@ -466,7 +471,9 @@ class LiveMapViewModel @Inject constructor(
                     val lon = s.lon ?: return@mapNotNull null
                     val r = FloatArray(1)
                     android.location.Location.distanceBetween(userLat, userLon, lat, lon, r)
-                    StaticStop(s.stopId, s.name ?: s.stopId, lat, lon) to r[0]
+                    val name = s.name ?: s.stopId
+                    val kind = if (name.contains("station", true) || name.contains("treinstation", true)) "train" else "bus"
+                    StaticStop(s.stopId, name, lat, lon, kind) to r[0]
                 }.sortedBy { it.second }.take(6)
             }
             val nearest = stops.firstOrNull()

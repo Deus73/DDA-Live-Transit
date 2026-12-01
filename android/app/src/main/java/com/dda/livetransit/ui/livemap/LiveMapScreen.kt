@@ -545,7 +545,7 @@ private fun TransitMap(
                             latestOnSelect(hit.getStringProperty("id"))
                         }
                     } else {
-                        val stopHits = map.queryRenderedFeatures(screen, "stops-layer")
+                        val stopHits = map.queryRenderedFeatures(screen, "stops-layer", "stations-layer")
                         val stopHit = stopHits.firstOrNull()
                         if (stopHit != null) {
                             val sid = stopHit.getStringProperty("stopId")
@@ -599,7 +599,7 @@ private fun TransitMap(
         }
         style.getSourceAs<GeoJsonSource>("routes-source")?.setGeoJson(FeatureCollection.fromFeatures(routeFeatures))
         val stopFeatures = staticStops.map { s ->
-            Feature.fromGeometry(Point.fromLngLat(s.lon, s.lat)).apply { addStringProperty("stopId", s.stopId); addStringProperty("name", s.name) }
+            Feature.fromGeometry(Point.fromLngLat(s.lon, s.lat)).apply { addStringProperty("stopId", s.stopId); addStringProperty("name", s.name); addStringProperty("kind", s.kind) }
         }
         style.getSourceAs<GeoJsonSource>("stops-source")?.setGeoJson(FeatureCollection.fromFeatures(stopFeatures))
     }
@@ -641,6 +641,7 @@ private fun TransitMap(
         val style = map.style ?: return@LaunchedEffect
         fun vis(on: Boolean) = if (on) org.maplibre.android.style.layers.Property.VISIBLE else org.maplibre.android.style.layers.Property.NONE
         style.getLayer("stops-layer")?.setProperties(PropertyFactory.visibility(vis(showBusStops)))
+        style.getLayer("stations-layer")?.setProperties(PropertyFactory.visibility(vis(showTrainStops)))
         style.getLayer("routes-layer")?.setProperties(PropertyFactory.visibility(vis(showBusRoutes)))
         style.getLayer("stop-routes-layer")?.setProperties(PropertyFactory.visibility(vis(showTrainRoutes || showBusRoutes)))
     }
@@ -879,8 +880,25 @@ private fun applyStyle(map: MapLibreMap, context: android.content.Context, useSa
             PropertyFactory.circleStrokeColor("#FFFFFF"),
             PropertyFactory.circleStrokeWidth(Expression.interpolate(Expression.linear(), Expression.zoom(),
                 Expression.stop(5, 0.5f), Expression.stop(10, 1.5f), Expression.stop(14, 2f)))
-        )
+        ).withFilter(Expression.neq(Expression.get("kind"), Expression.literal("train")))
         style.addLayer(stopsLayer)
+        style.addLayer(SymbolLayer("stations-layer", "stops-source").withProperties(
+            PropertyFactory.iconImage(Expression.switchCase(
+                Expression.eq(Expression.get("kind"), Expression.literal("train")), Expression.literal("station-major"),
+                Expression.literal("station-minor")
+            )),
+            PropertyFactory.iconSize(Expression.interpolate(Expression.linear(), Expression.zoom(),
+                Expression.stop(6, 0.08f), Expression.stop(10, 0.14f), Expression.stop(14, 0.22f))),
+            PropertyFactory.iconAllowOverlap(true),
+            PropertyFactory.iconIgnorePlacement(true),
+            PropertyFactory.textField(Expression.get("name")),
+            PropertyFactory.textSize(10f),
+            PropertyFactory.textOffset(arrayOf(0f, 1.6f)),
+            PropertyFactory.textColor("#FFFFFF"),
+            PropertyFactory.textHaloColor("#263238"),
+            PropertyFactory.textHaloWidth(1.1f),
+            PropertyFactory.textOptional(true)
+        ).withFilter(Expression.eq(Expression.get("kind"), Expression.literal("train"))))
         style.addLayer(CircleLayer("vehicles-cluster-layer", "vehicles-source").withProperties(
             PropertyFactory.circleColor("#6A1B9A"),
             PropertyFactory.circleRadius(18f),
