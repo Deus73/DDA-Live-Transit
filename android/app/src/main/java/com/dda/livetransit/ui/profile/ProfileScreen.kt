@@ -51,6 +51,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -132,22 +133,33 @@ fun ProfileScreen(modifier: Modifier = Modifier) {
         val backBmp = remember(refresh) { slotFile(DocSlot.ID_BACK).takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.absolutePath)?.asImageBitmap() } }
         val bmp = if (showingBack) backBmp else frontBmp
         Dialog(onDismissRequest = { fullScreenSlot = null; fullScreenFlipped = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-            Box(Modifier.fillMaxSize().background(Color(0xFF0B1117)).clickable { fullScreenFlipped = !fullScreenFlipped }) {
-                Column(Modifier.fillMaxSize().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text(if (if (rotation <= 90f) !chosenBack else chosenBack) stringResource(R.string.profile_id_back) else stringResource(R.string.profile_id_front), color = Color.White, style = MaterialTheme.typography.titleMedium)
-                        Row {
-                            IconButton(onClick = { fullScreenFlipped = !fullScreenFlipped }) { Icon(Icons.Default.Refresh, "Flip", tint = Color.White) }
-                            IconButton(onClick = { fullScreenSlot = null; fullScreenFlipped = false }) { Icon(Icons.Default.Close, "Close", tint = Color.White) }
+            val cfg = LocalConfiguration.current
+            val sw = cfg.screenWidthDp.dp
+            val sh = cfg.screenHeightDp.dp
+            Box(Modifier.fillMaxSize().background(Color(0xFF0B1117)), contentAlignment = Alignment.Center) {
+                Box(
+                    Modifier
+                        .size(width = sh, height = sw)
+                        .graphicsLayer { rotationZ = 90f }
+                        .clickable { fullScreenFlipped = !fullScreenFlipped }
+                        .padding(12.dp)
+                ) {
+                    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text(if (if (rotation <= 90f) !chosenBack else chosenBack) stringResource(R.string.profile_id_back) else stringResource(R.string.profile_id_front), color = Color.White, style = MaterialTheme.typography.titleMedium)
+                            Row {
+                                IconButton(onClick = { fullScreenFlipped = !fullScreenFlipped }) { Icon(Icons.Default.Refresh, "Flip", tint = Color.White) }
+                                IconButton(onClick = { fullScreenSlot = null; fullScreenFlipped = false }) { Icon(Icons.Default.Close, "Close", tint = Color.White) }
+                            }
                         }
-                    }
-                    Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                        Box(Modifier.graphicsLayer { rotationY = if (rotation <= 90f) rotation else rotation - 180f; cameraDistance = 12f * density }) {
-                            if (bmp != null) Image(bmp, null, Modifier.fillMaxWidth().padding(8.dp), contentScale = ContentScale.Fit)
-                            else Text(stringResource(R.string.profile_no_photo), color = Color(0xFF9FB3C8))
+                        Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                            Box(Modifier.graphicsLayer { rotationY = if (rotation <= 90f) rotation else rotation - 180f; cameraDistance = 12f * density }) {
+                                if (bmp != null) Image(bmp, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                                else Text(stringResource(R.string.profile_no_photo), color = Color(0xFF9FB3C8))
+                            }
                         }
+                        Text("Tik om te draaien", color = Color(0xFF9FB3C8), style = MaterialTheme.typography.labelSmall)
                     }
-                    Text("Tik om te draaien", color = Color(0xFF9FB3C8), style = MaterialTheme.typography.labelSmall)
                 }
             }
         }
@@ -165,44 +177,52 @@ fun ProfileScreen(modifier: Modifier = Modifier) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     TextButton(onClick = { editingInfo = !editingInfo }) { Text(if (editingInfo) "Klaar" else "Bewerken") }
                 }
+                @Composable fun Field(label: String, value: String, singleLine: Boolean = true, minLines: Int = 1, onValue: (String) -> Unit) {
+                    OutlinedTextField(
+                        value = value,
+                        onValueChange = { if (editingInfo) onValue(it) },
+                        label = { Text(label, style = MaterialTheme.typography.labelSmall) },
+                        singleLine = singleLine,
+                        minLines = minLines,
+                        readOnly = !editingInfo,
+                        textStyle = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
                     val faceFile = slotFile(DocSlot.FACE)
                     val faceBmp = remember(refresh) { faceFile.takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.absolutePath)?.asImageBitmap() } }
-                    Box(Modifier.weight(1f)) {
-                        Box(
-                            Modifier.fillMaxWidth().aspectRatio(0.85f).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            if (faceBmp != null) Image(faceBmp, "Gezichtsfoto", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                            else Text(stringResource(R.string.profile_face), style = MaterialTheme.typography.labelSmall)
-                        }
-                        IconButton(onClick = { editFaceMenu = true }, modifier = Modifier.align(Alignment.BottomEnd).padding(4.dp).size(30.dp).background(MaterialTheme.colorScheme.primary, CircleShape)) {
-                            Icon(Icons.Default.Edit, "Edit", tint = Color.White, modifier = Modifier.size(15.dp))
-                        }
-                        DropdownMenu(expanded = editFaceMenu, onDismissRequest = { editFaceMenu = false }) {
-                            DropdownMenuItem(text = { Text(stringResource(R.string.profile_camera)) }, onClick = { editFaceMenu = false; launchCamera(DocSlot.FACE) })
-                            DropdownMenuItem(text = { Text(stringResource(R.string.profile_file)) }, onClick = { editFaceMenu = false; launchPick(DocSlot.FACE) })
-                        }
-                    }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        @Composable fun Field(label: String, value: String, onValue: (String) -> Unit) {
-                            OutlinedTextField(
-                                value = value,
-                                onValueChange = { if (editingInfo) onValue(it) },
-                                label = { Text(label, style = MaterialTheme.typography.labelSmall) },
-                                singleLine = true,
-                                readOnly = !editingInfo,
-                                textStyle = MaterialTheme.typography.bodySmall,
-                                modifier = Modifier.fillMaxWidth()
-                            )
+                        Box(Modifier.fillMaxWidth()) {
+                            Box(
+                                Modifier.fillMaxWidth().aspectRatio(0.85f).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (faceBmp != null) Image(faceBmp, "Gezichtsfoto", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                                else Text(stringResource(R.string.profile_face), style = MaterialTheme.typography.labelSmall)
+                            }
+                            IconButton(onClick = { editFaceMenu = true }, modifier = Modifier.align(Alignment.BottomEnd).padding(4.dp).size(30.dp).background(MaterialTheme.colorScheme.primary, CircleShape)) {
+                                Icon(Icons.Default.Edit, "Edit", tint = Color.White, modifier = Modifier.size(15.dp))
+                            }
+                            DropdownMenu(expanded = editFaceMenu, onDismissRequest = { editFaceMenu = false }) {
+                                DropdownMenuItem(text = { Text(stringResource(R.string.profile_camera)) }, onClick = { editFaceMenu = false; launchCamera(DocSlot.FACE) })
+                                DropdownMenuItem(text = { Text(stringResource(R.string.profile_file)) }, onClick = { editFaceMenu = false; launchPick(DocSlot.FACE) })
+                            }
                         }
-                        Field("Naam", naam) { v -> naam = v; writeMeta(dir, "naam", v) }
-                        Field("Voornaam", voornaam) { v -> voornaam = v; writeMeta(dir, "voornaam", v) }
-                        Field("Geboortedatum", geboortedatum) { v -> geboortedatum = v; writeMeta(dir, "geboortedatum", v) }
                         Field("Woonplaats", woonplaats) { v -> woonplaats = v; writeMeta(dir, "woonplaats", v) }
                         Field("Bloedgroep", bloedgroep) { v -> bloedgroep = v; writeMeta(dir, "bloedgroep", v) }
                         Field("Medicatie", medicatie) { v -> medicatie = v; writeMeta(dir, "medicatie", v) }
-                        Field("Contactinfo", contactinfo) { v -> contactinfo = v; writeMeta(dir, "contactinfo", v) }
+                        Field("Contactinfo", contactinfo, singleLine = false, minLines = 2) { v -> contactinfo = v; writeMeta(dir, "contactinfo", v) }
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Field("Naam", naam) { v -> naam = v; writeMeta(dir, "naam", v) }
+                        Field("Voornaam", voornaam) { v -> voornaam = v; writeMeta(dir, "voornaam", v) }
+                        Field("Geboortedatum", geboortedatum) { v -> geboortedatum = v; writeMeta(dir, "geboortedatum", v) }
+                    }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
+                    IconButton(onClick = { editingInfo = !editingInfo }) {
+                        Icon(Icons.Default.Edit, contentDescription = if (editingInfo) "Klaar" else "Bewerken", tint = MaterialTheme.colorScheme.primary)
                     }
                 }
             }
