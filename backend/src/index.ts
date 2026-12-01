@@ -489,4 +489,23 @@ app.get('/api/v1/stops/bbox', async (req, reply) => {
   reply.header('Cache-Control', 'public, max-age=300').send({ stops: out, count: out.length, total: all.length });
 });
 
+app.get('/api/v1/tiles/carto/:style/:z/:x/:y', async (req, reply) => {
+  const { style, z, x, y } = req.params as { style: string; z: string; x: string; y: string };
+  const allowed = new Set(['dark_all', 'dark_nolabels', 'light_all', 'light_nolabels', 'rastertiles/voyager', 'rastertiles/voyager_nolabels']);
+  if (!allowed.has(style)) return reply.code(400).send({ error: 'style not allowed' });
+  if (!/^\d+$/.test(z) || !/^\d+$/.test(x) || !/^\d+(@\d+x)?\.png$/.test(y)) return reply.code(400).send({ error: 'invalid tile coords' });
+  const key = process.env.CARTO_API_KEY?.trim();
+  const upstream = `https://basemaps.cartocdn.com/${style}/${z}/${x}/${y}${key ? `?api_key=${encodeURIComponent(key)}` : ''}`;
+  try {
+    const r = await fetch(upstream);
+    if (!r.ok) return reply.code(r.status).send();
+    const buf = Buffer.from(await r.arrayBuffer());
+    reply.header('Content-Type', r.headers.get('content-type') || 'image/png');
+    reply.header('Cache-Control', 'public, max-age=86400');
+    return reply.send(buf);
+  } catch {
+    return reply.code(502).send({ error: 'tile upstream failed' });
+  }
+});
+
 app.listen({ port: PORT, host: HOST }).catch((err) => { app.log.error(err); process.exit(1); });

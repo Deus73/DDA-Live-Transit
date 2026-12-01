@@ -42,6 +42,11 @@ export default function App() {
       ])
       addVehicleLayers(map)
       loadStops()
+      if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition((pos) => {
+          map.flyTo({ center: [pos.coords.longitude, pos.coords.latitude], zoom: 13, duration: 1200 })
+        }, () => {}, { enableHighAccuracy: true, timeout: 8000 })
+      }
     })
     map.on('moveend', () => syncStopsByBounds())
     mapRef.current = map

@@ -100,6 +100,7 @@ data class LiveMapUiState(
     val beepSoundIndex: Int = 0,
     val beepVolume: Int = 80,
     val allVehicles: List<TransitVehicle> = emptyList(),
+    val backendBaseUrl: String = "",
 )
 
 @HiltViewModel
@@ -146,6 +147,7 @@ class LiveMapViewModel @Inject constructor(
                     vehicleTrails = trails,
                     beepSoundIndex = s.beepSoundIndex,
                     beepVolume = s.beepVolume,
+                    backendBaseUrl = s.backendBaseUrl.trim().trimEnd('/').ifBlank { com.dda.livetransit.BuildConfig.BACKEND_BASE_URL.trim().trimEnd('/') },
                 )
                 if (changed) startPolling((s.refreshSeconds.coerceIn(5, 60) * 1000L))
                 first = false
@@ -495,6 +497,7 @@ class LiveMapViewModel @Inject constructor(
         _uiState.value = _uiState.value.copy(userRouteDistanceMeters = distanceMeters)
     }
 
+    fun setMapMode(mode: String) { _uiState.value = _uiState.value.copy(mapMode = mode) }
     fun cycleMapMode() {
         val next = when (_uiState.value.mapMode) {
             "normal" -> "satellite"

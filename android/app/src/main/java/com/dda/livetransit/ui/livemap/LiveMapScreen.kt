@@ -271,8 +271,14 @@ fun LiveMapScreen(
                     Text(if (state.loading) stringResource(R.string.loading) else stringResource(R.string.vehicles_count, state.vehicles.size), style = MaterialTheme.typography.bodySmall)
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         AssistChip(onClick = { viewModel.setLineFilter(null) }, label = { Text(if (state.lineFilter.isNullOrBlank()) "Alle ✓" else "Alle") })
-                        AssistChip(onClick = { viewModel.cycleMapMode() }, label = { Text(when (state.mapMode) { "satellite" -> "Sat"; "dark" -> "Dark"; "nightvision" -> "Nacht"; "terrain" -> "Terrein"; else -> "Kaart" }) })
+                        AssistChip(onClick = { viewModel.setMapMode("normal") }, label = { Text(if (state.mapMode == "normal") "Kaart ✓" else "Kaart") })
+                        AssistChip(onClick = { viewModel.setMapMode("satellite") }, label = { Text(if (state.mapMode == "satellite") "Sat ✓" else "Sat") })
                         AssistChip(onClick = { viewModel.toggle3D() }, label = { Text(if (state.use3D) "3D ✓" else "3D") })
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        AssistChip(onClick = { viewModel.setMapMode("dark") }, label = { Text(if (state.mapMode == "dark") "Dark ✓" else "Dark") })
+                        AssistChip(onClick = { viewModel.setMapMode("nightvision") }, label = { Text(if (state.mapMode == "nightvision") "Nacht ✓" else "Nacht") })
+                        AssistChip(onClick = { viewModel.setMapMode("terrain") }, label = { Text(if (state.mapMode == "terrain") "Terrein ✓" else "Terrein") })
                         AssistChip(onClick = { viewModel.toggleShowVehicleRoutes() }, label = { Text(if (state.showVehicleRoutes) "Routes ✓" else "Routes") })
                     }
                     OutlinedTextField(
@@ -754,10 +760,10 @@ private fun TransitMap(
         }
     }
 
-    LaunchedEffect(mapMode, use3D, mapLibreMap) {
+    LaunchedEffect(mapMode, use3D, state.backendBaseUrl, mapLibreMap) {
         val map = mapLibreMap ?: return@LaunchedEffect
         styleReady = false
-        applyStyle(map, context, mapMode, use3D) { styleReady = true }
+        applyStyle(map, context, mapMode, use3D, state.backendBaseUrl) { styleReady = true }
     }
 
     LaunchedEffect(routeShapes, staticStops, vehicleTrails, styleReady, mapLibreMap) {
@@ -1065,12 +1071,59 @@ private fun routeIconKey(context: android.content.Context, operator: String, lin
     return null
 }
 
-private fun applyStyle(map: MapLibreMap, context: android.content.Context, mapMode: String, use3D: Boolean, onReady: () -> Unit) {
+private fun cartoTileUrl(backendBaseUrl: String, style: String): String {
+    val base = backendBaseUrl.trim().trimEnd('/')
+    return if (base.isNotBlank()) "$base/api/v1/tiles/carto/$style/{z}/{x}/{y}.png"
+    else "https://basemaps.cartocdn.com/$style/{z}/{x}/{y}.png"
+}
+
+private fun darkStyleJson(backendBaseUrl: String): String = """
+{
+  "version": 8,
+  "name": "Dark",
+  "sources": {
+    "dark": {
+      "type": "raster",
+      "tiles": ["${cartoTileUrl(backendBaseUrl, "dark_all")}"],
+      "tileSize": 256,
+      "attribution": "© OpenStreetMap contributors © CARTO"
+    }
+  },
+  "layers": [
+    { "id": "dark", "type": "raster", "source": "dark" }
+  ]
+}
+""".trimIndent()
+
+private fun nightVisionStyleJson(backendBaseUrl: String): String = """
+{
+  "version": 8,
+  "name": "NightVision",
+  "sources": {
+    "nv-base": {
+      "type": "raster",
+      "tiles": ["${cartoTileUrl(backendBaseUrl, "dark_all")}"],
+      "tileSize": 256,
+      "attribution": "© OpenStreetMap contributors © CARTO"
+    },
+    "nv-overlay": {
+      "type": "geojson",
+      "data": {"type":"Feature","geometry":{"type":"Polygon","coordinates":[[[-180,-85],[180,-85],[180,85],[-180,85],[-180,-85]]]}}
+    }
+  },
+  "layers": [
+    { "id": "nv-base", "type": "raster", "source": "nv-base", "paint": { "raster-saturation": -1, "raster-brightness-max": 0.55, "raster-contrast": 0.3 } },
+    { "id": "nv-green", "type": "fill", "source": "nv-overlay", "paint": { "fill-color": "#00FF66", "fill-opacity": 0.18 } }
+  ]
+}
+""".trimIndent()
+
+private fun applyStyle(map: MapLibreMap, context: android.content.Context, mapMode: String, use3D: Boolean, backendBaseUrl: String, onReady: () -> Unit) {
     val currentZoom = map.cameraPosition.zoom
     val styleJson = when (mapMode) {
         "satellite" -> SATELLITE_RASTER_STYLE
-        "dark" -> DARK_RASTER_STYLE
-        "nightvision" -> NIGHTVISION_RASTER_STYLE
+        "dark" -> darkStyleJson(backendBaseUrl)
+        "nightvision" -> nightVisionStyleJson(backendBaseUrl)
         "terrain" -> TERRAIN_RASTER_STYLE
         else -> OSM_RASTER_STYLE
     }
