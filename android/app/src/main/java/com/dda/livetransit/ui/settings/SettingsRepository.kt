@@ -24,6 +24,7 @@ data class AppSettings(
     val showTrainStops: Boolean = true,
     val showTrainRoutes: Boolean = true,
     val showHuub: Boolean = true,
+    val showTrails: Boolean = false,
 )
 
 @Singleton
@@ -39,6 +40,7 @@ class SettingsRepository @Inject constructor(
     private val showTrainStopsKey = booleanPreferencesKey("show_train_stops")
     private val showTrainRoutesKey = booleanPreferencesKey("show_train_routes")
     private val showHuubKey = booleanPreferencesKey("show_huub")
+    private val showTrailsKey = booleanPreferencesKey("show_trails")
 
     val settings: Flow<AppSettings> = context.settingsDataStore.data.map { p ->
         AppSettings(
@@ -51,6 +53,7 @@ class SettingsRepository @Inject constructor(
             showTrainStops = p[showTrainStopsKey] ?: true,
             showTrainRoutes = p[showTrainRoutesKey] ?: true,
             showHuub = p[showHuubKey] ?: true,
+            showTrails = p[showTrailsKey] ?: false,
         )
     }
 
@@ -63,4 +66,5 @@ class SettingsRepository @Inject constructor(
     suspend fun setShowTrainStops(value: Boolean) { context.settingsDataStore.edit { it[showTrainStopsKey] = value } }
     suspend fun setShowTrainRoutes(value: Boolean) { context.settingsDataStore.edit { it[showTrainRoutesKey] = value } }
     suspend fun setShowHuub(value: Boolean) { context.settingsDataStore.edit { it[showHuubKey] = value } }
+    suspend fun setShowTrails(value: Boolean) { context.settingsDataStore.edit { it[showTrailsKey] = value } }
 }

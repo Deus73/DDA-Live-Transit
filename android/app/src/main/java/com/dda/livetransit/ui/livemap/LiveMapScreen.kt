@@ -154,6 +154,8 @@ fun LiveMapScreen(
             showTrainStops = state.showTrainStops,
             showTrainRoutes = state.showTrainRoutes,
             showHuub = state.showHuub,
+            showTrails = state.showTrails,
+            vehicleTrails = state.vehicleTrails,
             onSelect = { viewModel.selectVehicle(it); selectedNextDeparture = null },
             onUserRouteDistance = viewModel::reportUserRouteDistance,
             onSelectNextDeparture = { selectedNextDeparture = it; if (it != null) viewModel.selectStop(null) },
@@ -489,6 +491,8 @@ private fun TransitMap(
     showTrainStops: Boolean,
     showTrainRoutes: Boolean,
     showHuub: Boolean,
+    showTrails: Boolean,
+    vehicleTrails: List<List<Pair<Double, Double>>>,
     onSelect: (String?) -> Unit,
     onUserRouteDistance: (Double?) -> Unit,
     onSelectNextDeparture: (NextDeparture?) -> Unit,
@@ -601,7 +605,7 @@ private fun TransitMap(
         applyStyle(map, context, useSatellite, use3D) { styleReady = true }
     }
 
-    LaunchedEffect(routeShapes, staticStops, styleReady, mapLibreMap) {
+    LaunchedEffect(routeShapes, staticStops, vehicleTrails, styleReady, mapLibreMap) {
         val map = mapLibreMap ?: return@LaunchedEffect
         if (!styleReady) return@LaunchedEffect
         val style = map.style ?: return@LaunchedEffect
@@ -613,6 +617,10 @@ private fun TransitMap(
             Feature.fromGeometry(Point.fromLngLat(s.lon, s.lat)).apply { addStringProperty("stopId", s.stopId); addStringProperty("name", s.name); addStringProperty("kind", s.kind) }
         }
         style.getSourceAs<GeoJsonSource>("stops-source")?.setGeoJson(FeatureCollection.fromFeatures(stopFeatures))
+        val trailFeatures = vehicleTrails.mapNotNull { pts ->
+            if (pts.size < 2) null else Feature.fromGeometry(LineString.fromLngLats(pts.map { (lat, lon) -> Point.fromLngLat(lon, lat) }))
+        }
+        style.getSourceAs<GeoJsonSource>("trails-source")?.setGeoJson(FeatureCollection.fromFeatures(trailFeatures))
     }
 
     LaunchedEffect(routeFocusNonce, routeShapes, styleReady, mapLibreMap, lineFilter) {
@@ -872,6 +880,7 @@ private fun applyStyle(map: MapLibreMap, context: android.content.Context, useSa
         val routes = GeoJsonSource("routes-source", FeatureCollection.fromFeatures(emptyArray<Feature>()))
         val stopRoutes = GeoJsonSource("stop-routes-source", FeatureCollection.fromFeatures(emptyArray<Feature>()))
         val walkRoute = GeoJsonSource("walk-route-source", FeatureCollection.fromFeatures(emptyArray<Feature>()))
+        val trails = GeoJsonSource("trails-source", FeatureCollection.fromFeatures(emptyArray<Feature>()))
         val stops = GeoJsonSource("stops-source", FeatureCollection.fromFeatures(emptyArray<Feature>()))
         val vehicles = GeoJsonSource("vehicles-source", FeatureCollection.fromFeatures(emptyArray<Feature>()),
             GeoJsonOptions().withCluster(true).withClusterRadius(30).withClusterMaxZoom(10)
@@ -882,6 +891,7 @@ private fun applyStyle(map: MapLibreMap, context: android.content.Context, useSa
         style.addSource(routes)
         style.addSource(stopRoutes)
         style.addSource(walkRoute)
+        style.addSource(trails)
         style.addSource(stops)
         style.addSource(vehicles)
         style.addSource(userLocation)
@@ -903,6 +913,11 @@ private fun applyStyle(map: MapLibreMap, context: android.content.Context, useSa
             PropertyFactory.lineWidth(5f),
             PropertyFactory.lineOpacity(0.9f),
             PropertyFactory.lineDasharray(arrayOf(1.5f, 1.2f))
+        ))
+        style.addLayer(LineLayer("trails-layer", "trails-source").withProperties(
+            PropertyFactory.lineColor("#7B1FA2"),
+            PropertyFactory.lineWidth(3f),
+            PropertyFactory.lineOpacity(0.55f)
         ))
         val stopsLayer = CircleLayer("stops-layer", "stops-source").withProperties(
             PropertyFactory.circleColor("#FF6D00"),

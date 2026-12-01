@@ -42,6 +42,7 @@ class SettingsViewModel @Inject constructor(
     fun setShowTrainStops(value: Boolean) { viewModelScope.launch { repo.setShowTrainStops(value) } }
     fun setShowTrainRoutes(value: Boolean) { viewModelScope.launch { repo.setShowTrainRoutes(value) } }
     fun setShowHuub(value: Boolean) { viewModelScope.launch { repo.setShowHuub(value) } }
+    fun setShowTrails(value: Boolean) { viewModelScope.launch { repo.setShowTrails(value) } }
 
     fun checkForUpdates(onUpdateUrl: (String) -> Unit = {}) {
         viewModelScope.launch {

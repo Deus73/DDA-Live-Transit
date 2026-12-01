@@ -1,8 +1,8 @@
 {
-  "version": "1.0.1",
-  "versionCode": 2,
+  "version": "1.0.2",
+  "versionCode": 3,
   "app": "DDA Live Transit",
   "apkUrl": "https://transit.dda.network/app/dda-live-transit.apk",
-  "releaseNotes": "Nearby stops, walking route, station layer, NMBS static, panel minimize, map layer toggles, wallet button.",
+  "releaseNotes": "Trajecten/route-shapes webapp, Android voertuigtrajecten toggle, halte-klik routes, lazy route data.",
   "updatedAt": "2026-12-01T00:00:00Z"
 }

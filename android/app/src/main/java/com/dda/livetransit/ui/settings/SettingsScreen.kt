@@ -93,6 +93,7 @@ fun SettingsScreen(
             Triple("Treinhaltes tonen", settings.showTrainStops, viewModel::setShowTrainStops),
             Triple("Treintrajecten tonen", settings.showTrainRoutes, viewModel::setShowTrainRoutes),
             Triple("Huub / buurtbus tonen", settings.showHuub, viewModel::setShowHuub),
+            Triple("Voertuigtrajecten tonen", settings.showTrails, viewModel::setShowTrails),
         ).forEach { (label, checked, setter) ->
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
                 Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))

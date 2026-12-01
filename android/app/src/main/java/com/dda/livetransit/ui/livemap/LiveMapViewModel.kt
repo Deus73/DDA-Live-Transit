@@ -93,6 +93,8 @@ data class LiveMapUiState(
     val showTrainStops: Boolean = true,
     val showTrainRoutes: Boolean = true,
     val showHuub: Boolean = true,
+    val showTrails: Boolean = false,
+    val vehicleTrails: List<List<Pair<Double, Double>>> = emptyList(),
 )
 
 @HiltViewModel
@@ -113,6 +115,7 @@ class LiveMapViewModel @Inject constructor(
     private val refreshMutex = Mutex()
     @Volatile private var currentSettings: AppSettings = AppSettings()
     @Volatile private var backoffMs: Long = 0L
+    private val trailPoints = mutableMapOf<String, MutableList<Pair<Double, Double>>>()
 
     init {
         loadStaticOverlay()
@@ -121,6 +124,7 @@ class LiveMapViewModel @Inject constructor(
             settingsRepository.settings.collect { s ->
                 val changed = first || s.refreshSeconds != currentSettings.refreshSeconds || s.backendBaseUrl != currentSettings.backendBaseUrl
                 currentSettings = s
+                val trails = if (s.showTrails) _uiState.value.vehicles.mapNotNull { v -> trailPoints[v.id]?.takeIf { it.size >= 2 }?.toList() } else emptyList()
                 _uiState.value = _uiState.value.copy(
                     locationEnabled = s.locationEnabled,
                     showBusStops = s.showBusStops,
@@ -128,6 +132,8 @@ class LiveMapViewModel @Inject constructor(
                     showTrainStops = s.showTrainStops,
                     showTrainRoutes = s.showTrainRoutes,
                     showHuub = s.showHuub,
+                    showTrails = s.showTrails,
+                    vehicleTrails = trails,
                 )
                 if (changed) startPolling((s.refreshSeconds.coerceIn(5, 60) * 1000L))
                 first = false
@@ -286,6 +292,19 @@ class LiveMapViewModel @Inject constructor(
                     if (hit != null) NotificationHelper.notify(getApplication(), processed.triggeredAlarmId.hashCode(), "Busalarm", "Lijn ${hit.lineNumber ?: "?"} gezien (${hit.operator})")
                 }
                 if (processed.historyPoints.isNotEmpty()) runCatching { historyRepository.append(processed.historyPoints, currentSettings.historyRetentionHours) }
+                val activeIds = processed.filtered.map { it.id }.toSet()
+                trailPoints.keys.retainAll(activeIds)
+                for (v in processed.filtered) {
+                    val lat = v.latitude ?: continue
+                    val lon = v.longitude ?: continue
+                    val pts = trailPoints.getOrPut(v.id) { mutableListOf() }
+                    val last = pts.lastOrNull()
+                    if (last == null || kotlin.math.abs(last.first - lat) > 0.00001 || kotlin.math.abs(last.second - lon) > 0.00001) {
+                        pts.add(lat to lon)
+                        if (pts.size > 20) repeat(pts.size - 20) { pts.removeAt(0) }
+                    }
+                }
+                val trails = if (_uiState.value.showTrails) processed.filtered.mapNotNull { v -> trailPoints[v.id]?.takeIf { it.size >= 2 }?.toList() } else emptyList()
                 _uiState.value = _uiState.value.copy(
                     vehicles = processed.filtered,
                     alerts = processed.alerts,
@@ -294,6 +313,7 @@ class LiveMapViewModel @Inject constructor(
                     error = processed.statuses.firstOrNull { !it.ok }?.lastError,
                     lastUpdateEpochSeconds = nowTs,
                     alarmVehicleId = processed.alarmId,
+                    vehicleTrails = trails,
                 )
                 if (_uiState.value.showVehicleRoutes && _uiState.value.lineFilter.isNullOrBlank()) loadStaticOverlay()
             } catch (e: Exception) {
