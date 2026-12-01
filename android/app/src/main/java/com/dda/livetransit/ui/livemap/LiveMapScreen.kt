@@ -156,7 +156,7 @@ fun LiveMapScreen(
 ) {
     val context = LocalContext.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    var panelLevel by remember { mutableStateOf(0) } // 0=mini,1=small,2=medium,3=full
+    var panelOpen by remember { mutableStateOf(false) }
     var localizeNonce by remember { mutableStateOf(0) }
     var nowClock by remember { mutableStateOf(java.time.ZonedDateTime.now()) }
     LaunchedEffect(Unit) {
@@ -210,7 +210,11 @@ fun LiveMapScreen(
         Image(
             painter = painterResource(R.drawable.dda_logo),
             contentDescription = "DDA Logo",
-            modifier = Modifier.align(Alignment.TopStart).padding(start = 8.dp, top = 8.dp).height(34.dp),
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(start = 8.dp, top = 8.dp)
+                .height(36.dp)
+                .clickable { panelOpen = !panelOpen },
             contentScale = androidx.compose.ui.layout.ContentScale.Fit
         )
 
@@ -226,36 +230,23 @@ fun LiveMapScreen(
             }
         }
 
-        Card(
-            modifier = Modifier.align(Alignment.TopStart).padding(start = 6.dp, top = 48.dp, end = 6.dp, bottom = 6.dp).then(if (panelLevel >= 3) Modifier.fillMaxWidth(0.60f) else Modifier),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.90f))
-        ) {
-            Column(Modifier.padding(horizontal = 6.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    AssistChip(
-                        onClick = { panelLevel = (panelLevel + 1) % 4 },
-                        label = { Text(if (panelLevel == 0) "DDA" else if (panelLevel == 3) "−" else "+") }
-                    )
-                    Text(
-                        if (panelLevel == 0) "${state.vehicles.size} 🚍" else "DDA Live Transit",
-                        style = MaterialTheme.typography.labelMedium,
-                        modifier = Modifier.weight(1f),
-                        maxLines = 1
-                    )
-                    if (panelLevel == 0 && !state.lineFilter.isNullOrBlank()) Text(state.lineFilter ?: "", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, maxLines = 1)
-                }
-                if (panelLevel >= 1) {
+        if (panelOpen) {
+            Card(
+                modifier = Modifier.align(Alignment.TopStart).padding(start = 6.dp, top = 50.dp, end = 6.dp, bottom = 6.dp).fillMaxWidth(0.72f),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f))
+            ) {
+                Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("DDA Live Transit", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                        AssistChip(onClick = { panelOpen = false }, label = { Text("Sluit") })
+                    }
                     Text(if (state.loading) stringResource(R.string.loading) else stringResource(R.string.vehicles_count, state.vehicles.size), style = MaterialTheme.typography.bodySmall)
-                }
-                if (panelLevel >= 2) {
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         AssistChip(onClick = { viewModel.setLineFilter(null) }, label = { Text(if (state.lineFilter.isNullOrBlank()) "Alle ✓" else "Alle") })
                         AssistChip(onClick = { viewModel.cycleMapMode() }, label = { Text(when (state.mapMode) { "satellite" -> "Sat"; "dark" -> "Dark"; "terrain" -> "Terrein"; else -> "Kaart" }) })
                         AssistChip(onClick = { viewModel.toggle3D() }, label = { Text(if (state.use3D) "3D ✓" else "3D") })
                         AssistChip(onClick = { viewModel.toggleShowVehicleRoutes() }, label = { Text(if (state.showVehicleRoutes) "Routes ✓" else "Routes") })
                     }
-                }
-                if (panelLevel >= 3) {
                     OutlinedTextField(
                         value = state.lineFilter ?: "",
                         onValueChange = { viewModel.setLineFilter(it.ifBlank { null }) },
