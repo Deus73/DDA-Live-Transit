@@ -95,6 +95,8 @@ data class LiveMapUiState(
     val showHuub: Boolean = true,
     val showTrails: Boolean = false,
     val vehicleTrails: List<List<Pair<Double, Double>>> = emptyList(),
+    val tripPlanResult: String? = null,
+    val tripPlanLoading: Boolean = false,
 )
 
 @HiltViewModel
@@ -480,7 +482,8 @@ class LiveMapViewModel @Inject constructor(
         val next = when (_uiState.value.mapMode) {
             "normal" -> "satellite"
             "satellite" -> "dark"
-            "dark" -> "terrain"
+            "dark" -> "nightvision"
+            "nightvision" -> "terrain"
             else -> "normal"
         }
         _uiState.value = _uiState.value.copy(mapMode = next)
@@ -578,6 +581,54 @@ class LiveMapViewModel @Inject constructor(
             }
         }
         return deps
+    }
+
+    fun planTrip(destination: String, departureTime: String) {
+        val dest = destination.trim()
+        if (dest.isBlank()) {
+            _uiState.value = _uiState.value.copy(tripPlanResult = "Vul een bestemming in.")
+            return
+        }
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(tripPlanLoading = true, tripPlanResult = null)
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val ctx = getApplication<Application>()
+                    val lm = ctx.getSystemService(android.content.Context.LOCATION_SERVICE) as android.location.LocationManager
+                    val fine = androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                    val coarse = androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.ACCESS_COARSE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                    val loc = if (fine || coarse) listOf(android.location.LocationManager.GPS_PROVIDER, android.location.LocationManager.NETWORK_PROVIDER, android.location.LocationManager.FUSED_PROVIDER).firstNotNullOfOrNull { p -> runCatching { lm.getLastKnownLocation(p) }.getOrNull() } else null
+                    val fromLat = loc?.latitude ?: 51.5000
+                    val fromLon = loc?.longitude ?: 3.6130
+                    val ua = "DDA-Live-Transit/1.0 (+https://transit.dda.network; contact: info@digitaldopeadvisors.com)"
+                    fun httpGet(url: String): String {
+                        val conn = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+                        conn.setRequestProperty("User-Agent", ua)
+                        conn.setRequestProperty("Accept", "application/json")
+                        conn.connectTimeout = 10000
+                        conn.readTimeout = 10000
+                        return conn.inputStream.bufferedReader().readText()
+                    }
+                    val q = java.net.URLEncoder.encode(dest, "UTF-8")
+                    val geoJson = org.json.JSONArray(httpGet("https://nominatim.openstreetmap.org/search?format=json&limit=1&q=$q"))
+                    if (geoJson.length() == 0) return@runCatching "Bestemming niet gevonden."
+                    val g = geoJson.getJSONObject(0)
+                    val toLat = g.getString("lat").toDouble()
+                    val toLon = g.getString("lon").toDouble()
+                    val name = g.optString("display_name").split(",").take(2).joinToString(",").trim()
+                    val routeJson = org.json.JSONObject(httpGet("https://router.project-osrm.org/route/v1/driving/$fromLon,$fromLat;$toLon,$toLat?overview=false"))
+                    val routes = routeJson.optJSONArray("routes")
+                    if (routes == null || routes.length() == 0) return@runCatching "Geen route gevonden naar $name."
+                    val sec = routes.getJSONObject(0).optDouble("duration", 0.0)
+                    val distKm = routes.getJSONObject(0).optDouble("distance", 0.0) / 1000.0
+                    val mins = (sec / 60).toInt()
+                    val dep = runCatching { java.time.LocalTime.parse(departureTime.trim()) }.getOrDefault(java.time.LocalTime.now())
+                    val arr = dep.plusMinutes(mins.toLong())
+                    "→ $name\n${"%.1f".format(distKm)} km • ~${mins} min (weg)\nVertrek $dep → aankomst ~${arr.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))}"
+                }.getOrElse { "Kon rit niet berekenen: ${it.message?.take(60) ?: "fout"}" }
+            }
+            _uiState.value = _uiState.value.copy(tripPlanLoading = false, tripPlanResult = result)
+        }
     }
 
     private fun dedupeVehicles(vehicles: List<TransitVehicle>): List<TransitVehicle> {

@@ -129,6 +129,29 @@ private const val DARK_RASTER_STYLE = """
 }
 """
 
+private const val NIGHTVISION_RASTER_STYLE = """
+{
+  "version": 8,
+  "name": "NightVision",
+  "sources": {
+    "nv-base": {
+      "type": "raster",
+      "tiles": ["https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png"],
+      "tileSize": 256,
+      "attribution": "© OpenStreetMap contributors © CARTO"
+    },
+    "nv-overlay": {
+      "type": "geojson",
+      "data": {"type":"Feature","geometry":{"type":"Polygon","coordinates":[[[-180,-85],[180,-85],[180,85],[-180,85],[-180,-85]]]}}
+    }
+  },
+  "layers": [
+    { "id": "nv-base", "type": "raster", "source": "nv-base", "paint": { "raster-saturation": -1, "raster-brightness-max": 0.55, "raster-contrast": 0.3 } },
+    { "id": "nv-green", "type": "fill", "source": "nv-overlay", "paint": { "fill-color": "#00FF66", "fill-opacity": 0.18 } }
+  ]
+}
+"""
+
 private const val TERRAIN_RASTER_STYLE = """
 {
   "version": 8,
@@ -243,7 +266,7 @@ fun LiveMapScreen(
                     Text(if (state.loading) stringResource(R.string.loading) else stringResource(R.string.vehicles_count, state.vehicles.size), style = MaterialTheme.typography.bodySmall)
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         AssistChip(onClick = { viewModel.setLineFilter(null) }, label = { Text(if (state.lineFilter.isNullOrBlank()) "Alle ✓" else "Alle") })
-                        AssistChip(onClick = { viewModel.cycleMapMode() }, label = { Text(when (state.mapMode) { "satellite" -> "Sat"; "dark" -> "Dark"; "terrain" -> "Terrein"; else -> "Kaart" }) })
+                        AssistChip(onClick = { viewModel.cycleMapMode() }, label = { Text(when (state.mapMode) { "satellite" -> "Sat"; "dark" -> "Dark"; "nightvision" -> "Nacht"; "terrain" -> "Terrein"; else -> "Kaart" }) })
                         AssistChip(onClick = { viewModel.toggle3D() }, label = { Text(if (state.use3D) "3D ✓" else "3D") })
                         AssistChip(onClick = { viewModel.toggleShowVehicleRoutes() }, label = { Text(if (state.showVehicleRoutes) "Routes ✓" else "Routes") })
                     }
@@ -293,6 +316,18 @@ fun LiveMapScreen(
                 else runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://wallet.google/"))) }
             }) { Text("💳", style = MaterialTheme.typography.titleMedium) }
         }
+
+        SmallFloatingActionButton(
+            onClick = {
+                runCatching {
+                    val tg = android.media.ToneGenerator(android.media.AudioManager.STREAM_MUSIC, 100)
+                    tg.startTone(android.media.ToneGenerator.TONE_PROP_ACK, 150)
+                    android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ runCatching { tg.startTone(android.media.ToneGenerator.TONE_PROP_BEEP, 120) } }, 160)
+                    android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ runCatching { tg.release() } }, 400)
+                }
+            },
+            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 132.dp)
+        ) { Text("🔔") }
 
         val ndSel = selectedNextDeparture
         val stopSel = state.selectedStop
@@ -448,6 +483,30 @@ fun LiveMapScreen(
                     }
                 }
             }
+        } else {
+            TripPlannerBar(
+                modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp).fillMaxWidth(),
+                onCalculate = { dest, time -> viewModel.planTrip(dest, time) },
+                result = state.tripPlanResult,
+                loading = state.tripPlanLoading
+            )
+        }
+    }
+}
+
+@Composable
+private fun TripPlannerBar(modifier: Modifier = Modifier, onCalculate: (String, String) -> Unit, result: String?, loading: Boolean) {
+    var dest by remember { mutableStateOf("") }
+    var time by remember { mutableStateOf(java.time.LocalTime.now().plusMinutes(5).format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))) }
+    Card(modifier = modifier, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f))) {
+        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("Rit plannen", style = MaterialTheme.typography.labelLarge)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(value = dest, onValueChange = { dest = it }, label = { Text("Bestemming") }, singleLine = true, modifier = Modifier.weight(1f))
+                OutlinedTextField(value = time, onValueChange = { time = it }, label = { Text("Tijd") }, singleLine = true, modifier = Modifier.width(88.dp))
+                Button(onClick = { onCalculate(dest, time) }, enabled = !loading) { Text(if (loading) "…" else "Ga") }
+            }
+            if (!result.isNullOrBlank()) Text(result, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
         }
     }
 }
@@ -960,6 +1019,7 @@ private fun applyStyle(map: MapLibreMap, context: android.content.Context, mapMo
     val styleJson = when (mapMode) {
         "satellite" -> SATELLITE_RASTER_STYLE
         "dark" -> DARK_RASTER_STYLE
+        "nightvision" -> NIGHTVISION_RASTER_STYLE
         "terrain" -> TERRAIN_RASTER_STYLE
         else -> OSM_RASTER_STYLE
     }
