@@ -197,6 +197,7 @@ fun LiveMapScreen(
             onExternalLineConsumed()
         }
     }
+    LaunchedEffect(Unit) { viewModel.loadStaticOverlay() }
     val selected = state.vehicles.firstOrNull { it.id == state.selectedVehicleId }
     var selectedNextDeparture by remember { mutableStateOf<NextDeparture?>(null) }
     LaunchedEffect(state.lineFilter) { selectedNextDeparture = null }

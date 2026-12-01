@@ -159,10 +159,10 @@ fun SettingsScreen(
         )
         val beeps = com.dda.livetransit.ui.BeepPlayer.beeps
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            beeps.chunked(5).forEachIndexed { rowIdx, rowBeeps ->
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    rowBeeps.forEachIndexed { colIdx, beep ->
-                        val idx = rowIdx * 5 + colIdx
+            beeps.chunked(4).forEachIndexed { rowIdx, rowBeeps ->
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
+                    rowBeeps.forEach { beep ->
+                        val idx = beeps.indexOf(beep)
                         val selected = settings.beepSoundIndex == idx
                         AssistChip(
                             onClick = { viewModel.setBeepSoundIndex(idx); com.dda.livetransit.ui.BeepPlayer.play(idx, settings.beepVolume) },
