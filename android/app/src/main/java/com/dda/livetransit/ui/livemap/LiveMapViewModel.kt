@@ -129,7 +129,7 @@ class LiveMapViewModel @Inject constructor(
                         }
                         else -> emptyList()
                     }
-                    val stops = if (routeIds.isNotEmpty()) staticDao.stopsForRoutes(routeIds) else staticDao.allStopsLimited(3000)
+                    val stops = if (routeIds.isNotEmpty()) staticDao.stopsForRoutes(routeIds) else staticDao.allStops()
                     val shapes = if (routeIds.isNotEmpty()) staticDao.shapesForRoutes(routeIds) else emptyList()
                     val next = if (routeIds.isNotEmpty()) {
                         val rows = staticDao.nextDeparturesForRoutes(routeIds, nowTime, 30).toMutableList()

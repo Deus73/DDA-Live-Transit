@@ -77,7 +77,7 @@ class StopsViewModel @Inject constructor(
             _uiState.value = _uiState.value.copy(loading = true)
             try {
                 val stops = if (query.isBlank()) {
-                    dao.allStopsLimited(300).distinctBy { it.stopId }
+                    dao.allStopsLimited(5000).distinctBy { it.stopId }
                 } else {
                     dao.searchStops(query.trim()).distinctBy { it.stopId }
                 }
