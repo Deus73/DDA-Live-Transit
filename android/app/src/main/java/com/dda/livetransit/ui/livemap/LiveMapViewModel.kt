@@ -49,6 +49,7 @@ data class StopDeparture(
     val routeLongName: String? = null,
     val realtime: Boolean = false,
     val sourceLabel: String? = null,
+    val isLastOfDay: Boolean = false,
 )
 
 private data class Quad<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
@@ -328,8 +329,19 @@ class LiveMapViewModel @Inject constructor(
                     StopDeparture(com.dda.livetransit.core.transit.filter.ServiceDayHelper.displayTime(dep), r.headsign, r.routeShortName, r.routeLongName)
                 }
             }
+            val lastTwoTimes = withContext(Dispatchers.IO) {
+                runCatching {
+                    staticDao.departuresForStop(stop.stopId, "00:00:00", 500)
+                        .mapNotNull { it.departureTime?.take(5) }
+                        .distinct()
+                        .sorted()
+                        .takeLast(2)
+                        .toSet()
+                }.getOrDefault(emptySet())
+            }
+            val depsMarked = deps.map { d -> if (d.departureTime.take(5) in lastTwoTimes) d.copy(isLastOfDay = true) else d }
             if (_uiState.value.selectedStop?.stopId == stop.stopId) {
-                _uiState.value = _uiState.value.copy(stopDepartures = deps)
+                _uiState.value = _uiState.value.copy(stopDepartures = depsMarked)
             }
 
             // Realtime enrichment via backend (v0 OVapi, fallback drgl)
@@ -348,6 +360,7 @@ class LiveMapViewModel @Inject constructor(
                         routeLongName = p.operator ?: p.mode,
                         realtime = p.realtime,
                         sourceLabel = p.source,
+                        isLastOfDay = p.time.take(5) in lastTwoTimes,
                     )
                 }
                 val merged = (rtDeps + _uiState.value.stopDepartures)

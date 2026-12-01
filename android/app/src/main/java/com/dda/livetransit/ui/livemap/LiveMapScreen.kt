@@ -269,10 +269,15 @@ fun LiveMapScreen(
                                 else -> stringResource(R.string.line_unknown)
                             }
                             val rt = if (d.realtime) " • live" else ""
+                            val last = if (d.isLastOfDay) " • laatste rit" else ""
                             Text(
-                                stringResource(R.string.departure_row, d.departureTime, line, head) + rt,
+                                stringResource(R.string.departure_row, d.departureTime, line, head) + rt + last,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = if (d.realtime) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                color = when {
+                                    d.isLastOfDay -> androidx.compose.ui.graphics.Color(0xFFD32F2F)
+                                    d.realtime -> MaterialTheme.colorScheme.primary
+                                    else -> MaterialTheme.colorScheme.onSurface
+                                },
                                 modifier = Modifier.fillMaxWidth().clickable {
                                     val f = d.routeShortName?.takeIf { it.isNotBlank() } ?: d.routeLongName
                                     if (!f.isNullOrBlank()) {
@@ -534,6 +539,13 @@ private fun TransitMap(
                 addStringProperty("status", v.positionType.name)
                 addBooleanProperty("selected", v.id == selectedId)
                 v.bearing?.let { addNumberProperty("bearing", it.toDouble()) }
+                val vt = when {
+                    v.operator.contains("NS", ignoreCase = true) || v.operator.contains("train", ignoreCase = true) -> "TRAIN"
+                    (v.lineNumber ?: "").let { it.startsWith("SPR", true) || it.startsWith("IC", true) } -> "TRAIN"
+                    (v.routeId ?: "").contains("IFF:", true) || (v.tripId ?: "").contains("IFF:", true) -> "TRAIN"
+                    else -> "BUS"
+                }
+                addStringProperty("vehicleType", vt)
             }
         }
         style.getSourceAs<GeoJsonSource>("vehicles-source")?.setGeoJson(FeatureCollection.fromFeatures(features))
@@ -661,6 +673,12 @@ private fun applyStyle(map: MapLibreMap, context: android.content.Context, useSa
         runCatching {
             style.addImage("bus-delijn", android.graphics.BitmapFactory.decodeResource(context.resources, R.drawable.bus_delijn))
             style.addImage("bus-zeeland", android.graphics.BitmapFactory.decodeResource(context.resources, R.drawable.bus_zeeland))
+            style.addImage("train-ns-intercity", android.graphics.BitmapFactory.decodeResource(context.resources, R.drawable.train_ns_intercity))
+            style.addImage("train-ns-sprinter", android.graphics.BitmapFactory.decodeResource(context.resources, R.drawable.train_ns_sprinter))
+            style.addImage("train-arriva", android.graphics.BitmapFactory.decodeResource(context.resources, R.drawable.train_arriva))
+            style.addImage("train-generic", android.graphics.BitmapFactory.decodeResource(context.resources, R.drawable.train_generic))
+            style.addImage("station-major", android.graphics.BitmapFactory.decodeResource(context.resources, R.drawable.station_major))
+            style.addImage("station-minor", android.graphics.BitmapFactory.decodeResource(context.resources, R.drawable.station_minor))
         }
         val routes = GeoJsonSource("routes-source", FeatureCollection.fromFeatures(emptyArray<Feature>()))
         val stops = GeoJsonSource("stops-source", FeatureCollection.fromFeatures(emptyArray<Feature>()))
@@ -705,6 +723,15 @@ private fun applyStyle(map: MapLibreMap, context: android.content.Context, useSa
         ).withFilter(Expression.has("point_count")))
         style.addLayer(SymbolLayer("vehicles-unclustered-layer", "vehicles-source").withProperties(
             PropertyFactory.iconImage(Expression.switchCase(
+                Expression.any(
+                    Expression.eq(Expression.get("vehicleType"), Expression.literal("TRAIN")),
+                    Expression.eq(Expression.get("operator"), Expression.literal("NS"))
+                ), Expression.switchCase(
+                    Expression.`in`(Expression.literal("SPR"), Expression.toString(Expression.get("line"))), Expression.literal("train-ns-sprinter"),
+                    Expression.`in`(Expression.literal("IC"), Expression.toString(Expression.get("line"))), Expression.literal("train-ns-intercity"),
+                    Expression.eq(Expression.get("operator"), Expression.literal("Arriva")), Expression.literal("train-arriva"),
+                    Expression.literal("train-generic")
+                ),
                 Expression.eq(Expression.get("operator"), Expression.literal("DeLijn")), Expression.literal("bus-delijn"),
                 Expression.literal("bus-zeeland")
             )),

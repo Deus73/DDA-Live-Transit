@@ -25,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.dda.livetransit.R
@@ -112,6 +113,10 @@ fun SettingsScreen(
 
         Text(stringResource(R.string.data_sources_note), style = MaterialTheme.typography.bodySmall)
         Text(stringResource(R.string.location_privacy_note), style = MaterialTheme.typography.bodySmall)
+        val uriHandler = LocalUriHandler.current
+        androidx.compose.material3.TextButton(onClick = { uriHandler.openUri("https://github.com/Deus73/DDA-Live-Transit/blob/master/PRIVACY_POLICY.md") }) {
+            Text("Privacybeleid / Privacy Policy")
+        }
         Text("DDA Live Transit • dda.network • transit.dda.network", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
     }
 }

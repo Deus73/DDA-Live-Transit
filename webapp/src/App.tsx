@@ -24,7 +24,12 @@ export default function App() {
     map.addControl(new maplibregl.NavigationControl({ showCompass: true }), 'top-right')
     map.on('load', async () => {
       const loadIcon = async (name: string, url: string) => { try { const img = await map.loadImage(url); if (!map.hasImage(name)) map.addImage(name, img.data, { pixelRatio: 2 }); } catch {} }
-      await Promise.all([loadIcon('bus-delijn','/icons/bus-delijn.png'), loadIcon('bus-zeeland','/icons/bus-zeeland.png')])
+      await Promise.all([
+        loadIcon('bus-delijn','/icons/bus-delijn.png'), loadIcon('bus-zeeland','/icons/bus-zeeland.png'),
+        loadIcon('train-ns-intercity','/icons/train-ns-intercity.png'), loadIcon('train-ns-sprinter','/icons/train-ns-sprinter.png'),
+        loadIcon('train-arriva','/icons/train-arriva.png'), loadIcon('train-generic','/icons/train-generic.png'),
+        loadIcon('station-major','/icons/station-major.png'), loadIcon('station-minor','/icons/station-minor.png'),
+      ])
       addVehicleLayers(map)
     })
     mapRef.current = map
@@ -38,7 +43,12 @@ export default function App() {
     map.setStyle(sat ? SAT : OSM)
     map.once('style.load', async () => {
       const loadIcon = async (name: string, url: string) => { try { const img = await map.loadImage(url); if (!map.hasImage(name)) map.addImage(name, img.data, { pixelRatio: 2 }); } catch {} }
-      await Promise.all([loadIcon('bus-delijn','/icons/bus-delijn.png'), loadIcon('bus-zeeland','/icons/bus-zeeland.png')])
+      await Promise.all([
+        loadIcon('bus-delijn','/icons/bus-delijn.png'), loadIcon('bus-zeeland','/icons/bus-zeeland.png'),
+        loadIcon('train-ns-intercity','/icons/train-ns-intercity.png'), loadIcon('train-ns-sprinter','/icons/train-ns-sprinter.png'),
+        loadIcon('train-arriva','/icons/train-arriva.png'), loadIcon('train-generic','/icons/train-generic.png'),
+        loadIcon('station-major','/icons/station-major.png'), loadIcon('station-minor','/icons/station-minor.png'),
+      ])
       addVehicleLayers(map); ready = true; syncData(map)
     })
     map.jumpTo({ center, zoom })
@@ -50,7 +60,14 @@ export default function App() {
     map.addLayer({ id:'clusters', type:'circle', source:'vehicles', filter:['has','point_count'], paint:{'circle-color':'#6A1B9A','circle-radius':20,'circle-opacity':0.85} })
     map.addLayer({ id:'cluster-count', type:'symbol', source:'vehicles', filter:['has','point_count'], layout:{'text-field':['get','point_count_abbreviated'],'text-size':12,'text-font':['Noto Sans Regular']}, paint:{'text-color':'#fff'} })
     map.addLayer({ id:'unclustered', type:'symbol', source:'vehicles', filter:['!', ['has','point_count']], layout:{
-      'icon-image': ['case', ['==',['get','operator'],'DeLijn'], 'bus-delijn', 'bus-zeeland'],
+      'icon-image': ['case',
+        ['any', ['==',['get','vehicleType'],'TRAIN'], ['==',['get','operator'],'NS'], ['==',['get','operator'],'TRAIN']], ['case',
+          ['in','SPR',['to-string',['get','line']]], 'train-ns-sprinter',
+          ['in','IC',['to-string',['get','line']]], 'train-ns-intercity',
+          ['==',['get','operator'],'Arriva'], 'train-arriva',
+          'train-generic'],
+        ['==',['get','operator'],'DeLijn'], 'bus-delijn',
+        'bus-zeeland'],
       'icon-size': ['interpolate',['linear'],['zoom'],8,0.07,11,0.10,13,0.14,15,0.18,18,0.24],
       'icon-rotate': ['coalesce',['get','bearing'],0],
       'icon-rotation-alignment':'map','icon-allow-overlap':true,'icon-ignore-placement':true,
@@ -69,7 +86,7 @@ export default function App() {
     const map = mapArg || mapRef.current; if (!map) return
     const src = map.getSource('vehicles') as GeoJSONSource | undefined; if (!src) return
     const filtered = getFiltered()
-    src.setData({ type:'FeatureCollection', features: filtered.map(v => ({ type:'Feature', geometry:{ type:'Point', coordinates:[v.longitude, v.latitude] }, properties:{ id:v.id, line:v.lineNumber||'?', selected:selected?.id===v.id, bearing:v.bearing??null, operator:v.operator||'OVapi-NL' } })) } as any)
+    src.setData({ type:'FeatureCollection', features: filtered.map(v => ({ type:'Feature', geometry:{ type:'Point', coordinates:[v.longitude, v.latitude] }, properties:{ id:v.id, line:v.lineNumber||'?', selected:selected?.id===v.id, bearing:v.bearing??null, operator:v.operator||'OVapi-NL', vehicleType: detectVehicleType(v) } })) } as any)
     if (autoFit && !didFit.current && filtered.length > 0) {
       const bounds = new maplibregl.LngLatBounds()
       filtered.forEach(v => bounds.extend([v.longitude, v.latitude]))
@@ -118,7 +135,18 @@ export default function App() {
           <span className="badge">{v.lineNumber||'?'}</span>{v.operator} <span className="muted">{v.positionType||''} {v.bearing!=null?`${Math.round(v.bearing)}°`:''}</span>
         </div>)}
       </div>
+      <div className="muted" style={{marginTop:8}}><a href="https://github.com/Deus73/DDA-Live-Transit/blob/master/PRIVACY_POLICY.md" target="_blank" rel="noreferrer" style={{color:'#9fb3c8'}}>Privacy</a></div>
     </div>
   </div>
+}
+function detectVehicleType(v: Vehicle): string {
+  const op = (v.operator||'').toLowerCase();
+  const line = (v.lineNumber||'').toUpperCase();
+  const route = (v.routeId||'').toUpperCase();
+  const trip = (v.tripId||'').toUpperCase();
+  if (op.includes('ns') || op.includes('train')) return 'TRAIN';
+  if (line.startsWith('SPR') || line.startsWith('IC') || line.includes('SPRINTER') || line.includes('INTERCITY')) return 'TRAIN';
+  if (route.includes('IFF:') || trip.includes('IFF:')) return 'TRAIN';
+  return 'BUS';
 }
 function empty(): any { return { type:'FeatureCollection', features: [] } }
