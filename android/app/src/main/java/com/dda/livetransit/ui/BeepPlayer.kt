@@ -21,10 +21,10 @@ object BeepPlayer {
         Beep("DDA", listOf(ToneGenerator.TONE_PROP_ACK to 100, ToneGenerator.TONE_PROP_BEEP to 80, ToneGenerator.TONE_PROP_ACK to 140)),
     )
 
-    fun play(index: Int) {
+    fun play(index: Int, volume: Int = 80) {
         val beep = beeps[index.coerceIn(0, beeps.lastIndex)]
         runCatching {
-            val tg = ToneGenerator(AudioManager.STREAM_MUSIC, 100)
+            val tg = ToneGenerator(AudioManager.STREAM_MUSIC, volume.coerceIn(0, 100))
             val h = Handler(Looper.getMainLooper())
             var delay = 0L
             beep.tones.forEachIndexed { i, (tone, dur) ->

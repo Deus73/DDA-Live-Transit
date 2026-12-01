@@ -65,7 +65,7 @@ fun DdaApp() {
         }
     ) { padding ->
         when (selectedTab) {
-            0 -> LiveMapScreen(modifier = Modifier.padding(padding), externalLineFilter = pendingLineFilter, onExternalLineConsumed = { pendingLineFilter = null })
+            0 -> LiveMapScreen(modifier = Modifier.padding(padding), externalLineFilter = pendingLineFilter, onExternalLineConsumed = { pendingLineFilter = null }, onOpenSettings = { selectedTab = 7 })
             1 -> RoutesScreen(modifier = Modifier.padding(padding), onRouteSelected = { line -> pendingLineFilter = line; selectedTab = 0 })
             2 -> StopsScreen(modifier = Modifier.padding(padding))
             3 -> FavoritesScreen(modifier = Modifier.padding(padding))

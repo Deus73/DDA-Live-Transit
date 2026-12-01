@@ -150,6 +150,13 @@ fun SettingsScreen(
 
         Text(stringResource(R.string.sound), style = MaterialTheme.typography.labelLarge)
         Text("Kies je instap-piepje (1-10)", style = MaterialTheme.typography.labelSmall)
+        Text("Volume piepje: ${settings.beepVolume}%", style = MaterialTheme.typography.labelSmall)
+        androidx.compose.material3.Slider(
+            value = settings.beepVolume.toFloat(),
+            onValueChange = { viewModel.setBeepVolume(it.toInt()) },
+            valueRange = 0f..100f,
+            steps = 19
+        )
         val beeps = com.dda.livetransit.ui.BeepPlayer.beeps
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             beeps.chunked(5).forEachIndexed { rowIdx, rowBeeps ->
@@ -158,7 +165,7 @@ fun SettingsScreen(
                         val idx = rowIdx * 5 + colIdx
                         val selected = settings.beepSoundIndex == idx
                         AssistChip(
-                            onClick = { viewModel.setBeepSoundIndex(idx); com.dda.livetransit.ui.BeepPlayer.play(idx) },
+                            onClick = { viewModel.setBeepSoundIndex(idx); com.dda.livetransit.ui.BeepPlayer.play(idx, settings.beepVolume) },
                             label = { Text(if (selected) "✓ ${beep.name}" else beep.name) }
                         )
                     }

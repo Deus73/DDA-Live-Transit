@@ -98,6 +98,7 @@ data class LiveMapUiState(
     val tripPlanResult: String? = null,
     val tripPlanLoading: Boolean = false,
     val beepSoundIndex: Int = 0,
+    val beepVolume: Int = 80,
 )
 
 @HiltViewModel
@@ -143,6 +144,7 @@ class LiveMapViewModel @Inject constructor(
                     showTrails = s.showTrails,
                     vehicleTrails = trails,
                     beepSoundIndex = s.beepSoundIndex,
+                    beepVolume = s.beepVolume,
                 )
                 if (changed) startPolling((s.refreshSeconds.coerceIn(5, 60) * 1000L))
                 first = false

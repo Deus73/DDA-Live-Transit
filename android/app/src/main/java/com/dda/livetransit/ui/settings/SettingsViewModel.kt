@@ -46,6 +46,7 @@ class SettingsViewModel @Inject constructor(
     fun setShowHuub(value: Boolean) { viewModelScope.launch { repo.setShowHuub(value) } }
     fun setShowTrails(value: Boolean) { viewModelScope.launch { repo.setShowTrails(value) } }
     fun setBeepSoundIndex(value: Int) { viewModelScope.launch { repo.setBeepSoundIndex(value) } }
+    fun setBeepVolume(value: Int) { viewModelScope.launch { repo.setBeepVolume(value) } }
 
     fun checkForUpdates(onUpdateUrl: (String) -> Unit = {}) {
         viewModelScope.launch {

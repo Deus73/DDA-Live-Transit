@@ -176,11 +176,13 @@ fun LiveMapScreen(
     viewModel: LiveMapViewModel = hiltViewModel(),
     externalLineFilter: String? = null,
     onExternalLineConsumed: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var panelOpen by remember { mutableStateOf(false) }
     var planOpen by remember { mutableStateOf(false) }
+    var syncPromptDismissed by remember { mutableStateOf(false) }
     var localizeNonce by remember { mutableStateOf(0) }
     var nowClock by remember { mutableStateOf(java.time.ZonedDateTime.now()) }
     LaunchedEffect(Unit) {
@@ -319,7 +321,7 @@ fun LiveMapScreen(
         }
 
         SmallFloatingActionButton(
-            onClick = { com.dda.livetransit.ui.BeepPlayer.play(state.beepSoundIndex) },
+            onClick = { com.dda.livetransit.ui.BeepPlayer.play(state.beepSoundIndex, state.beepVolume) },
             modifier = Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 132.dp)
         ) { Text("🔔") }
 
@@ -491,6 +493,20 @@ fun LiveMapScreen(
                 onClose = { planOpen = false },
                 result = state.tripPlanResult,
                 loading = state.tripPlanLoading
+            )
+        }
+
+        if (!syncPromptDismissed && !state.loading && state.staticStops.isEmpty() && state.feedStatuses.isNotEmpty()) {
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = { syncPromptDismissed = true },
+                title = { Text("Sync nodig") },
+                text = { Text("Bij eerste gebruik moet je de GTFS-data synchroniseren in Instellingen, anders zie je geen haltes/routes.") },
+                confirmButton = {
+                    androidx.compose.material3.TextButton(onClick = { syncPromptDismissed = true; onOpenSettings() }) { Text("Naar Instellingen") }
+                },
+                dismissButton = {
+                    androidx.compose.material3.TextButton(onClick = { syncPromptDismissed = true }) { Text("Later") }
+                }
             )
         }
     }
