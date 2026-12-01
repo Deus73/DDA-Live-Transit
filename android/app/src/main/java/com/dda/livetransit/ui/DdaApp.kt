@@ -52,15 +52,15 @@ fun DdaApp() {
     val uriHandler = LocalUriHandler.current
     LaunchedEffect(Unit) {
         runCatching {
-            withContext(Dispatchers.IO) {
+            val result = withContext(Dispatchers.IO) {
                 val txt = URL("https://transit.dda.network/app/version.json?t=${System.currentTimeMillis()}").readText()
-                val obj = JSONObject(txt)
-                val latestCode = obj.optInt("versionCode", 0)
-                if (latestCode > BuildConfig.VERSION_CODE) {
-                    updateVersion = obj.optString("version", "")
-                    updateUrl = obj.optString("apkUrl", "https://transit.dda.network/app/dda-live-transit.apk")
-                    updateNotes = obj.optString("releaseNotes", "")
-                }
+                JSONObject(txt)
+            }
+            val latestCode = result.optInt("versionCode", 0)
+            if (latestCode > BuildConfig.VERSION_CODE) {
+                updateVersion = result.optString("version", "")
+                updateUrl = result.optString("apkUrl", "https://transit.dda.network/app/dda-live-transit.apk")
+                updateNotes = result.optString("releaseNotes", "")
             }
         }
     }

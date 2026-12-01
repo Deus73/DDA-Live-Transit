@@ -58,22 +58,29 @@ fun TaxiScreen(modifier: Modifier = Modifier, vm: TaxiViewModel = hiltViewModel(
             }
             val grouped = state.taxis.groupBy { it.municipality }
             grouped.forEach { (mun, taxis) ->
-                item { Text(mun, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 4.dp)) }
-                items(taxis, key = { it.name + it.phone + it.place }) { taxi ->
+                item {
+                    Text(
+                        "📍 $mun",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(top = 6.dp, bottom = 2.dp)
+                    )
+                }
+                items(taxis, key = { it.name + it.phone + it.place + it.municipality }) { taxi ->
                     Card(Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(taxi.name, style = MaterialTheme.typography.bodyMedium)
-                            Text("${taxi.place} • ${taxi.region}", style = MaterialTheme.typography.labelSmall)
-                            if (taxi.services.isNotEmpty()) Text(taxi.services.joinToString(", "), style = MaterialTheme.typography.labelSmall)
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                if (taxi.phone.isNotBlank()) {
-                                    Button(onClick = {
-                                        val tel = taxi.phone.filter { it.isDigit() || it == '+' }
-                                        context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$tel")))
-                                    }) { Text("Bel ${taxi.phone}") }
-                                } else {
-                                    OutlinedButton(onClick = {}, enabled = false) { Text("Geen nummer") }
-                                }
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(taxi.name, style = MaterialTheme.typography.titleSmall)
+                            Text("${taxi.place} • ${taxi.region}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (taxi.services.isNotEmpty()) {
+                                Text(taxi.services.joinToString(" • "), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+                            }
+                            if (taxi.phone.isNotBlank()) {
+                                Button(onClick = {
+                                    val tel = taxi.phone.filter { it.isDigit() || it == '+' }
+                                    context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$tel")))
+                                }, modifier = Modifier.fillMaxWidth()) { Text("📞 Bel ${taxi.phone}") }
+                            } else {
+                                OutlinedButton(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth()) { Text("Geen nummer bekend") }
                             }
                         }
                     }

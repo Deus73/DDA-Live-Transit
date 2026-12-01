@@ -375,7 +375,8 @@ fun LiveMapScreen(
                         )
                         Column(Modifier.weight(1f)) {
                             Text(stringResource(R.string.stop_timetable_title, stopSel.name), style = MaterialTheme.typography.titleSmall)
-                            Text("${stopSel.stopIds.size} halteplatform(s) • ${state.stopDepartures.size} vertrekken", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            val platformTxt = if (stopSel.stopIds.size > 1) "${stopSel.stopIds.size} samengevoegde haltes • " else ""
+                            Text("${platformTxt}${state.stopDepartures.size} vertrekken", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                     if (state.stopDepartures.isEmpty()) {
@@ -383,14 +384,19 @@ fun LiveMapScreen(
                     } else {
                         val first = state.stopDepartures.first()
                         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
-                            Column(Modifier.padding(8.dp)) {
-                                Text("Eerstvolgende bus", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                            Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text("🚏 Eerstvolgende", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                                 Text(
-                                    "${first.departureTime}  •  Lijn ${first.routeShortName ?: first.routeLongName ?: "?"}  →  ${first.headsign ?: "richting onbekend"}",
+                                    "${first.departureTime}  Lijn ${first.routeShortName ?: first.routeLongName ?: "?"}",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                                Text(
+                                    "→ ${first.headsign ?: "richting onbekend"}",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onPrimaryContainer
                                 )
-                                Text("Tik op de busafbeelding om deze bus live te volgen", style = MaterialTheme.typography.labelSmall)
+                                Text("Tik busafbeelding om live te volgen", style = MaterialTheme.typography.labelSmall)
                             }
                         }
                         Text(stringResource(R.string.upcoming_departures), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)

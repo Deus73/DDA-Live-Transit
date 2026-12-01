@@ -1,8 +1,8 @@
 {
-  "version": "1.0.14",
-  "versionCode": 15,
+  "version": "1.0.15",
+  "versionCode": 16,
   "app": "DDA Live Transit",
-  "apkUrl": "https://transit.dda.network/app/dda-live-transit-v1.0.14.apk",
-  "releaseNotes": "Haltes samengevoegd met ballonnetje/wit vlaggetje, eerstvolgende bus duidelijker, auto update-melding, Sluis toont Knokke/Brugge apart bij weinig hits.",
-  "updatedAt": "2026-12-02T00:45:00Z"
+  "apkUrl": "https://transit.dda.network/app/dda-live-transit-v1.0.15.apk",
+  "releaseNotes": "GUI verbeterd: duidelijkere eerstvolgende halte/bus, taxi-kaarten verbeterd, update-check thread-safe.",
+  "updatedAt": "2026-12-02T01:05:00Z"
 }
