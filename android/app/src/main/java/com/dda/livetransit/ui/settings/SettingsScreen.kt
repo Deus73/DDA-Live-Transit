@@ -48,20 +48,20 @@ fun SettingsScreen(
     var backendDraft by remember(settings.backendBaseUrl) { mutableStateOf(settings.backendBaseUrl) }
 
     Column(
-        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.headlineMedium)
-        Text(stringResource(R.string.language_follows_system), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+        Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.titleLarge)
+        Text(stringResource(R.string.language_follows_system), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
         val currentLang = AppCompatDelegate.getApplicationLocales().toLanguageTags().ifBlank { java.util.Locale.getDefault().language }
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf("nl" to "NL", "en" to "EN", "fr" to "FR", "de" to "DE", "es" to "ES", "pl" to "PL").forEach { (tag, label) ->
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            listOf("nl" to "🇳🇱", "en" to "🇬🇧", "fr" to "🇫🇷", "de" to "🇩🇪", "es" to "🇪🇸", "pl" to "🇵🇱").forEach { (tag, flag) ->
                 val selected = currentLang.startsWith(tag)
-                AssistChip(onClick = { AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(tag)) }, label = { Text(if (selected) "$label ✓" else label) })
+                AssistChip(onClick = { AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(tag)) }, label = { Text(if (selected) "$flag ✓" else flag) })
             }
         }
-        Text(stringResource(R.string.refresh_interval), style = MaterialTheme.typography.titleSmall)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(R.string.refresh_interval), style = MaterialTheme.typography.labelLarge)
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             listOf(5, 10, 15, 30, 60).forEach { sec ->
                 AssistChip(
                     onClick = { viewModel.setRefreshSeconds(sec) },
@@ -69,8 +69,8 @@ fun SettingsScreen(
                 )
             }
         }
-        Text(stringResource(R.string.history_retention), style = MaterialTheme.typography.titleSmall)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(R.string.history_retention), style = MaterialTheme.typography.labelLarge)
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             listOf(1, 6, 12, 24).forEach { h ->
                 AssistChip(onClick = { viewModel.setHistoryRetentionHours(h) }, label = { Text("${stringResource(R.string.hours_short, h)}${if (settings.historyRetentionHours == h) " ✓" else ""}") })
             }
@@ -82,8 +82,8 @@ fun SettingsScreen(
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.location), style = MaterialTheme.typography.titleSmall)
-                Text(stringResource(R.string.location_desc), style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.location), style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(R.string.location_desc), style = MaterialTheme.typography.labelSmall)
             }
             Switch(checked = settings.locationEnabled, onCheckedChange = { enabled ->
                 if (enabled) {
@@ -96,7 +96,7 @@ fun SettingsScreen(
                 }
             })
         }
-        Text(stringResource(R.string.map_layers), style = MaterialTheme.typography.titleSmall)
+        Text(stringResource(R.string.map_layers), style = MaterialTheme.typography.labelLarge)
         listOf(
             Triple(stringResource(R.string.show_bus_stops), settings.showBusStops, viewModel::setShowBusStops),
             Triple(stringResource(R.string.show_bus_routes), settings.showBusRoutes, viewModel::setShowBusRoutes),
@@ -105,12 +105,12 @@ fun SettingsScreen(
             Triple(stringResource(R.string.show_huub), settings.showHuub, viewModel::setShowHuub),
             Triple(stringResource(R.string.show_trails), settings.showTrails, viewModel::setShowTrails),
         ).forEach { (label, checked, setter) ->
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-                Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                Text(label, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
                 Switch(checked = checked, onCheckedChange = setter)
             }
         }
-        Text(stringResource(R.string.huub_info), style = MaterialTheme.typography.bodySmall)
+        Text(stringResource(R.string.huub_info), style = MaterialTheme.typography.labelSmall)
 
         OutlinedTextField(
             value = backendDraft,
@@ -123,9 +123,9 @@ fun SettingsScreen(
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
-        Text(stringResource(R.string.backend_default_note), style = MaterialTheme.typography.bodySmall)
+        Text(stringResource(R.string.backend_default_note), style = MaterialTheme.typography.labelSmall)
 
-        Text(stringResource(R.string.gtfs_static_title), style = MaterialTheme.typography.titleSmall)
+        Text(stringResource(R.string.gtfs_static_title), style = MaterialTheme.typography.labelLarge)
         Button(onClick = { viewModel.syncStaticData() }) { Text(stringResource(R.string.sync_regional_data)) }
         val progress = syncProgress
         if (progress != null) {
@@ -133,18 +133,18 @@ fun SettingsScreen(
         } else if (syncStatus.startsWith("Bezig")) {
             LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
         }
-        Text(syncStatus, style = MaterialTheme.typography.bodySmall)
+        Text(syncStatus, style = MaterialTheme.typography.labelSmall)
 
-        Text(stringResource(R.string.app_updates), style = MaterialTheme.typography.titleSmall)
-        Text("v${com.dda.livetransit.BuildConfig.VERSION_NAME} (${com.dda.livetransit.BuildConfig.VERSION_CODE})", style = MaterialTheme.typography.bodySmall)
+        Text(stringResource(R.string.app_updates), style = MaterialTheme.typography.labelLarge)
+        Text("v${com.dda.livetransit.BuildConfig.VERSION_NAME} (${com.dda.livetransit.BuildConfig.VERSION_CODE})", style = MaterialTheme.typography.labelSmall)
         val uriHandlerUpdate = LocalUriHandler.current
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             Button(onClick = { viewModel.checkForUpdates { url -> uriHandlerUpdate.openUri(url) } }) { Text(stringResource(R.string.check_updates)) }
             androidx.compose.material3.TextButton(onClick = { uriHandlerUpdate.openUri("https://transit.dda.network/app/") }) { Text(stringResource(R.string.dda_app_store)) }
         }
-        if (updateStatus.isNotBlank()) Text(updateStatus, style = MaterialTheme.typography.bodySmall)
+        if (updateStatus.isNotBlank()) Text(updateStatus, style = MaterialTheme.typography.labelSmall)
 
-        Text(stringResource(R.string.sound), style = MaterialTheme.typography.titleSmall)
+        Text(stringResource(R.string.sound), style = MaterialTheme.typography.labelLarge)
         Button(onClick = {
             runCatching {
                 val tg = android.media.ToneGenerator(android.media.AudioManager.STREAM_MUSIC, 100)
@@ -156,8 +156,8 @@ fun SettingsScreen(
             }
         }) { Text(stringResource(R.string.boarding_beep)) }
 
-        Text(stringResource(R.string.data_sources_note), style = MaterialTheme.typography.bodySmall)
-        Text(stringResource(R.string.location_privacy_note), style = MaterialTheme.typography.bodySmall)
+        Text(stringResource(R.string.data_sources_note), style = MaterialTheme.typography.labelSmall)
+        Text(stringResource(R.string.location_privacy_note), style = MaterialTheme.typography.labelSmall)
         val uriHandler = LocalUriHandler.current
         androidx.compose.material3.TextButton(onClick = { uriHandler.openUri("https://github.com/Deus73/DDA-Live-Transit/blob/master/PRIVACY_POLICY.md") }) {
             Text("Privacybeleid / Privacy Policy")
