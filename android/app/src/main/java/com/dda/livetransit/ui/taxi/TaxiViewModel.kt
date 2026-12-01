@@ -28,6 +28,23 @@ class TaxiViewModel @Inject constructor(@ApplicationContext private val context:
     private val _ui = MutableStateFlow(TaxiUiState())
     val ui: StateFlow<TaxiUiState> = _ui.asStateFlow()
 
+    private data class MunCenter(val name: String, val lat: Double, val lon: Double, val region: String, val waterGroup: String)
+    private val MUNICIPALITY_CENTERS = listOf(
+        MunCenter("Middelburg", 51.4988, 3.6109, "Walcheren", "NOORD"),
+        MunCenter("Vlissingen", 51.4423, 3.5730, "Walcheren", "NOORD"),
+        MunCenter("Veere", 51.5483, 3.6670, "Walcheren", "NOORD"),
+        MunCenter("Noord-Beveland", 51.5850, 3.7600, "Noord-Beveland", "NOORD"),
+        MunCenter("Goes", 51.5047, 3.8888, "Zuid-Beveland", "NOORD"),
+        MunCenter("Kapelle", 51.4860, 3.9580, "Zuid-Beveland", "NOORD"),
+        MunCenter("Borsele", 51.4260, 3.7350, "Zuid-Beveland", "NOORD"),
+        MunCenter("Reimerswaal", 51.4510, 4.0200, "Zuid-Beveland", "NOORD"),
+        MunCenter("Tholen", 51.5317, 4.2200, "Tholen", "NOORD"),
+        MunCenter("Schouwen-Duiveland", 51.6500, 3.9200, "Schouwen-Duiveland", "NOORD"),
+        MunCenter("Terneuzen", 51.3358, 3.8278, "Zeeuws-Vlaanderen", "ZUID"),
+        MunCenter("Hulst", 51.2800, 4.0540, "Zeeuws-Vlaanderen", "ZUID"),
+        MunCenter("Sluis", 51.3090, 3.3860, "Zeeuws-Vlaanderen", "ZUID"),
+    )
+
     init { refresh() }
 
     fun refresh() {
@@ -85,21 +102,4 @@ class TaxiViewModel @Inject constructor(@ApplicationContext private val context:
     }
 
     private fun waterGroupForMunicipality(m: String): String = MUNICIPALITY_CENTERS.firstOrNull { it.name == m }?.waterGroup ?: "NOORD"
-
-    private data class MunCenter(val name: String, val lat: Double, val lon: Double, val region: String, val waterGroup: String)
-    private val MUNICIPALITY_CENTERS = listOf(
-        MunCenter("Middelburg", 51.4988, 3.6109, "Walcheren", "NOORD"),
-        MunCenter("Vlissingen", 51.4423, 3.5730, "Walcheren", "NOORD"),
-        MunCenter("Veere", 51.5483, 3.6670, "Walcheren", "NOORD"),
-        MunCenter("Noord-Beveland", 51.5850, 3.7600, "Noord-Beveland", "NOORD"),
-        MunCenter("Goes", 51.5047, 3.8888, "Zuid-Beveland", "NOORD"),
-        MunCenter("Kapelle", 51.4860, 3.9580, "Zuid-Beveland", "NOORD"),
-        MunCenter("Borsele", 51.4260, 3.7350, "Zuid-Beveland", "NOORD"),
-        MunCenter("Reimerswaal", 51.4510, 4.0200, "Zuid-Beveland", "NOORD"),
-        MunCenter("Tholen", 51.5317, 4.2200, "Tholen", "NOORD"),
-        MunCenter("Schouwen-Duiveland", 51.6500, 3.9200, "Schouwen-Duiveland", "NOORD"),
-        MunCenter("Terneuzen", 51.3358, 3.8278, "Zeeuws-Vlaanderen", "ZUID"),
-        MunCenter("Hulst", 51.2800, 4.0540, "Zeeuws-Vlaanderen", "ZUID"),
-        MunCenter("Sluis", 51.3090, 3.3860, "Zeeuws-Vlaanderen", "ZUID"),
-    )
 }

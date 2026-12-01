@@ -1,8 +1,8 @@
 {
-  "version": "1.0.10",
-  "versionCode": 11,
+  "version": "1.0.11",
+  "versionCode": 12,
   "app": "DDA Live Transit",
-  "apkUrl": "https://transit.dda.network/app/dda-live-transit-v1.0.10.apk",
-  "releaseNotes": "Taxi-tabblad met Zeeuwse taxi's per gemeente/gebied, favorieten verplaatst naar instellingen, waterbarrière Zeeland/ZZV.",
-  "updatedAt": "2026-12-01T21:30:00Z"
+  "apkUrl": "https://transit.dda.network/app/dda-live-transit-v1.0.11.apk",
+  "releaseNotes": "Fix crash bij openen door TaxiViewModel init-volgorde; taxi-tab, favorieten in instellingen, waterbarrière.",
+  "updatedAt": "2026-12-01T21:45:00Z"
 }
