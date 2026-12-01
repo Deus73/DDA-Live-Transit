@@ -136,6 +136,10 @@ app.get('/api/v1/feeds/ovapi/alerts', async (_req, reply) => {
   const { buffer, contentType } = await fetchBuffer('https://gtfs.ovapi.nl/nl/alerts.pb');
   reply.header('Content-Type', contentType).send(buffer);
 });
+app.get('/api/v1/feeds/ovapi/train-updates', async (_req, reply) => {
+  const { buffer, contentType } = await fetchBuffer('https://gtfs.ovapi.nl/nl/trainUpdates.pb');
+  reply.header('Content-Type', contentType).send(buffer);
+});
 app.get('/api/v1/feeds/delijn/vehicle-positions', async (_req, reply) => {
   const url = process.env.DELIJN_VEHICLE_POSITIONS_URL?.trim();
   if (!url) return reply.code(503).send({ error: 'DELIJN_VEHICLE_POSITIONS_URL not configured' });
