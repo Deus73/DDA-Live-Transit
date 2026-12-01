@@ -1,8 +1,8 @@
 {
-  "version": "1.0.6",
-  "versionCode": 7,
+  "version": "1.0.7",
+  "versionCode": 8,
   "app": "DDA Live Transit",
-  "apkUrl": "https://transit.dda.network/app/dda-live-transit-v1.0.6.apk",
-  "releaseNotes": "Fix: tik op bus in halte-info volgt nu live voertuig (zoekt ook in alle voertuigen, niet alleen gefilterde).",
-  "updatedAt": "2026-12-01T19:20:00Z"
+  "apkUrl": "https://transit.dda.network/app/dda-live-transit-v1.0.7.apk",
+  "releaseNotes": "Nieuwe bus/trein/buurtbus route-iconen (Zeeland/De Lijn/Connexxion/Arriva/NS).",
+  "updatedAt": "2026-12-01T19:40:00Z"
 }
