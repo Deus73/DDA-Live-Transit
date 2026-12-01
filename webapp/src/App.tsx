@@ -112,8 +112,10 @@ export default function App() {
   function fitVehicles() { const map=mapRef.current; const f=getFiltered(); if(!map||!f.length) return; const b=new maplibregl.LngLatBounds(); f.forEach(v=>b.extend([v.longitude,v.latitude])); if(!b.isEmpty()) map.fitBounds(b,{padding:40,maxZoom:13,duration:400}) }
 
   const filtered = getFiltered()
+  const appVersion = '1.0.1'
   return <div className="app">
     <div ref={divRef} className="map" />
+    <div style={{position:'absolute',right:10,bottom:10,background:'rgba(11,31,51,.72)',color:'#9fb3c8',fontSize:11,padding:'3px 8px',borderRadius:8,zIndex:5}}>v{appVersion}</div>
     <div className={`panel ${panelSize===0?'mini':panelSize===1?'small':''}`}>
       <div style={{display:'flex',gap:6,alignItems:'center'}}>
         <h1 style={{flex:1}}>{panelSize===0 ? `🚍 ${filtered.length}` : 'DDA Live Transit'}</h1>
