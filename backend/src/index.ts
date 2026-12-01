@@ -57,9 +57,42 @@ async function getVehicles(source: 'ovapi'|'delijn'|'nmbs') {
       return { vehicles, stale: false };
     } else {
       const url = process.env.NMBS_VEHICLE_POSITIONS_URL?.trim();
-      if (!url) return { vehicles: cached?.data ?? [], stale: true, error: 'NMBS_VEHICLE_POSITIONS_URL not configured' };
-      const { buffer } = await fetchBuffer(url, nmbsHeaders());
-      const vehicles = parseVehiclePositions(new Uint8Array(buffer), 'NMBS-SNCB');
+      if (url) {
+        const { buffer } = await fetchBuffer(url, nmbsHeaders());
+        const vehicles = parseVehiclePositions(new Uint8Array(buffer), 'NMBS-SNCB');
+        vehicleCache.set(key, { ts: Date.now(), data: vehicles });
+        return { vehicles, stale: false };
+      }
+      const mtUrl = process.env.MOBILITYTWIN_SNCB_VEHICLE_URL?.trim();
+      const mtToken = process.env.MOBILITYTWIN_TOKEN?.trim();
+      if (!mtUrl || !mtToken) return { vehicles: cached?.data ?? [], stale: true, error: 'NMBS vehicle source not configured' };
+      const res = await fetch(mtUrl, { headers: { 'Authorization': `Bearer ${mtToken}`, 'Accept': 'application/json', 'User-Agent': 'DDA-Live-Transit/1.0 (+https://transit.dda.network; contact: info@digitaldopeadvisors.com)' } });
+      if (!res.ok) throw new Error(`Upstream ${res.status} ${res.statusText}`);
+      const json: any = await res.json();
+      const feats = Array.isArray(json?.features) ? json.features : [];
+      const vehicles = feats.map((f: any, idx: number) => {
+        const coords = f?.geometry?.coordinates || [];
+        const lon = Number(coords[0]); const lat = Number(coords[1]);
+        const p = f?.properties || {};
+        const tripId = String(p.trip_id || f.id || idx);
+        const headsign = p.trip_headsign || p.headsign || undefined;
+        const start = p.name_start || p.start_name || '';
+        const end = p.name_end || p.end_name || headsign || '';
+        return {
+          id: `nmbs-mt:${tripId}:${idx}`,
+          operator: 'NMBS-SNCB',
+          lineNumber: p.line || p.route_short_name || undefined,
+          destination: end || undefined,
+          latitude: Number.isFinite(lat) ? lat : undefined,
+          longitude: Number.isFinite(lon) ? lon : undefined,
+          bearing: Number.isFinite(Number(p.bearing)) ? Number(p.bearing) : undefined,
+          lastUpdateEpochSeconds: Math.floor(Date.now() / 1000),
+          positionType: 'ESTIMATED',
+          tripId,
+          routeId: p.route_id || undefined,
+          nextStop: start || undefined,
+        };
+      }).filter((v: any) => Number.isFinite(v.latitude) && Number.isFinite(v.longitude));
       vehicleCache.set(key, { ts: Date.now(), data: vehicles });
       return { vehicles, stale: false };
     }
@@ -103,14 +136,14 @@ app.get('/api/v1/health', async () => ({ status: 'ok', time: new Date().toISOStr
 app.get('/api/v1/providers', async () => ([
   { id: 'ovapi-nl', name: 'OVapi NL', type: 'gtfs-rt', enabled: true },
   { id: 'delijn', name: 'De Lijn', type: 'gtfs-rt', enabled: Boolean(process.env.DELIJN_API_KEY && process.env.DELIJN_VEHICLE_POSITIONS_URL) },
-  { id: 'nmbs-sncb', name: 'NMBS/SNCB', type: 'gtfs-rt', enabled: Boolean(process.env.NMBS_VEHICLE_POSITIONS_URL) }
+  { id: 'nmbs-sncb', name: 'NMBS/SNCB', type: 'gtfs-rt', enabled: Boolean(process.env.NMBS_VEHICLE_POSITIONS_URL || process.env.MOBILITYTWIN_TOKEN) }
 ]));
 
 app.get('/api/v1/providers/status', async () => ({
   providers: [
     { id: 'ovapi-nl', configured: true, url: 'https://gtfs.ovapi.nl/nl/vehiclePositions.pb' },
     { id: 'delijn', configured: Boolean(process.env.DELIJN_API_KEY && process.env.DELIJN_VEHICLE_POSITIONS_URL), hasTripUpdates: Boolean(process.env.DELIJN_TRIP_UPDATES_URL), hasAlerts: Boolean(process.env.DELIJN_ALERTS_URL), hasStatic: Boolean(process.env.DELIJN_STATIC_GTFS_URL) },
-    { id: 'nmbs-sncb', configured: Boolean(process.env.NMBS_VEHICLE_POSITIONS_URL), hasTripUpdates: Boolean(process.env.NMBS_TRIP_UPDATES_URL), hasAlerts: Boolean(process.env.NMBS_ALERTS_URL), hasStatic: true }
+    { id: 'nmbs-sncb', configured: Boolean(process.env.NMBS_VEHICLE_POSITIONS_URL || process.env.MOBILITYTWIN_TOKEN), hasTripUpdates: Boolean(process.env.NMBS_TRIP_UPDATES_URL), hasAlerts: Boolean(process.env.NMBS_ALERTS_URL), hasStatic: true, vehicleSource: process.env.NMBS_VEHICLE_POSITIONS_URL ? 'gtfs-rt' : (process.env.MOBILITYTWIN_TOKEN ? 'mobilitytwin-estimated' : 'none') }
   ],
   generatedAt: new Date().toISOString()
 }));
