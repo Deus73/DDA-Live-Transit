@@ -31,7 +31,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
-data class StaticStop(val stopId: String, val name: String, val lat: Double, val lon: Double, val kind: String = "bus") // bus, train, hub
+data class StaticStop(val stopId: String, val name: String, val lat: Double, val lon: Double, val kind: String = "bus", val stopIds: List<String> = listOf(stopId), val routeCount: Int = 1) // bus, train, hub
 
 data class NextDeparture(
     val departureTime: String,
@@ -213,7 +213,7 @@ class LiveMapViewModel @Inject constructor(
                     Quad(routeIds, stops, shapes, next)
                 }
                 val (stops, shapes) = withContext(Dispatchers.Default) {
-                    val stops = rawStops.mapNotNull { s ->
+                    val merged = rawStops.mapNotNull { s ->
                         val lat = s.lat ?: return@mapNotNull null
                         val lon = s.lon ?: return@mapNotNull null
                         if (!RegionTransitFilter.inServiceArea(lat, lon)) return@mapNotNull null
@@ -223,7 +223,25 @@ class LiveMapViewModel @Inject constructor(
                             else -> "bus"
                         }
                         StaticStop(s.stopId, name, lat, lon, kind)
-                    }.distinctBy { "${it.lat},${it.lon}" }.take(1500)
+                    }.groupBy { s ->
+                        val gLat = (s.lat * 2000).toInt()
+                        val gLon = (s.lon * 2000).toInt()
+                        "${s.kind}|$gLat|$gLon|${s.name.lowercase().trim()}"
+                    }.map { (_, group) ->
+                        val first = group.first()
+                        val ids = group.map { it.stopId }.distinct()
+                        first.copy(stopIds = ids, routeCount = ids.size)
+                    }
+                    // second pass: merge very close stops with different names (same physical hub)
+                    val byGrid = merged.groupBy { s -> "${s.kind}|${(s.lat*4000).toInt()}|${(s.lon*4000).toInt()}" }
+                    val stops = byGrid.map { (_, group) ->
+                        if (group.size == 1) group.first()
+                        else {
+                            val primary = group.maxByOrNull { it.routeCount } ?: group.first()
+                            val ids = group.flatMap { it.stopIds }.distinct()
+                            primary.copy(stopIds = ids, routeCount = ids.size)
+                        }
+                    }.take(1500)
                     val shapes = if (routeIds.isNotEmpty()) {
                         rawShapes.groupBy { it.shapeId }
                             .map { (_, pts) -> pts.sortedBy { it.sequence }.map { it.lat to it.lon } }
@@ -362,7 +380,8 @@ class LiveMapViewModel @Inject constructor(
         viewModelScope.launch {
             val deps = withContext(Dispatchers.IO) {
                 val nowTime = java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss"))
-                val rows = staticDao.departuresForStop(stop.stopId, nowTime, 40).toMutableList()
+                val ids = stop.stopIds.ifEmpty { listOf(stop.stopId) }
+                val rows = ids.flatMap { sid -> staticDao.departuresForStop(sid, nowTime, 40) }.toMutableList()
                 val today = java.time.LocalDate.now()
                 val tomorrow = today.plusDays(1)
                 val ymd = today.format(java.time.format.DateTimeFormatter.BASIC_ISO_DATE)
@@ -370,7 +389,7 @@ class LiveMapViewModel @Inject constructor(
                 val ymdTomorrow = tomorrow.format(java.time.format.DateTimeFormatter.BASIC_ISO_DATE)
                 val dowTomorrow = tomorrow.dayOfWeek.value
                 if (nowTime >= "18:00:00") {
-                    rows += staticDao.departuresForStop(stop.stopId, "00:00:00", 40).filter { (it.departureTime ?: "99") < "06:00:00" }
+                    rows += ids.flatMap { sid -> staticDao.departuresForStop(sid, "00:00:00", 40).filter { (it.departureTime ?: "99") < "06:00:00" } }
                 }
                 val serviceIds = rows.mapNotNull { it.serviceId }.distinct()
                 val cal = if (serviceIds.isNotEmpty()) staticDao.calendarForServices(serviceIds).groupBy { it.serviceId } else emptyMap()
@@ -398,7 +417,8 @@ class LiveMapViewModel @Inject constructor(
             }
             val lastTwoTimes = withContext(Dispatchers.IO) {
                 runCatching {
-                    staticDao.departuresForStop(stop.stopId, "00:00:00", 500)
+                    val ids = stop.stopIds.ifEmpty { listOf(stop.stopId) }
+                    ids.flatMap { sid -> staticDao.departuresForStop(sid, "00:00:00", 500) }
                         .mapNotNull { it.departureTime?.take(5) }
                         .distinct()
                         .sorted()
@@ -439,7 +459,8 @@ class LiveMapViewModel @Inject constructor(
             // Load route shapes for routes passing through this stop
             val stopShapes = withContext(Dispatchers.IO) {
                 runCatching {
-                    val routeIds = staticDao.routeIdsForStop(stop.stopId).take(20)
+                    val ids = stop.stopIds.ifEmpty { listOf(stop.stopId) }
+                    val routeIds = ids.flatMap { sid -> staticDao.routeIdsForStop(sid) }.distinct().take(20)
                     if (routeIds.isEmpty()) emptyList()
                     else staticDao.shapesForRoutes(routeIds).groupBy { it.shapeId }
                         .map { (_, pts) -> pts.sortedBy { it.sequence }.map { it.lat to it.lon } }

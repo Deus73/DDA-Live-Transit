@@ -3,11 +3,12 @@ package com.dda.livetransit.ui.taxi
 data class TaxiCompany(
     val name: String,
     val phone: String,
-    val municipality: String, // Gemeente in Zeeland
+    val municipality: String, // Gemeente in Zeeland of grensgebied
     val place: String,
     val region: String, // Walcheren, Zuid-Beveland, Noord-Beveland, Schouwen-Duiveland, Tholen, Zeeuws-Vlaanderen
     val waterGroup: String, // NOORD = boven Westerschelde, ZUID = Zeeuws-Vlaanderen
     val services: List<String> = emptyList(),
+    val extraMunicipalities: List<String> = emptyList(), // ook tonen bij deze gemeenten (grens)
 )
 
 object TaxiData {
@@ -62,11 +63,11 @@ object TaxiData {
         // Sluis / Zeeuws-Vlaanderen
         TaxiCompany("Taxi Service Sluis", "0614637719", "Sluis", "Sluis", "Zeeuws-Vlaanderen", "ZUID"),
         TaxiCompany("Taxi DLS Oostburg", "0614637719", "Sluis", "Oostburg", "Zeeuws-Vlaanderen", "ZUID"),
-        TaxiCompany("Taxi Marc Knokke", "+32476602000", "Sluis", "Knokke-Heist (BE)", "Zeeuws-Vlaanderen", "ZUID", listOf("grens BE", "Knokke/Brugge")),
-        TaxiCompany("STREET TAXI KNOKKE", "+32489593682", "Sluis", "Knokke-Heist (BE)", "Zeeuws-Vlaanderen", "ZUID", listOf("grens BE")),
-        TaxiCompany("Taxi Runa Knokke", "+32486407279", "Sluis", "Knokke-Heist (BE)", "Zeeuws-Vlaanderen", "ZUID", listOf("grens BE")),
-        TaxiCompany("Brugge Taxi", "+32468410664", "Sluis", "Brugge (BE)", "Zeeuws-Vlaanderen", "ZUID", listOf("grens BE", "Brugge")),
-        TaxiCompany("Centraal Taxi Brugge", "+32472645512", "Sluis", "Brugge (BE)", "Zeeuws-Vlaanderen", "ZUID", listOf("grens BE", "Brugge")),
+        TaxiCompany("Taxi Marc Knokke", "+32476602000", "Knokke-Heist (BE)", "Knokke-Heist", "Grens BE", "ZUID", listOf("grens BE"), extraMunicipalities = listOf("Sluis")),
+        TaxiCompany("STREET TAXI KNOKKE", "+32489593682", "Knokke-Heist (BE)", "Knokke-Heist", "Grens BE", "ZUID", listOf("grens BE"), extraMunicipalities = listOf("Sluis")),
+        TaxiCompany("Taxi Runa Knokke", "+32486407279", "Knokke-Heist (BE)", "Knokke-Heist", "Grens BE", "ZUID", listOf("grens BE"), extraMunicipalities = listOf("Sluis")),
+        TaxiCompany("Brugge Taxi", "+32468410664", "Brugge (BE)", "Brugge", "Grens BE", "ZUID", listOf("grens BE"), extraMunicipalities = listOf("Sluis")),
+        TaxiCompany("Centraal Taxi Brugge", "+32472645512", "Brugge (BE)", "Brugge", "Grens BE", "ZUID", listOf("grens BE"), extraMunicipalities = listOf("Sluis")),
         TaxiCompany("Taxi Service Rapide", "0118469448", "Middelburg", "Oost-Souburg", "Walcheren", "NOORD", listOf("24/7")),
         TaxiCompany("Taxi Taxi Vlissingen", "0118234444", "Middelburg", "Oost-Souburg", "Walcheren", "NOORD"),
         // Tholen

@@ -375,14 +375,26 @@ fun LiveMapScreen(
                         )
                         Column(Modifier.weight(1f)) {
                             Text(stringResource(R.string.stop_timetable_title, stopSel.name), style = MaterialTheme.typography.titleSmall)
-                            if (next != null) Text("Volgende: ${next.departureTime} • ${next.routeShortName ?: next.routeLongName ?: "?"} • tik bus om te volgen", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                            Text("${stopSel.stopIds.size} halteplatform(s) • ${state.stopDepartures.size} vertrekken", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                     if (state.stopDepartures.isEmpty()) {
                         Text(stringResource(R.string.no_upcoming_departures), style = MaterialTheme.typography.bodySmall)
                     } else {
+                        val first = state.stopDepartures.first()
+                        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
+                            Column(Modifier.padding(8.dp)) {
+                                Text("Eerstvolgende bus", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                Text(
+                                    "${first.departureTime}  •  Lijn ${first.routeShortName ?: first.routeLongName ?: "?"}  →  ${first.headsign ?: "richting onbekend"}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                                Text("Tik op de busafbeelding om deze bus live te volgen", style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
                         Text(stringResource(R.string.upcoming_departures), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
-                        state.stopDepartures.take(8).forEach { d ->
+                        state.stopDepartures.take(8).forEachIndexed { idx, d ->
                             val head = d.headsign?.takeIf { it.isNotBlank() }?.let { " → $it" } ?: ""
                             val line = when {
                                 !d.routeShortName.isNullOrBlank() -> stringResource(R.string.line_prefix, d.routeShortName)
@@ -722,7 +734,7 @@ private fun TransitMap(
                                 latestOnSelect(vid)
                             }
                         } else {
-                            val stopHits = map.queryRenderedFeatures(screen, "stops-layer", "stations-layer")
+                            val stopHits = map.queryRenderedFeatures(screen, "stops-layer", "stops-multi-layer", "stations-layer")
                             val stopHit = stopHits.firstOrNull()
                             if (stopHit != null) {
                                 val sid = runCatching { stopHit.getStringProperty("stopId") }.getOrNull()
@@ -777,7 +789,13 @@ private fun TransitMap(
         }
         style.getSourceAs<GeoJsonSource>("routes-source")?.setGeoJson(FeatureCollection.fromFeatures(routeFeatures))
         val stopFeatures = staticStops.map { s ->
-            Feature.fromGeometry(Point.fromLngLat(s.lon, s.lat)).apply { addStringProperty("stopId", s.stopId); addStringProperty("name", s.name); addStringProperty("kind", s.kind) }
+            Feature.fromGeometry(Point.fromLngLat(s.lon, s.lat)).apply {
+                addStringProperty("stopId", s.stopId)
+                addStringProperty("name", s.name)
+                addStringProperty("kind", s.kind)
+                addNumberProperty("routeCount", s.routeCount)
+                addBooleanProperty("multi", s.routeCount > 1 || s.stopIds.size > 1)
+            }
         }
         style.getSourceAs<GeoJsonSource>("stops-source")?.setGeoJson(FeatureCollection.fromFeatures(stopFeatures))
         val trailFeatures = vehicleTrails.mapNotNull { pts ->
@@ -1142,6 +1160,7 @@ private fun applyStyle(map: MapLibreMap, context: android.content.Context, mapMo
                     }
                 }
         }
+        runCatching { style.addImage("stop-multi-flag", makeStopFlagBitmap()) }
         val routes = GeoJsonSource("routes-source", FeatureCollection.fromFeatures(emptyArray<Feature>()))
         val stopRoutes = GeoJsonSource("stop-routes-source", FeatureCollection.fromFeatures(emptyArray<Feature>()))
         val walkRoute = GeoJsonSource("walk-route-source", FeatureCollection.fromFeatures(emptyArray<Feature>()))
@@ -1193,8 +1212,29 @@ private fun applyStyle(map: MapLibreMap, context: android.content.Context, mapMo
             PropertyFactory.circleStrokeColor("#FFFFFF"),
             PropertyFactory.circleStrokeWidth(Expression.interpolate(Expression.linear(), Expression.zoom(),
                 Expression.stop(5, 0.5f), Expression.stop(10, 1.5f), Expression.stop(14, 2f)))
-        ).withFilter(Expression.neq(Expression.get("kind"), Expression.literal("train")))
+        ).withFilter(Expression.all(
+            Expression.neq(Expression.get("kind"), Expression.literal("train")),
+            Expression.neq(Expression.get("multi"), Expression.literal(true))
+        ))
         style.addLayer(stopsLayer)
+        style.addLayer(SymbolLayer("stops-multi-layer", "stops-source").withProperties(
+            PropertyFactory.iconImage("stop-multi-flag"),
+            PropertyFactory.iconSize(Expression.interpolate(Expression.linear(), Expression.zoom(),
+                Expression.stop(6, 0.35f), Expression.stop(10, 0.55f), Expression.stop(14, 0.75f))),
+            PropertyFactory.iconAllowOverlap(true),
+            PropertyFactory.iconIgnorePlacement(true),
+            PropertyFactory.iconAnchor("bottom"),
+            PropertyFactory.textField(Expression.get("name")),
+            PropertyFactory.textSize(10f),
+            PropertyFactory.textOffset(arrayOf(0f, 0.6f)),
+            PropertyFactory.textColor("#FFFFFF"),
+            PropertyFactory.textHaloColor("#263238"),
+            PropertyFactory.textHaloWidth(1.1f),
+            PropertyFactory.textOptional(true)
+        ).withFilter(Expression.all(
+            Expression.neq(Expression.get("kind"), Expression.literal("train")),
+            Expression.eq(Expression.get("multi"), Expression.literal(true))
+        )))
         style.addLayer(SymbolLayer("stations-layer", "stops-source").withProperties(
             PropertyFactory.iconImage(Expression.switchCase(
                 Expression.eq(Expression.get("kind"), Expression.literal("train")), Expression.literal("station-major"),
@@ -1324,4 +1364,36 @@ private fun applyStyle(map: MapLibreMap, context: android.content.Context, mapMo
         .zoom(targetZoom)
         .tilt(if (use3D) 45.0 else 0.0)
         .build()
+}
+
+private fun makeStopFlagBitmap(): android.graphics.Bitmap {
+    val w = 64
+    val h = 80
+    val bmp = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+    val c = android.graphics.Canvas(bmp)
+    val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+    // pole
+    p.color = android.graphics.Color.WHITE
+    p.style = android.graphics.Paint.Style.STROKE
+    p.strokeWidth = 4f
+    c.drawLine(32f, 28f, 32f, 74f, p)
+    // balloon
+    p.style = android.graphics.Paint.Style.FILL
+    p.color = android.graphics.Color.parseColor("#FF6D00")
+    c.drawCircle(32f, 22f, 18f, p)
+    p.style = android.graphics.Paint.Style.STROKE
+    p.color = android.graphics.Color.WHITE
+    p.strokeWidth = 3f
+    c.drawCircle(32f, 22f, 18f, p)
+    // white flag
+    p.style = android.graphics.Paint.Style.FILL
+    p.color = android.graphics.Color.WHITE
+    val flag = android.graphics.Path().apply {
+        moveTo(34f, 10f); lineTo(54f, 16f); lineTo(34f, 22f); close()
+    }
+    c.drawPath(flag, p)
+    // inner dot
+    p.color = android.graphics.Color.WHITE
+    c.drawCircle(32f, 22f, 5f, p)
+    return bmp
 }

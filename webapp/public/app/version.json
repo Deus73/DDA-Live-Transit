@@ -1,8 +1,8 @@
 {
-  "version": "1.0.12",
-  "versionCode": 13,
+  "version": "1.0.14",
+  "versionCode": 15,
   "app": "DDA Live Transit",
-  "apkUrl": "https://transit.dda.network/app/dda-live-transit-v1.0.12.apk",
-  "releaseNotes": "Sluis: grens-taxi's Knokke-Heist en Brugge toegevoegd.",
-  "updatedAt": "2026-12-02T00:05:00Z"
+  "apkUrl": "https://transit.dda.network/app/dda-live-transit-v1.0.14.apk",
+  "releaseNotes": "Haltes samengevoegd met ballonnetje/wit vlaggetje, eerstvolgende bus duidelijker, auto update-melding, Sluis toont Knokke/Brugge apart bij weinig hits.",
+  "updatedAt": "2026-12-02T00:45:00Z"
 }

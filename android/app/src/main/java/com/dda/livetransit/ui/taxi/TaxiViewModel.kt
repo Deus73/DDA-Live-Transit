@@ -56,19 +56,26 @@ class TaxiViewModel @Inject constructor(@ApplicationContext private val context:
     fun selectMunicipality(municipality: String?, userMun: String? = _ui.value.userMunicipality, userReg: String? = _ui.value.userRegion, userWg: String? = _ui.value.userWaterGroup) {
         val base = TaxiData.all
         val wg = userWg
-        val filtered = when {
-            municipality != null -> base.filter { it.municipality == municipality && (wg == null || it.waterGroup == wg || it.waterGroup == waterGroupForMunicipality(municipality)) }
-            wg != null -> base.filter { it.waterGroup == wg }
-            else -> base
-        }
-        val expanded = filtered.isEmpty() && wg != null
-        val finalList = if (expanded) base.filter { it.waterGroup == wg } else filtered
-        val note = when {
-            municipality != null && finalList.isEmpty() -> "Geen taxi's gevonden in $municipality. Gebied uitgebreid binnen dezelfde waterzijde."
-            municipality != null && expanded -> "Geen directe hits in $municipality; uitgebreid binnen ${if (wg == "ZUID") "Zeeuws-Vlaanderen" else "Zeeland noordelijk van de Westerschelde"}."
-            wg == "ZUID" -> "Zeeuws-Vlaanderen: taxi's boven de Westerschelde worden niet getoond (waterbarrière)."
-            wg == "NOORD" -> "Taxi's in Zeeuws-Vlaanderen worden apart gehouden (Westerschelde/waterbarrière)."
-            else -> "Locatie onbekend: alle Zeeuwse taxi's per gemeente."
+        val (finalList, expanded, note) = when {
+            municipality != null -> {
+                val local = base.filter { it.municipality == municipality && (wg == null || it.waterGroup == wg || it.waterGroup == waterGroupForMunicipality(municipality)) }
+                val extras = base.filter { municipality in it.extraMunicipalities && it.municipality != municipality }
+                val withExtras = if (local.size <= 2 && extras.isNotEmpty()) (local + extras).distinct() else local
+                val expandedArea = withExtras.isEmpty() && wg != null
+                val list = if (expandedArea) base.filter { it.waterGroup == wg } else withExtras
+                val note = when {
+                    expandedArea -> "Geen directe hits in $municipality; uitgebreid binnen ${if (wg == "ZUID") "Zeeuws-Vlaanderen" else "Zeeland noordelijk van de Westerschelde"}."
+                    local.size <= 2 && extras.isNotEmpty() -> "Weinig hits in $municipality; ook grens-taxi's uit Knokke/Brugge worden getoond."
+                    else -> "Taxi's voor $municipality."
+                }
+                Triple(list, expandedArea, note)
+            }
+            wg != null -> {
+                val list = base.filter { it.waterGroup == wg }
+                val note = if (wg == "ZUID") "Zeeuws-Vlaanderen: taxi's boven de Westerschelde worden niet getoond (waterbarrière)." else "Taxi's in Zeeuws-Vlaanderen worden apart gehouden (Westerschelde/waterbarrière)."
+                Triple(list, false, note)
+            }
+            else -> Triple(base, false, "Locatie onbekend: alle Zeeuwse taxi's per gemeente.")
         }
         _ui.value = _ui.value.copy(
             userMunicipality = userMun, userRegion = userReg, userWaterGroup = userWg,
