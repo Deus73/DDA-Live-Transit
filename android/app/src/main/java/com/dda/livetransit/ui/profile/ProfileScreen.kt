@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -164,28 +165,36 @@ fun ProfileScreen(modifier: Modifier = Modifier) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     TextButton(onClick = { editingInfo = !editingInfo }) { Text(if (editingInfo) "Klaar" else "Bewerken") }
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
                     val faceFile = slotFile(DocSlot.FACE)
                     val faceBmp = remember(refresh) { faceFile.takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.absolutePath)?.asImageBitmap() } }
-                    Box {
+                    Box(Modifier.weight(1f)) {
                         Box(
-                            Modifier.size(88.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant),
+                            Modifier.fillMaxWidth().aspectRatio(0.85f).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
                             contentAlignment = Alignment.Center
                         ) {
                             if (faceBmp != null) Image(faceBmp, "Gezichtsfoto", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                             else Text(stringResource(R.string.profile_face), style = MaterialTheme.typography.labelSmall)
                         }
-                        IconButton(onClick = { editFaceMenu = true }, modifier = Modifier.align(Alignment.BottomEnd).size(28.dp).background(MaterialTheme.colorScheme.primary, CircleShape)) {
-                            Icon(Icons.Default.Edit, "Edit", tint = Color.White, modifier = Modifier.size(14.dp))
+                        IconButton(onClick = { editFaceMenu = true }, modifier = Modifier.align(Alignment.BottomEnd).padding(4.dp).size(30.dp).background(MaterialTheme.colorScheme.primary, CircleShape)) {
+                            Icon(Icons.Default.Edit, "Edit", tint = Color.White, modifier = Modifier.size(15.dp))
                         }
                         DropdownMenu(expanded = editFaceMenu, onDismissRequest = { editFaceMenu = false }) {
                             DropdownMenuItem(text = { Text(stringResource(R.string.profile_camera)) }, onClick = { editFaceMenu = false; launchCamera(DocSlot.FACE) })
                             DropdownMenuItem(text = { Text(stringResource(R.string.profile_file)) }, onClick = { editFaceMenu = false; launchPick(DocSlot.FACE) })
                         }
                     }
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         @Composable fun Field(label: String, value: String, onValue: (String) -> Unit) {
-                            OutlinedTextField(value = value, onValueChange = { if (editingInfo) onValue(it) }, label = { Text(label) }, singleLine = true, readOnly = !editingInfo, modifier = Modifier.fillMaxWidth())
+                            OutlinedTextField(
+                                value = value,
+                                onValueChange = { if (editingInfo) onValue(it) },
+                                label = { Text(label, style = MaterialTheme.typography.labelSmall) },
+                                singleLine = true,
+                                readOnly = !editingInfo,
+                                textStyle = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.fillMaxWidth()
+                            )
                         }
                         Field("Naam", naam) { v -> naam = v; writeMeta(dir, "naam", v) }
                         Field("Voornaam", voornaam) { v -> voornaam = v; writeMeta(dir, "voornaam", v) }
