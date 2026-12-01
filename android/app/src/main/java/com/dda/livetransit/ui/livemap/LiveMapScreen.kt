@@ -207,6 +207,13 @@ fun LiveMapScreen(
             onBboxChanged = { a, b, c, d -> viewModel.reportVisibleBbox(a, b, c, d) },
         )
 
+        Image(
+            painter = painterResource(R.drawable.dda_logo),
+            contentDescription = "DDA Logo",
+            modifier = Modifier.align(Alignment.TopStart).padding(start = 8.dp, top = 8.dp).height(34.dp),
+            contentScale = androidx.compose.ui.layout.ContentScale.Fit
+        )
+
         Card(
             modifier = Modifier.align(Alignment.TopCenter).padding(top = 8.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f))
@@ -220,7 +227,7 @@ fun LiveMapScreen(
         }
 
         Card(
-            modifier = Modifier.align(Alignment.TopStart).padding(6.dp).then(if (panelLevel >= 3) Modifier.fillMaxWidth(0.60f) else Modifier),
+            modifier = Modifier.align(Alignment.TopStart).padding(start = 6.dp, top = 48.dp, end = 6.dp, bottom = 6.dp).then(if (panelLevel >= 3) Modifier.fillMaxWidth(0.60f) else Modifier),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.90f))
         ) {
             Column(Modifier.padding(horizontal = 6.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -228,12 +235,6 @@ fun LiveMapScreen(
                     AssistChip(
                         onClick = { panelLevel = (panelLevel + 1) % 4 },
                         label = { Text(if (panelLevel == 0) "DDA" else if (panelLevel == 3) "−" else "+") }
-                    )
-                    Image(
-                        painter = painterResource(R.drawable.dda_logo),
-                        contentDescription = "DDA Logo",
-                        modifier = Modifier.height(24.dp),
-                        contentScale = androidx.compose.ui.layout.ContentScale.Fit
                     )
                     Text(
                         if (panelLevel == 0) "${state.vehicles.size} 🚍" else "DDA Live Transit",
