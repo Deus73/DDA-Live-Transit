@@ -98,7 +98,17 @@ export default function App() {
     map.addLayer({ id:'route-shapes-line', type:'line', source:'route-shapes', paint:{ 'line-color':'#1976D2','line-width':4,'line-opacity':0.75 } })
     map.addLayer({ id:'trails-line', type:'line', source:'trails', paint:{ 'line-color':['coalesce',['get','color'],'#7B1FA2'],'line-width':3,'line-opacity':0.55 } })
     map.addLayer({ id:'walk-route-line', type:'line', source:'walk-route', paint:{ 'line-color':'#1565C0','line-width':5,'line-opacity':0.9,'line-dasharray':[1.5,1.2] } })
-    map.addLayer({ id:'stops-circle', type:'circle', source:'stops', filter:['!=',['get','kind'],'train'], paint:{ 'circle-color':'#FF6D00','circle-radius':['interpolate',['linear'],['zoom'],8,2.5,11,4.5,14,7],'circle-stroke-color':'#fff','circle-stroke-width':1.5,'circle-opacity':0.9 } })
+    if (!map.hasImage('stop-flag')) {
+      const c = document.createElement('canvas'); c.width = 64; c.height = 80;
+      const ctx = c.getContext('2d')!;
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(32,28); ctx.lineTo(32,74); ctx.stroke();
+      ctx.fillStyle = '#FF6D00'; ctx.beginPath(); ctx.arc(32,22,18,0,Math.PI*2); ctx.fill();
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.stroke();
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(34,10); ctx.lineTo(54,16); ctx.lineTo(34,22); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.arc(32,22,5,0,Math.PI*2); ctx.fill();
+      map.addImage('stop-flag', ctx.getImageData(0,0,64,80), { pixelRatio: 2 });
+    }
+    map.addLayer({ id:'stops-circle', type:'symbol', source:'stops', filter:['!=',['get','kind'],'train'], layout:{ 'icon-image':'stop-flag', 'icon-size':['interpolate',['linear'],['zoom'],7,0.28,10,0.45,14,0.65], 'icon-anchor':'bottom', 'icon-allow-overlap':['step',['zoom'],false,12,true], 'text-field':['get','name'], 'text-size':['interpolate',['linear'],['zoom'],10,0,11,9,14,11], 'text-offset':[0,0.5], 'text-anchor':'top', 'text-font':['Noto Sans Regular'], 'text-optional':true }, paint:{ 'text-color':'#fff','text-halo-color':'#263238','text-halo-width':1.1 } })
     map.addLayer({ id:'stations-icon', type:'symbol', source:'stops', filter:['==',['get','kind'],'train'], layout:{ 'icon-image':'station-major','icon-size':['interpolate',['linear'],['zoom'],6,0.08,10,0.14,14,0.22],'icon-allow-overlap':true,'text-field':['get','name'],'text-size':10,'text-offset':[0,1.6],'text-anchor':'top','text-font':['Noto Sans Regular'],'text-optional':true }, paint:{ 'text-color':'#fff','text-halo-color':'#263238','text-halo-width':1.1 } })
     map.addLayer({ id:'nearby-stops-circle', type:'circle', source:'nearby-stops', paint:{ 'circle-color':['case',['==',['get','nearest'],true],'#1565C0','#F57C00'],'circle-radius':['case',['==',['get','nearest'],true],11,8],'circle-stroke-color':'#fff','circle-stroke-width':2 } })
     map.addLayer({ id:'nearby-stops-label', type:'symbol', source:'nearby-stops', layout:{ 'text-field':['concat',['get','marker'],' ',['get','name']],'text-size':11,'text-offset':[0,1.8],'text-anchor':'top','text-font':['Noto Sans Regular'],'text-allow-overlap':true }, paint:{ 'text-color':'#fff','text-halo-color':'#263238','text-halo-width':1.2 } })

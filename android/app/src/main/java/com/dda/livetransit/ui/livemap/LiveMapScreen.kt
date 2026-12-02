@@ -741,7 +741,7 @@ private fun TransitMap(
                                 latestOnSelect(vid)
                             }
                         } else {
-                            val stopHits = map.queryRenderedFeatures(screen, "stops-layer", "stops-multi-layer", "stations-layer")
+                            val stopHits = map.queryRenderedFeatures(screen, "stops-layer", "stations-layer")
                             val stopHit = stopHits.firstOrNull()
                             if (stopHit != null) {
                                 val sid = runCatching { stopHit.getStringProperty("stopId") }.getOrNull()
@@ -848,7 +848,6 @@ private fun TransitMap(
         val style = map.style ?: return@LaunchedEffect
         fun vis(on: Boolean) = if (on) org.maplibre.android.style.layers.Property.VISIBLE else org.maplibre.android.style.layers.Property.NONE
         style.getLayer("stops-layer")?.setProperties(PropertyFactory.visibility(vis(showBusStops)))
-        style.getLayer("stops-multi-layer")?.setProperties(PropertyFactory.visibility(vis(showBusStops)))
         style.getLayer("stations-layer")?.setProperties(PropertyFactory.visibility(vis(showTrainStops)))
         style.getLayer("routes-layer")?.setProperties(PropertyFactory.visibility(vis(showBusRoutes)))
         style.getLayer("stop-routes-layer")?.setProperties(PropertyFactory.visibility(vis(showTrainRoutes || showBusRoutes)))
@@ -1211,38 +1210,22 @@ private fun applyStyle(map: MapLibreMap, context: android.content.Context, mapMo
             PropertyFactory.lineWidth(3f),
             PropertyFactory.lineOpacity(0.55f)
         ))
-        val stopsLayer = CircleLayer("stops-layer", "stops-source").withProperties(
-            PropertyFactory.circleColor("#FF6D00"),
-            PropertyFactory.circleRadius(Expression.interpolate(Expression.linear(), Expression.zoom(),
-                Expression.stop(5, 2.5f), Expression.stop(8, 4f), Expression.stop(11, 6f), Expression.stop(14, 8f))),
-            PropertyFactory.circleOpacity(Expression.interpolate(Expression.linear(), Expression.zoom(),
-                Expression.stop(5, 0.7f), Expression.stop(8, 0.9f), Expression.stop(11, 0.98f))),
-            PropertyFactory.circleStrokeColor("#FFFFFF"),
-            PropertyFactory.circleStrokeWidth(Expression.interpolate(Expression.linear(), Expression.zoom(),
-                Expression.stop(5, 0.5f), Expression.stop(10, 1.5f), Expression.stop(14, 2f)))
-        ).withFilter(Expression.all(
-            Expression.neq(Expression.get("kind"), Expression.literal("train")),
-            Expression.neq(Expression.get("multi"), Expression.literal(true))
-        ))
-        style.addLayer(stopsLayer)
-        style.addLayer(SymbolLayer("stops-multi-layer", "stops-source").withProperties(
+        style.addLayer(SymbolLayer("stops-layer", "stops-source").withProperties(
             PropertyFactory.iconImage("stop-multi-flag"),
             PropertyFactory.iconSize(Expression.interpolate(Expression.linear(), Expression.zoom(),
-                Expression.stop(6, 0.35f), Expression.stop(10, 0.55f), Expression.stop(14, 0.75f))),
-            PropertyFactory.iconAllowOverlap(true),
-            PropertyFactory.iconIgnorePlacement(true),
+                Expression.stop(7, 0.28f), Expression.stop(10, 0.45f), Expression.stop(14, 0.65f))),
+            PropertyFactory.iconAllowOverlap(Expression.step(Expression.zoom(), Expression.literal(false), Expression.stop(12f, true))),
+            PropertyFactory.iconIgnorePlacement(false),
             PropertyFactory.iconAnchor("bottom"),
             PropertyFactory.textField(Expression.get("name")),
-            PropertyFactory.textSize(10f),
-            PropertyFactory.textOffset(arrayOf(0f, 0.6f)),
+            PropertyFactory.textSize(Expression.interpolate(Expression.linear(), Expression.zoom(),
+                Expression.stop(10, 0f), Expression.stop(11, 9f), Expression.stop(14, 11f))),
+            PropertyFactory.textOffset(arrayOf(0f, 0.5f)),
             PropertyFactory.textColor("#FFFFFF"),
             PropertyFactory.textHaloColor("#263238"),
             PropertyFactory.textHaloWidth(1.1f),
             PropertyFactory.textOptional(true)
-        ).withFilter(Expression.all(
-            Expression.neq(Expression.get("kind"), Expression.literal("train")),
-            Expression.eq(Expression.get("multi"), Expression.literal(true))
-        )))
+        ).withFilter(Expression.neq(Expression.get("kind"), Expression.literal("train"))))
         style.addLayer(SymbolLayer("stations-layer", "stops-source").withProperties(
             PropertyFactory.iconImage(Expression.switchCase(
                 Expression.eq(Expression.get("kind"), Expression.literal("train")), Expression.literal("station-major"),
