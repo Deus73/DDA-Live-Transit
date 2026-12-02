@@ -409,6 +409,42 @@ app.get('/api/v1/ovapi/stop-by-location', async (req: any, reply) => {
   }
 });
 
+app.get('/api/v1/ovapi/tpc/:code/departures', async (req: any, reply) => {
+  const code = String(req.params.code || '').trim();
+  if (!code) return reply.code(400).send({ error: 'missing code' });
+  const cacheKey = `tpcdep:${code}`;
+  const cached = v0Cache.get(cacheKey);
+  if (cached && Date.now() - cached.ts < V0_TTL_MS) return cached.data;
+  try {
+    const url = `http://v0.ovapi.nl/tpc/${encodeURIComponent(code)}/departures`;
+    const { buffer } = await fetchBuffer(url, { 'Accept': 'application/json' });
+    const data = JSON.parse(buffer.toString('utf-8'));
+    v0Cache.set(cacheKey, { ts: Date.now(), data });
+    return data;
+  } catch (e: any) {
+    if (cached) return cached.data;
+    return reply.code(502).send({ error: e?.message || String(e) });
+  }
+});
+
+app.get('/api/v1/ovapi/stopareacode/:code/departures', async (req: any, reply) => {
+  const code = String(req.params.code || '').trim();
+  if (!code) return reply.code(400).send({ error: 'missing code' });
+  const cacheKey = `sacdep:${code}`;
+  const cached = v0Cache.get(cacheKey);
+  if (cached && Date.now() - cached.ts < V0_TTL_MS) return cached.data;
+  try {
+    const url = `http://v0.ovapi.nl/stopareacode/${encodeURIComponent(code)}/departures`;
+    const { buffer } = await fetchBuffer(url, { 'Accept': 'application/json' });
+    const data = JSON.parse(buffer.toString('utf-8'));
+    v0Cache.set(cacheKey, { ts: Date.now(), data });
+    return data;
+  } catch (e: any) {
+    if (cached) return cached.data;
+    return reply.code(502).send({ error: e?.message || String(e) });
+  }
+});
+
 // drgl.nl adapter (HTML->JSON), cached
 const drglCache = new Map<string, { ts: number; data: any }>();
 const DRGL_TTL_MS = 30_000;

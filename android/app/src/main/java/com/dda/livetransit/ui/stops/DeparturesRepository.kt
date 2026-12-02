@@ -12,12 +12,14 @@ data class Departure(val line: String, val destination: String, val expectedTime
 
 @Singleton
 class DeparturesRepository @Inject constructor(private val client: OkHttpClient) {
-    suspend fun fetchOvapiDepartures(stopCode: String): List<Departure> = withContext(Dispatchers.IO) {
+    suspend fun fetchOvapiDepartures(stopCode: String, backendBaseUrl: String): List<Departure> = withContext(Dispatchers.IO) {
         val clean = stopCode.trim()
         if (clean.isBlank()) return@withContext emptyList()
+        val base = backendBaseUrl.trim().trimEnd('/')
+        if (base.isBlank()) return@withContext emptyList()
         val urls = listOf(
-            "https://v0.ovapi.nl/tpc/$clean/departures",
-            "https://v0.ovapi.nl/stopareacode/$clean/departures"
+            "$base/api/v1/ovapi/tpc/$clean/departures",
+            "$base/api/v1/ovapi/stopareacode/$clean/departures"
         )
         for (url in urls) {
             try {

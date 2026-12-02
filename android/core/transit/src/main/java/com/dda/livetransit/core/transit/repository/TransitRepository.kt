@@ -90,6 +90,44 @@ class TransitRepository(
         }
     }
 
+    suspend fun fetchBackendAlerts(baseUrl: String): List<TransitAlert> = withContext(Dispatchers.IO) {
+        val url = baseUrl.trimEnd('/') + "/api/v1/transit/alerts"
+        val cacheFile = cacheFile("alerts-json", "backend", url)
+        try {
+            val client = httpClient ?: OkHttpClient()
+            val req = Request.Builder().url(url).header("Accept", "application/json").build()
+            val body = client.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) throw HttpException(retrofit2.Response.error<Any>(resp.code, okhttp3.ResponseBody.create(null, resp.message)))
+                resp.body?.string() ?: throw IllegalStateException("Empty backend response")
+            }
+            cacheFile?.writeText(body)
+            parseBackendAlerts(body)
+        } catch (e: Exception) {
+            Timber.e(e, "Failed fetching backend alerts")
+            val cached = cacheFile?.takeIf { it.exists() }?.readText()
+            if (cached != null) runCatching { return@withContext parseBackendAlerts(cached) }
+            emptyList()
+        }
+    }
+
+    private fun parseBackendAlerts(body: String): List<TransitAlert> {
+        val root = json.parseToJsonElement(body).jsonObject
+        val arr = (root["alerts"] as? JsonArray) ?: return emptyList()
+        return arr.mapNotNull { el ->
+            val o = el as? JsonObject ?: return@mapNotNull null
+            val id = o["id"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+            TransitAlert(
+                id = id,
+                routeId = o["routeId"]?.jsonPrimitive?.contentOrNull,
+                stopId = o["stopId"]?.jsonPrimitive?.contentOrNull,
+                title = o["title"]?.jsonPrimitive?.contentOrNull ?: "Alert",
+                description = o["description"]?.jsonPrimitive?.contentOrNull,
+                severity = o["severity"]?.jsonPrimitive?.contentOrNull,
+                source = o["source"]?.jsonPrimitive?.contentOrNull ?: "Backend",
+            )
+        }
+    }
+
     suspend fun fetchVehiclesFromBackend(baseUrl: String, minLat: Double? = null, minLon: Double? = null, maxLat: Double? = null, maxLon: Double? = null): Pair<List<TransitVehicle>, List<FeedStatus>> = withContext(Dispatchers.IO) {
         val bboxQuery = if (listOf(minLat, minLon, maxLat, maxLon).all { it != null })
             "?minLat=$minLat&minLon=$minLon&maxLat=$maxLat&maxLon=$maxLon&limit=5000" else ""

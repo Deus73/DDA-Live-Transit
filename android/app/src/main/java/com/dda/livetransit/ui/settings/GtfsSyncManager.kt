@@ -2,6 +2,7 @@ package com.dda.livetransit.ui.settings
 
 import android.content.Context
 import android.os.Environment
+import com.dda.livetransit.BuildConfig
 import com.dda.livetransit.core.transit.repository.GtfsStaticRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
@@ -71,13 +72,14 @@ class GtfsSyncManager @Inject constructor(
             try {
                 _isSyncing.value = true
                 val gtfsDir = resolveGtfsDir()
+                val backend = BuildConfig.BACKEND_BASE_URL.trim().trimEnd('/')
                 _syncProgress.value = 0f
-                _syncStatus.value = "Bezig met OVapi (GitHub)..."
+                _syncStatus.value = "Bezig met OVapi (server)..."
                 val ovapiFile = File(gtfsDir, "gtfs-nl.zip")
-                val ovapiHosted = "https://raw.githubusercontent.com/Deus73/DDA-Live-Transit/master/gtfs-data/ovapi-zeeland.gtfs.zip"
+                val ovapiHosted = "$backend/api/v1/gtfs/ovapi-zeeland.zip"
                 val ovapi = staticRepo.syncSource("OVapi-NL", ovapiHosted, ovapiFile, onProgress = { read, total ->
                     _syncProgress.value = if (total > 0) (read.toFloat() / total.toFloat()).coerceIn(0f, 1f) else null
-                    _syncStatus.value = if (total > 0) "OVapi GitHub: ${read / 1024 / 1024}MB / ${total / 1024 / 1024}MB" else "OVapi GitHub: ${read / 1024 / 1024}MB"
+                    _syncStatus.value = if (total > 0) "OVapi server: ${read / 1024 / 1024}MB / ${total / 1024 / 1024}MB" else "OVapi server: ${read / 1024 / 1024}MB"
                 }, onParsing = { stage, fraction ->
                     _syncProgress.value = fraction
                     _syncStatus.value = "OVapi parsen: $stage (${(fraction * 100).toInt()}%)"
@@ -87,12 +89,12 @@ class GtfsSyncManager @Inject constructor(
                 System.gc()
 
                 _syncProgress.value = 0f
-                _syncStatus.value = "OVapi klaar ($ovapiSummary). Bezig met De Lijn (GitHub)..."
-                val delijnHosted = "https://raw.githubusercontent.com/Deus73/DDA-Live-Transit/master/gtfs-data/delijn-wov-oov.gtfs.zip"
+                _syncStatus.value = "OVapi klaar ($ovapiSummary). Bezig met De Lijn (server)..."
+                val delijnHosted = "$backend/api/v1/gtfs/delijn-wov-oov.zip"
                 val delijnFile = File(gtfsDir, "delijn-static.zip")
                 val delijn = staticRepo.syncSource("DeLijn", delijnHosted, delijnFile, onProgress = { read, total ->
                     _syncProgress.value = if (total > 0) (read.toFloat() / total.toFloat()).coerceIn(0f, 1f) else null
-                    _syncStatus.value = if (total > 0) "De Lijn GitHub: ${read / 1024 / 1024}MB / ${total / 1024 / 1024}MB" else "De Lijn GitHub: ${read / 1024 / 1024}MB"
+                    _syncStatus.value = if (total > 0) "De Lijn server: ${read / 1024 / 1024}MB / ${total / 1024 / 1024}MB" else "De Lijn server: ${read / 1024 / 1024}MB"
                 }, onParsing = { stage, fraction ->
                     _syncProgress.value = fraction
                     _syncStatus.value = "De Lijn parsen: $stage (${(fraction * 100).toInt()}%)"
@@ -103,7 +105,7 @@ class GtfsSyncManager @Inject constructor(
 
                 _syncProgress.value = 0f
                 _syncStatus.value = "De Lijn klaar ($delijnSummary). Bezig met NMBS/SNCB..."
-                val nmbsHosted = "https://raw.githubusercontent.com/Deus73/DDA-Live-Transit/master/gtfs-data/nmbs-sncb.gtfs.zip"
+                val nmbsHosted = "$backend/api/v1/gtfs/nmbs-sncb.zip"
                 val nmbsFile = File(gtfsDir, "nmbs-static.zip")
                 val nmbs = staticRepo.syncSource("NMBS-SNCB", nmbsHosted, nmbsFile, onProgress = { read, total ->
                     _syncProgress.value = if (total > 0) (read.toFloat() / total.toFloat()).coerceIn(0f, 1f) else null

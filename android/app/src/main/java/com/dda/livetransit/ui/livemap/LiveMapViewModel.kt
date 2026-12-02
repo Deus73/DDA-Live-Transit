@@ -291,22 +291,14 @@ class LiveMapViewModel @Inject constructor(
                 _uiState.value = _uiState.value.copy(loading = true, error = null)
 
                 val backend = currentSettings.backendBaseUrl.trim().trimEnd('/').ifBlank { BuildConfig.BACKEND_BASE_URL.trim().trimEnd('/') }
-                val ovapiAlerts = repository.fetchAlerts(BuildConfig.OVAPI_ALERTS_URL, "OVapi-NL")
-                val delijnAlerts = if (backend.isNotBlank()) repository.fetchAlerts("$backend/api/v1/feeds/delijn/alerts", "DeLijn") else emptyList()
-
                 val bbox = visibleBbox
                 val backendResult = if (backend.isNotBlank()) runCatching {
                     repository.fetchVehiclesFromBackend(backend, bbox?.getOrNull(0), bbox?.getOrNull(1), bbox?.getOrNull(2), bbox?.getOrNull(3))
                 }.getOrNull() else null
-                val useBackend = backendResult != null && (backendResult.first.isNotEmpty() || backendResult.second.any { it.ok })
-                val (vehicleList, statuses) = if (useBackend) {
-                    backendResult!!
-                } else {
-                    val ovapiVehicles = repository.fetchVehicles(BuildConfig.OVAPI_VEHICLE_POSITIONS_URL, "OVapi-NL")
-                    val delijnVehicles = if (backend.isNotBlank()) repository.fetchVehicles("$backend/api/v1/feeds/delijn/vehicle-positions", "DeLijn") else null
-                    val results = listOfNotNull(ovapiVehicles, delijnVehicles)
-                    results.flatMap { it.first } to results.map { it.second }
-                }
+                val (vehicleList, statuses) = backendResult ?: (emptyList<TransitVehicle>() to listOf(
+                    FeedStatus(source = "Backend", ok = false, lastError = "Backend niet bereikbaar - geen directe OVapi fallback")
+                ))
+                val backendAlerts = if (backend.isNotBlank()) runCatching { repository.fetchBackendAlerts(backend) }.getOrDefault(emptyList()) else emptyList()
 
                 val currentFilter = _uiState.value.lineFilter?.trim()
                 val currentAlarmId = _uiState.value.alarmVehicleId
@@ -314,7 +306,7 @@ class LiveMapViewModel @Inject constructor(
 
                 val processed = withContext(Dispatchers.Default) {
                     val allVehicles = dedupeVehicles(vehicleList)
-                    val allAlerts = (ovapiAlerts + delijnAlerts).distinctBy { it.id }
+                    val allAlerts = backendAlerts.distinctBy { it.id }
                     val inRegion = RegionTransitFilter.filter(allVehicles)
                     val filtered = when {
                         currentFilter.isNullOrBlank() -> inRegion

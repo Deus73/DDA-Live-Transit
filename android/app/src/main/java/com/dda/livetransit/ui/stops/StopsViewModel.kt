@@ -2,9 +2,11 @@ package com.dda.livetransit.ui.stops
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.dda.livetransit.BuildConfig
 import com.dda.livetransit.core.transit.staticdb.StaticDao
 import com.dda.livetransit.core.transit.staticdb.StopEntity
 import com.dda.livetransit.ui.favorites.FavoritesRepository
+import com.dda.livetransit.ui.settings.SettingsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -12,6 +14,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -32,6 +35,7 @@ class StopsViewModel @Inject constructor(
     private val dao: StaticDao,
     private val favoritesRepository: FavoritesRepository,
     private val departuresRepository: DeparturesRepository,
+    private val settingsRepository: SettingsRepository,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(StopsUiState(loading = true))
     val uiState: StateFlow<StopsUiState> = _uiState.asStateFlow()
@@ -62,7 +66,8 @@ class StopsViewModel @Inject constructor(
     fun loadDepartures(stop: StopEntity) {
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(departuresLoading = true, departuresMessage = null)
-            val deps = departuresRepository.fetchOvapiDepartures(stop.stopId)
+            val backend = settingsRepository.settings.first().backendBaseUrl.trim().trimEnd('/').ifBlank { BuildConfig.BACKEND_BASE_URL.trim().trimEnd('/') }
+            val deps = departuresRepository.fetchOvapiDepartures(stop.stopId, backend)
             _uiState.value = _uiState.value.copy(
                 departures = deps,
                 departuresLoading = false,

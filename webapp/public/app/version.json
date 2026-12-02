@@ -1,8 +1,8 @@
 {
-  "version": "1.0.23",
-  "versionCode": 24,
+  "version": "1.0.24",
+  "versionCode": 25,
   "app": "DDA Live Transit",
-  "apkUrl": "https://transit.dda.network/app/dda-live-transit-v1.0.23.apk",
-  "releaseNotes": "Fix: geoptimaliseerde GTFS-sync om OOM te voorkomen (streaming shapes, batch-inserts, geheugen slimmer vrijgeven).",
-  "updatedAt": "2026-12-02T16:50:00Z"
+  "apkUrl": "https://transit.dda.network/app/dda-live-transit-v1.0.24.apk",
+  "releaseNotes": "Fix: alle live OVapi-verzoeken lopen via transit.dda.network (geen directe OVapi-calls vanaf gsm-IP).",
+  "updatedAt": "2026-12-03T08:10:00Z"
 }
