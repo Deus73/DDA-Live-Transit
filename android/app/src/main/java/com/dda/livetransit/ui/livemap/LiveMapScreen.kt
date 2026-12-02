@@ -1007,12 +1007,12 @@ private fun applyLineSelectionStyle(style: Style, lineSelected: Boolean) {
     )
     val stopsLayer = style.getLayer("stops-layer")
     stopsLayer?.minZoom = 0f
-    style.getLayerAs<CircleLayer>("stops-layer")?.setProperties(
-        PropertyFactory.circleColor(if (lineSelected) "#FF6D00" else "#FF9100"),
-        PropertyFactory.circleRadius(if (lineSelected) 7f else 6f),
-        PropertyFactory.circleOpacity(0.98f),
-        PropertyFactory.circleStrokeColor("#FFFFFF"),
-        PropertyFactory.circleStrokeWidth(if (lineSelected) 2.5f else 2f),
+    style.getLayerAs<SymbolLayer>("stops-layer")?.setProperties(
+        PropertyFactory.iconSize(Expression.interpolate(Expression.linear(), Expression.zoom(),
+            Expression.stop(7, if (lineSelected) 0.34f else 0.28f),
+            Expression.stop(10, if (lineSelected) 0.52f else 0.45f),
+            Expression.stop(14, if (lineSelected) 0.72f else 0.65f))),
+        PropertyFactory.iconOpacity(if (lineSelected) 1f else 0.95f),
     )
     style.getLayerAs<CircleLayer>("vehicles-cluster-layer")?.setProperties(
         PropertyFactory.circleColor(if (lineSelected) "#00695C" else "#6A1B9A"),

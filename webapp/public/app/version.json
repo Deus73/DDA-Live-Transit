@@ -1,8 +1,8 @@
 {
-  "version": "1.0.18",
-  "versionCode": 19,
+  "version": "1.0.19",
+  "versionCode": 20,
   "app": "DDA Live Transit",
-  "apkUrl": "https://transit.dda.network/app/dda-live-transit-v1.0.18.apk",
-  "releaseNotes": "Bushaltes als vlaggetjes op kaart in Android en webapp.",
-  "updatedAt": "2026-12-02T01:55:00Z"
+  "apkUrl": "https://transit.dda.network/app/dda-live-transit-v1.0.19.apk",
+  "releaseNotes": "Hotfix: crash bij opstart door stops-layer cast na vlaggetjes-update.",
+  "updatedAt": "2026-12-02T02:10:00Z"
 }
