@@ -1,8 +1,8 @@
 {
-  "version": "1.0.20",
-  "versionCode": 21,
+  "version": "1.0.21",
+  "versionCode": 22,
   "app": "DDA Live Transit",
-  "apkUrl": "https://transit.dda.network/app/dda-live-transit-v1.0.20.apk",
-  "releaseNotes": "GTFS import-pruning: WAL checkpoint + VACUUM na sync om DB-opslaggroei te voorkomen; sync worker gebruikt dezelfde GTFS-map.",
-  "updatedAt": "2026-12-02T02:30:00Z"
+  "apkUrl": "https://transit.dda.network/app/dda-live-transit-v1.0.21.apk",
+  "releaseNotes": "GTFS-sync loopt op de achtergrond; je kunt de app blijven gebruiken tijdens downloaden/parsen.",
+  "updatedAt": "2026-12-02T02:50:00Z"
 }

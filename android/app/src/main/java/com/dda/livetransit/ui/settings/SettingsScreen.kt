@@ -149,10 +149,13 @@ fun SettingsScreen(
         val progress = syncProgress
         if (progress != null) {
             LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
-        } else if (syncStatus.startsWith("Bezig")) {
+        } else if (syncStatus.startsWith("Bezig") || syncStatus.contains("lopen")) {
             LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
         }
         Text(syncStatus, style = MaterialTheme.typography.labelSmall)
+        if (syncStatus.startsWith("Bezig") || syncStatus.contains("lopen")) {
+            Text("Sync loopt op de achtergrond — je kunt de app gewoon blijven gebruiken.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+        }
 
         Text(stringResource(R.string.app_updates), style = MaterialTheme.typography.labelLarge)
         Text("v${com.dda.livetransit.BuildConfig.VERSION_NAME} (${com.dda.livetransit.BuildConfig.VERSION_CODE})", style = MaterialTheme.typography.labelSmall)
