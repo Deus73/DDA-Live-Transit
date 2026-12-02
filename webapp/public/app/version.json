@@ -1,8 +1,8 @@
 {
-  "version": "1.0.19",
-  "versionCode": 20,
+  "version": "1.0.20",
+  "versionCode": 21,
   "app": "DDA Live Transit",
-  "apkUrl": "https://transit.dda.network/app/dda-live-transit-v1.0.19.apk",
-  "releaseNotes": "Hotfix: crash bij opstart door stops-layer cast na vlaggetjes-update.",
-  "updatedAt": "2026-12-02T02:10:00Z"
+  "apkUrl": "https://transit.dda.network/app/dda-live-transit-v1.0.20.apk",
+  "releaseNotes": "GTFS import-pruning: WAL checkpoint + VACUUM na sync om DB-opslaggroei te voorkomen; sync worker gebruikt dezelfde GTFS-map.",
+  "updatedAt": "2026-12-02T02:30:00Z"
 }

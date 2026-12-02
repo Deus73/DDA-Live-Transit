@@ -8,6 +8,7 @@ import com.dda.livetransit.core.transit.staticdb.CalendarEntity
 import com.dda.livetransit.core.transit.staticdb.RouteEntity
 import com.dda.livetransit.core.transit.staticdb.ShapePointEntity
 import com.dda.livetransit.core.transit.staticdb.StaticDao
+import com.dda.livetransit.core.transit.staticdb.StaticDatabase
 import com.dda.livetransit.core.transit.staticdb.StopEntity
 import com.dda.livetransit.core.transit.staticdb.StopTimeEntity
 import com.dda.livetransit.core.transit.staticdb.TripEntity
@@ -24,6 +25,7 @@ class GtfsStaticRepository(
     private val client: OkHttpClient,
     private val dao: StaticDao? = null,
     private val parser: GtfsStaticParser = GtfsStaticParser(),
+    private val db: StaticDatabase? = null,
 ) {
     private val downloadClient: OkHttpClient = client.newBuilder()
         .readTimeout(5, TimeUnit.MINUTES)
@@ -176,8 +178,26 @@ class GtfsStaticRepository(
             if (streamedStopTimes == 0 && data.stopTimes.isNotEmpty()) {
                 localDao.insertStopTimes(data.stopTimes.map { StopTimeEntity(tripId = it.tripId, stopId = it.stopId, arrivalTime = it.arrivalTime, departureTime = it.departureTime, stopSequence = it.stopSequence, source = source) })
             }
+            pruneAfterSync(source)
         }
         data
+    }
+
+    private fun pruneAfterSync(source: String) {
+        val database = db ?: return
+        runCatching {
+            database.openHelper.writableDatabase.query("PRAGMA wal_checkpoint(TRUNCATE)").close()
+        }.onFailure { Timber.w(it, "WAL checkpoint failed after sync $source") }
+        runCatching {
+            val freelist = database.openHelper.writableDatabase.query("PRAGMA freelist_count").use { c ->
+                if (c.moveToFirst()) c.getLong(0) else 0L
+            }
+            // VACUUM only when significant free pages exist (avoids expensive rebuild on small DBs)
+            if (freelist > 1000L) {
+                database.openHelper.writableDatabase.execSQL("VACUUM")
+                Timber.i("GTFS DB VACUUM after $source sync, freelist=$freelist")
+            }
+        }.onFailure { Timber.w(it, "VACUUM/check failed after sync $source") }
     }
 
     suspend fun getStopsForRegion(): List<StopEntity> = withContext(Dispatchers.IO) {

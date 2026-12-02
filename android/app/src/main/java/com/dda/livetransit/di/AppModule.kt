@@ -82,6 +82,6 @@ object AppModule {
     fun provideStaticDao(db: StaticDatabase): StaticDao = db.dao()
 
     @Provides @Singleton
-    fun provideGtfsStaticRepository(client: OkHttpClient, dao: StaticDao): GtfsStaticRepository =
-        GtfsStaticRepository(client, dao)
+    fun provideGtfsStaticRepository(client: OkHttpClient, dao: StaticDao, db: StaticDatabase): GtfsStaticRepository =
+        GtfsStaticRepository(client, dao, db = db)
 }
