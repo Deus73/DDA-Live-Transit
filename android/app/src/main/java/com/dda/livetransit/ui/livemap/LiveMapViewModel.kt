@@ -125,9 +125,23 @@ class LiveMapViewModel @Inject constructor(
     @Volatile private var backoffMs: Long = 0L
     private val trailPoints = mutableMapOf<String, MutableList<Pair<Double, Double>>>()
     @Volatile private var visibleBbox: DoubleArray? = null // minLat,minLon,maxLat,maxLon
+    @Volatile private var lastOverlayBbox: DoubleArray? = null
+    @Volatile private var lastOverlayBboxMs: Long = 0L
 
     fun reportVisibleBbox(minLat: Double, minLon: Double, maxLat: Double, maxLon: Double) {
         visibleBbox = doubleArrayOf(minLat, minLon, maxLat, maxLon)
+        val now = System.currentTimeMillis()
+        if (now - lastOverlayBboxMs < 5000L) return
+        if (!_uiState.value.lineFilter.isNullOrBlank()) return
+        val prev = lastOverlayBbox
+        val centerLat = (minLat + maxLat) / 2
+        val centerLon = (minLon + maxLon) / 2
+        val moved = prev == null || kotlin.math.abs(centerLat - (prev[0] + prev[2]) / 2) > 0.03 || kotlin.math.abs(centerLon - (prev[1] + prev[3]) / 2) > 0.03
+        if (moved) {
+            lastOverlayBbox = visibleBbox
+            lastOverlayBboxMs = now
+            loadStaticOverlay()
+        }
     }
 
     init {
@@ -246,16 +260,25 @@ class LiveMapViewModel @Inject constructor(
                             first.copy(stopIds = ids, routeCount = ids.size)
                         }
                         val byGrid = merged.groupBy { s -> "${s.kind}|${(s.lat*4000).toInt()}|${(s.lon*4000).toInt()}" }
-                        byGrid.map { (_, group) ->
+                        val deduped = byGrid.map { (_, group) ->
                             if (group.size == 1) group.first()
                             else {
                                 val primary = group.maxByOrNull { it.routeCount } ?: group.first()
                                 val ids = group.flatMap { it.stopIds }.distinct()
                                 primary.copy(stopIds = ids, routeCount = ids.size)
                             }
-                        }.take(1500)
+                        }
+                        val bb = visibleBbox
+                        if (bb != null) {
+                            val pad = 0.08
+                            val minLat = bb[0] - pad; val minLon = bb[1] - pad; val maxLat = bb[2] + pad; val maxLon = bb[3] + pad
+                            val (inside, outside) = deduped.partition { it.lat in minLat..maxLat && it.lon in minLon..maxLon }
+                            (inside + outside).take(4000)
+                        } else {
+                            deduped.take(4000)
+                        }
                     }.getOrElse {
-                        baseStops.distinctBy { "${it.lat},${it.lon}" }.take(1500)
+                        baseStops.distinctBy { "${it.lat},${it.lon}" }.take(4000)
                     }
                     val shapes = if (routeIds.isNotEmpty()) {
                         rawShapes.groupBy { it.shapeId }

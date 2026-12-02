@@ -108,7 +108,7 @@ export default function App() {
       ctx.beginPath(); ctx.arc(32,22,5,0,Math.PI*2); ctx.fill();
       map.addImage('stop-flag', ctx.getImageData(0,0,64,80), { pixelRatio: 2 });
     }
-    map.addLayer({ id:'stops-circle', type:'symbol', source:'stops', filter:['!=',['get','kind'],'train'], layout:{ 'icon-image':'stop-flag', 'icon-size':['interpolate',['linear'],['zoom'],7,0.28,10,0.45,14,0.65], 'icon-anchor':'bottom', 'icon-allow-overlap':['step',['zoom'],false,12,true], 'text-field':['get','name'], 'text-size':['interpolate',['linear'],['zoom'],10,0,11,9,14,11], 'text-offset':[0,0.5], 'text-anchor':'top', 'text-font':['Noto Sans Regular'], 'text-optional':true }, paint:{ 'text-color':'#fff','text-halo-color':'#263238','text-halo-width':1.1 } })
+    map.addLayer({ id:'stops-circle', type:'symbol', source:'stops', filter:['!=',['get','kind'],'train'], layout:{ 'icon-image':'stop-flag', 'icon-size':['interpolate',['linear'],['zoom'],7,0.28,10,0.45,14,0.65], 'icon-anchor':'bottom', 'icon-allow-overlap':true,'icon-ignore-placement':true, 'text-field':['get','name'], 'text-size':['interpolate',['linear'],['zoom'],10,0,11,9,14,11], 'text-offset':[0,0.5], 'text-anchor':'top', 'text-font':['Noto Sans Regular'], 'text-optional':true }, paint:{ 'text-color':'#fff','text-halo-color':'#263238','text-halo-width':1.1 } })
     map.addLayer({ id:'stations-icon', type:'symbol', source:'stops', filter:['==',['get','kind'],'train'], layout:{ 'icon-image':'station-major','icon-size':['interpolate',['linear'],['zoom'],6,0.08,10,0.14,14,0.22],'icon-allow-overlap':true,'text-field':['get','name'],'text-size':10,'text-offset':[0,1.6],'text-anchor':'top','text-font':['Noto Sans Regular'],'text-optional':true }, paint:{ 'text-color':'#fff','text-halo-color':'#263238','text-halo-width':1.1 } })
     map.addLayer({ id:'nearby-stops-circle', type:'circle', source:'nearby-stops', paint:{ 'circle-color':['case',['==',['get','nearest'],true],'#1565C0','#F57C00'],'circle-radius':['case',['==',['get','nearest'],true],11,8],'circle-stroke-color':'#fff','circle-stroke-width':2 } })
     map.addLayer({ id:'nearby-stops-label', type:'symbol', source:'nearby-stops', layout:{ 'text-field':['concat',['get','marker'],' ',['get','name']],'text-size':11,'text-offset':[0,1.8],'text-anchor':'top','text-font':['Noto Sans Regular'],'text-allow-overlap':true }, paint:{ 'text-color':'#fff','text-halo-color':'#263238','text-halo-width':1.2 } })
@@ -254,15 +254,14 @@ export default function App() {
     const b = map.getBounds()
     const pad = 0.02
     const minLon = b.getWest() - pad, maxLon = b.getEast() + pad, minLat = b.getSouth() - pad, maxLat = b.getNorth() + pad
-    const limit = z < 12 ? 800 : z < 14 ? 2000 : 5000
+    const limit = z < 11 ? 1000 : z < 13 ? 2500 : 6000
     const reqId = ++stopsReqRef.current
     try {
       const r = await fetch(`${API}/api/v1/stops/bbox?minLat=${minLat}&minLon=${minLon}&maxLat=${maxLat}&maxLon=${maxLon}&limit=${limit}`)
       if (!r.ok) throw new Error(`stops ${r.status}`)
       const j = await r.json()
       if (reqId !== stopsReqRef.current) return
-      let stops = j.stops || []
-      if (z < 12) stops = stops.filter((s:any) => s.kind === 'train')
+      const stops = j.stops || []
       src.setData({ type:'FeatureCollection', features: stops.map((s:any)=>({ type:'Feature', geometry:{ type:'Point', coordinates:[s.lon,s.lat] }, properties:{ id:s.id, name:s.name, kind:s.kind } })) } as any)
     } catch {
       // fallback: keep existing stops layer

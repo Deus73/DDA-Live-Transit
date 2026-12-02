@@ -1,8 +1,8 @@
 {
-  "version": "1.0.24",
-  "versionCode": 25,
+  "version": "1.0.25",
+  "versionCode": 26,
   "app": "DDA Live Transit",
-  "apkUrl": "https://transit.dda.network/app/dda-live-transit-v1.0.24.apk",
-  "releaseNotes": "Fix: alle live OVapi-verzoeken lopen via transit.dda.network (geen directe OVapi-calls vanaf gsm-IP).",
-  "updatedAt": "2026-12-03T08:10:00Z"
+  "apkUrl": "https://transit.dda.network/app/dda-live-transit-v1.0.25.apk",
+  "releaseNotes": "Fix: halte-vlaggetjes altijd zichtbaar; stops laden per kaartgebied en webapp toont ook bushaltes bij lage zoom.",
+  "updatedAt": "2026-12-03T08:40:00Z"
 }
