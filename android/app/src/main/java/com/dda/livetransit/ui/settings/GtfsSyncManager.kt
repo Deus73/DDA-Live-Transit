@@ -82,9 +82,12 @@ class GtfsSyncManager @Inject constructor(
                     _syncProgress.value = fraction
                     _syncStatus.value = "OVapi parsen: $stage (${(fraction * 100).toInt()}%)"
                 })
+                val ovapiSummary = "${ovapi.routes.size}/${ovapi.stops.size}"
+                @Suppress("UNUSED_VALUE") val _ovapiDrop = ovapi
+                System.gc()
 
                 _syncProgress.value = 0f
-                _syncStatus.value = "OVapi klaar (${ovapi.routes.size} routes). Bezig met De Lijn (GitHub)..."
+                _syncStatus.value = "OVapi klaar ($ovapiSummary). Bezig met De Lijn (GitHub)..."
                 val delijnHosted = "https://raw.githubusercontent.com/Deus73/DDA-Live-Transit/master/gtfs-data/delijn-wov-oov.gtfs.zip"
                 val delijnFile = File(gtfsDir, "delijn-static.zip")
                 val delijn = staticRepo.syncSource("DeLijn", delijnHosted, delijnFile, onProgress = { read, total ->
@@ -94,9 +97,12 @@ class GtfsSyncManager @Inject constructor(
                     _syncProgress.value = fraction
                     _syncStatus.value = "De Lijn parsen: $stage (${(fraction * 100).toInt()}%)"
                 })
+                val delijnSummary = "${delijn.routes.size}/${delijn.stops.size}"
+                @Suppress("UNUSED_VALUE") val _delijnDrop = delijn
+                System.gc()
 
                 _syncProgress.value = 0f
-                _syncStatus.value = "De Lijn klaar (${delijn.routes.size} routes). Bezig met NMBS/SNCB..."
+                _syncStatus.value = "De Lijn klaar ($delijnSummary). Bezig met NMBS/SNCB..."
                 val nmbsHosted = "https://raw.githubusercontent.com/Deus73/DDA-Live-Transit/master/gtfs-data/nmbs-sncb.gtfs.zip"
                 val nmbsFile = File(gtfsDir, "nmbs-static.zip")
                 val nmbs = staticRepo.syncSource("NMBS-SNCB", nmbsHosted, nmbsFile, onProgress = { read, total ->
@@ -106,12 +112,17 @@ class GtfsSyncManager @Inject constructor(
                     _syncProgress.value = fraction
                     _syncStatus.value = "NMBS parsen: $stage (${(fraction * 100).toInt()}%)"
                 })
+                val nmbsSummary = "${nmbs.routes.size}/${nmbs.stops.size}"
 
                 _syncProgress.value = null
-                _syncStatus.value = "Klaar. OVapi: ${ovapi.routes.size}/${ovapi.stops.size}. De Lijn: ${delijn.routes.size}/${delijn.stops.size}. NMBS: ${nmbs.routes.size}/${nmbs.stops.size}."
-            } catch (e: Exception) {
+                _syncStatus.value = "Klaar. OVapi: $ovapiSummary. De Lijn: $delijnSummary. NMBS: $nmbsSummary."
+            } catch (e: Throwable) {
                 _syncProgress.value = null
-                _syncStatus.value = "Sync mislukt: ${e.message ?: e.javaClass.simpleName}"
+                val msg = when (e) {
+                    is OutOfMemoryError -> "Onvoldoende geheugen tijdens sync. Sluit andere apps en probeer opnieuw."
+                    else -> e.message ?: e.javaClass.simpleName
+                }
+                _syncStatus.value = "Sync mislukt: $msg"
             } finally {
                 _isSyncing.value = false
                 mutex.unlock()

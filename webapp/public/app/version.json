@@ -1,8 +1,8 @@
 {
-  "version": "1.0.22",
-  "versionCode": 23,
+  "version": "1.0.23",
+  "versionCode": 24,
   "app": "DDA Live Transit",
-  "apkUrl": "https://transit.dda.network/app/dda-live-transit-v1.0.22.apk",
-  "releaseNotes": "Fix: bushaltes verschijnen op de kaart na GTFS-sync zonder app herstart; sync bewaart bestaande haltes bij parse-fouten.",
-  "updatedAt": "2026-12-02T15:50:00Z"
+  "apkUrl": "https://transit.dda.network/app/dda-live-transit-v1.0.23.apk",
+  "releaseNotes": "Fix: geoptimaliseerde GTFS-sync om OOM te voorkomen (streaming shapes, batch-inserts, geheugen slimmer vrijgeven).",
+  "updatedAt": "2026-12-02T16:50:00Z"
 }

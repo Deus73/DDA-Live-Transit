@@ -32,7 +32,7 @@ class GtfsStaticParser {
         out
     }
 
-    fun parse(file: File, wantedRouteIds: Set<String>? = null, onProgress: ((stage: String, fraction: Float) -> Unit)? = null, onStopTimesBatch: ((List<GtfsStopTime>) -> Unit)? = null, wantedTripIds: Set<String>? = null): GtfsStaticData {
+    fun parse(file: File, wantedRouteIds: Set<String>? = null, onProgress: ((stage: String, fraction: Float) -> Unit)? = null, onStopTimesBatch: ((List<GtfsStopTime>) -> Unit)? = null, wantedTripIds: Set<String>? = null, onShapesBatch: ((List<GtfsShapePoint>) -> Unit)? = null): GtfsStaticData {
         ZipFile(file).use { zip ->
             onProgress?.invoke("routes", 0.1f)
             val routes = readEntry(zip, "routes.txt") { parseRoutes(it) }.orEmpty()
@@ -57,7 +57,12 @@ class GtfsStaticParser {
             onProgress?.invoke("stops", 0.7f)
             val stops = readEntry(zip, "stops.txt") { parseStops(it, stopIds) }.orEmpty()
             onProgress?.invoke("shapes", 0.8f)
-            val shapes = readEntry(zip, "shapes.txt") { parseShapes(it, shapeIds.takeIf { wantedRouteIds != null }) }.orEmpty()
+            val shapes = if (onShapesBatch != null) {
+                readEntry(zip, "shapes.txt") { parseShapesBatched(it, shapeIds.takeIf { wantedRouteIds != null }, onShapesBatch) }
+                emptyList()
+            } else {
+                readEntry(zip, "shapes.txt") { parseShapes(it, shapeIds.takeIf { wantedRouteIds != null }) }.orEmpty()
+            }
             onProgress?.invoke("calendar", 0.90f)
             val calendar = readEntry(zip, "calendar.txt") { parseCalendar(it) }.orEmpty()
             onProgress?.invoke("calendar_dates", 0.95f)
@@ -123,6 +128,17 @@ class GtfsStaticParser {
             val seq = m["stop_sequence"]?.toIntOrNull() ?: return@readCsvBatched null
             stopIdsOut.add(stopId)
             GtfsStopTime(tripId, stopId, m["arrival_time"], m["departure_time"], seq)
+        }, onBatch)
+    }
+
+    private fun parseShapesBatched(input: InputStream, wantedShapeIds: Set<String>?, onBatch: (List<GtfsShapePoint>) -> Unit) {
+        readCsvBatched(input, 4000, { m ->
+            val id = m["shape_id"] ?: return@readCsvBatched null
+            if (wantedShapeIds != null && id !in wantedShapeIds) return@readCsvBatched null
+            val lat = m["shape_pt_lat"]?.toDoubleOrNull() ?: return@readCsvBatched null
+            val lon = m["shape_pt_lon"]?.toDoubleOrNull() ?: return@readCsvBatched null
+            val seq = m["shape_pt_sequence"]?.toIntOrNull() ?: return@readCsvBatched null
+            GtfsShapePoint(id, lat, lon, seq)
         }, onBatch)
     }
 
