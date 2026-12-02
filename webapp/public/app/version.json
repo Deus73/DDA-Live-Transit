@@ -1,8 +1,8 @@
 {
-  "version": "1.0.15",
-  "versionCode": 16,
+  "version": "1.0.16",
+  "versionCode": 17,
   "app": "DDA Live Transit",
-  "apkUrl": "https://transit.dda.network/app/dda-live-transit-v1.0.15.apk",
-  "releaseNotes": "GUI verbeterd: duidelijkere eerstvolgende halte/bus, taxi-kaarten verbeterd, update-check thread-safe.",
-  "updatedAt": "2026-12-02T01:05:00Z"
+  "apkUrl": "https://transit.dda.network/app/dda-live-transit-v1.0.16.apk",
+  "releaseNotes": "Betere kaartknoppen onder voertuigen-teller: compacte FilterChips met duidelijke selectie.",
+  "updatedAt": "2026-12-02T01:20:00Z"
 }

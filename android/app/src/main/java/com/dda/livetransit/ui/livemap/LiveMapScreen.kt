@@ -20,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -270,17 +271,17 @@ fun LiveMapScreen(
                         AssistChip(onClick = { panelOpen = false }, label = { Text("Sluit") })
                     }
                     Text(if (state.loading) stringResource(R.string.loading) else stringResource(R.string.vehicles_count, state.vehicles.size), style = MaterialTheme.typography.bodySmall)
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        AssistChip(onClick = { viewModel.setLineFilter(null) }, label = { Text(if (state.lineFilter.isNullOrBlank()) "Alle ✓" else "Alle") })
-                        AssistChip(onClick = { viewModel.setMapMode("normal") }, label = { Text(if (state.mapMode == "normal") "Kaart ✓" else "Kaart") })
-                        AssistChip(onClick = { viewModel.setMapMode("satellite") }, label = { Text(if (state.mapMode == "satellite") "Sat ✓" else "Sat") })
-                        AssistChip(onClick = { viewModel.toggle3D() }, label = { Text(if (state.use3D) "3D ✓" else "3D") })
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
+                        FilterChip(selected = state.lineFilter.isNullOrBlank(), onClick = { viewModel.setLineFilter(null) }, label = { Text("Alle", maxLines = 1) }, modifier = Modifier.weight(1f))
+                        FilterChip(selected = state.mapMode == "normal", onClick = { viewModel.setMapMode("normal") }, label = { Text("Kaart", maxLines = 1) }, modifier = Modifier.weight(1f))
+                        FilterChip(selected = state.mapMode == "satellite", onClick = { viewModel.setMapMode("satellite") }, label = { Text("Sat", maxLines = 1) }, modifier = Modifier.weight(1f))
+                        FilterChip(selected = state.use3D, onClick = { viewModel.toggle3D() }, label = { Text("3D", maxLines = 1) }, modifier = Modifier.weight(1f))
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        AssistChip(onClick = { viewModel.setMapMode("dark") }, label = { Text(if (state.mapMode == "dark") "Dark ✓" else "Dark") })
-                        AssistChip(onClick = { viewModel.setMapMode("nightvision") }, label = { Text(if (state.mapMode == "nightvision") "Nacht ✓" else "Nacht") })
-                        AssistChip(onClick = { viewModel.setMapMode("terrain") }, label = { Text(if (state.mapMode == "terrain") "Terrein ✓" else "Terrein") })
-                        AssistChip(onClick = { viewModel.toggleShowVehicleRoutes() }, label = { Text(if (state.showVehicleRoutes) "Routes ✓" else "Routes") })
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
+                        FilterChip(selected = state.mapMode == "dark", onClick = { viewModel.setMapMode("dark") }, label = { Text("Dark", maxLines = 1) }, modifier = Modifier.weight(1f))
+                        FilterChip(selected = state.mapMode == "nightvision", onClick = { viewModel.setMapMode("nightvision") }, label = { Text("Nacht", maxLines = 1) }, modifier = Modifier.weight(1f))
+                        FilterChip(selected = state.mapMode == "terrain", onClick = { viewModel.setMapMode("terrain") }, label = { Text("Terrein", maxLines = 1) }, modifier = Modifier.weight(1f))
+                        FilterChip(selected = state.showVehicleRoutes, onClick = { viewModel.toggleShowVehicleRoutes() }, label = { Text("Routes", maxLines = 1) }, modifier = Modifier.weight(1f))
                     }
                     OutlinedTextField(
                         value = state.lineFilter ?: "",
