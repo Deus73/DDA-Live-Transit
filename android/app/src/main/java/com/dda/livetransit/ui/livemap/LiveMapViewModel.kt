@@ -16,6 +16,7 @@ import com.dda.livetransit.ui.alerts.AlarmRepository
 import com.dda.livetransit.ui.alerts.NotificationHelper
 import com.dda.livetransit.ui.history.HistoryPoint
 import com.dda.livetransit.ui.history.HistoryRepository
+import com.dda.livetransit.ui.settings.GtfsSyncManager
 import com.dda.livetransit.ui.settings.SettingsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
@@ -111,6 +112,7 @@ class LiveMapViewModel @Inject constructor(
     private val historyRepository: HistoryRepository,
     private val staticDao: StaticDao,
     private val alarmRepository: AlarmRepository,
+    private val gtfsSyncManager: GtfsSyncManager,
 ) : AndroidViewModel(application) {
 
     private val _uiState = MutableStateFlow(LiveMapUiState(loading = true))
@@ -130,6 +132,15 @@ class LiveMapViewModel @Inject constructor(
 
     init {
         loadStaticOverlay()
+        viewModelScope.launch {
+            var wasSyncing = gtfsSyncManager.isSyncing.value
+            gtfsSyncManager.isSyncing.collect { syncing ->
+                if (wasSyncing && !syncing) {
+                    loadStaticOverlay()
+                }
+                wasSyncing = syncing
+            }
+        }
         viewModelScope.launch {
             var first = true
             settingsRepository.settings.collect { s ->

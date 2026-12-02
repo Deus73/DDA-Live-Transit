@@ -148,37 +148,52 @@ class GtfsStaticRepository(
             }, onStopTimesBatch, wantedTripIds = servingTripIds)
             val regionStops = data.stops.filter { s -> s.lat != null && s.lon != null && regionStopIds.contains(s.stopId) }
             data.copy(stops = regionStops)
-        } catch (e: Exception) { Timber.e(e, "GTFS static parse error"); GtfsStaticData() }
+        } catch (e: Exception) {
+            Timber.e(e, "GTFS static parse error for $source")
+            throw e
+        }
     }
 
     suspend fun syncSource(source: String, url: String, cacheFile: File, onProgress: ((bytesRead: Long, totalBytes: Long) -> Unit)? = null, onParsing: ((stage: String, fraction: Float) -> Unit)? = null): GtfsStaticData = withContext(Dispatchers.IO) {
         val file = downloadIfNeeded(url, cacheFile, onProgress) ?: return@withContext GtfsStaticData()
         onParsing?.invoke("start", 0f)
         val localDao = dao
-        if (localDao != null) {
-            localDao.clearAndInsertMeta(source, emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList())
-        }
         var streamedStopTimes = 0
+        var clearedStopTimes = false
         val data = loadRegionSubset(source, file, onParsing) { batch ->
             if (localDao != null) {
-                kotlinx.coroutines.runBlocking { localDao.insertStopTimes(batch.map { StopTimeEntity(tripId = it.tripId, stopId = it.stopId, arrivalTime = it.arrivalTime, departureTime = it.departureTime, stopSequence = it.stopSequence, source = source) }) }
+                kotlinx.coroutines.runBlocking {
+                    if (!clearedStopTimes) {
+                        localDao.clearStopTimes(source)
+                        clearedStopTimes = true
+                    }
+                    localDao.insertStopTimes(batch.map { StopTimeEntity(tripId = it.tripId, stopId = it.stopId, arrivalTime = it.arrivalTime, departureTime = it.departureTime, stopSequence = it.stopSequence, source = source) })
+                }
                 streamedStopTimes += batch.size
             }
         }
         if (localDao != null) {
-            localDao.clearAndInsertMeta(source,
-                data.routes.map { RouteEntity(it.routeId, it.agencyId, it.shortName, it.longName, it.type, source) },
-                data.stops.map { StopEntity(it.stopId, it.name, it.lat, it.lon, source) },
-                data.trips.map { TripEntity(it.tripId, it.routeId, it.serviceId, it.headsign, it.directionId, it.shapeId, source) },
-                data.shapes.map { ShapePointEntity(shapeId = it.shapeId, lat = it.lat, lon = it.lon, sequence = it.sequence, source = source) },
-                data.calendar.map { CalendarEntity(serviceId = it.serviceId, monday = it.monday, tuesday = it.tuesday, wednesday = it.wednesday, thursday = it.thursday, friday = it.friday, saturday = it.saturday, sunday = it.sunday, startDate = it.startDate, endDate = it.endDate, source = source) },
-                data.calendarDates.map { CalendarDateEntity(serviceId = it.serviceId, date = it.date, exceptionType = it.exceptionType, source = source) },
-                clearStopTimesToo = false,
-            )
-            if (streamedStopTimes == 0 && data.stopTimes.isNotEmpty()) {
-                localDao.insertStopTimes(data.stopTimes.map { StopTimeEntity(tripId = it.tripId, stopId = it.stopId, arrivalTime = it.arrivalTime, departureTime = it.departureTime, stopSequence = it.stopSequence, source = source) })
+            val hasUsableData = data.stops.isNotEmpty() || data.routes.isNotEmpty()
+            if (!hasUsableData) {
+                Timber.w("GTFS sync $source produced no usable stops/routes; keeping existing DB data")
+            } else {
+                if (!clearedStopTimes) {
+                    localDao.clearStopTimes(source)
+                }
+                localDao.clearAndInsertMeta(source,
+                    data.routes.map { RouteEntity(it.routeId, it.agencyId, it.shortName, it.longName, it.type, source) },
+                    data.stops.map { StopEntity(it.stopId, it.name, it.lat, it.lon, source) },
+                    data.trips.map { TripEntity(it.tripId, it.routeId, it.serviceId, it.headsign, it.directionId, it.shapeId, source) },
+                    data.shapes.map { ShapePointEntity(shapeId = it.shapeId, lat = it.lat, lon = it.lon, sequence = it.sequence, source = source) },
+                    data.calendar.map { CalendarEntity(serviceId = it.serviceId, monday = it.monday, tuesday = it.tuesday, wednesday = it.wednesday, thursday = it.thursday, friday = it.friday, saturday = it.saturday, sunday = it.sunday, startDate = it.startDate, endDate = it.endDate, source = source) },
+                    data.calendarDates.map { CalendarDateEntity(serviceId = it.serviceId, date = it.date, exceptionType = it.exceptionType, source = source) },
+                    clearStopTimesToo = false,
+                )
+                if (streamedStopTimes == 0 && data.stopTimes.isNotEmpty()) {
+                    localDao.insertStopTimes(data.stopTimes.map { StopTimeEntity(tripId = it.tripId, stopId = it.stopId, arrivalTime = it.arrivalTime, departureTime = it.departureTime, stopSequence = it.stopSequence, source = source) })
+                }
+                pruneAfterSync(source)
             }
-            pruneAfterSync(source)
         }
         data
     }
