@@ -848,6 +848,7 @@ private fun TransitMap(
         val style = map.style ?: return@LaunchedEffect
         fun vis(on: Boolean) = if (on) org.maplibre.android.style.layers.Property.VISIBLE else org.maplibre.android.style.layers.Property.NONE
         style.getLayer("stops-layer")?.setProperties(PropertyFactory.visibility(vis(showBusStops)))
+        style.getLayer("stops-multi-layer")?.setProperties(PropertyFactory.visibility(vis(showBusStops)))
         style.getLayer("stations-layer")?.setProperties(PropertyFactory.visibility(vis(showTrainStops)))
         style.getLayer("routes-layer")?.setProperties(PropertyFactory.visibility(vis(showBusRoutes)))
         style.getLayer("stop-routes-layer")?.setProperties(PropertyFactory.visibility(vis(showTrainRoutes || showBusRoutes)))

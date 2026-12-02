@@ -213,7 +213,7 @@ class LiveMapViewModel @Inject constructor(
                     Quad(routeIds, stops, shapes, next)
                 }
                 val (stops, shapes) = withContext(Dispatchers.Default) {
-                    val merged = rawStops.mapNotNull { s ->
+                    val baseStops = rawStops.mapNotNull { s ->
                         val lat = s.lat ?: return@mapNotNull null
                         val lon = s.lon ?: return@mapNotNull null
                         if (!RegionTransitFilter.inServiceArea(lat, lon)) return@mapNotNull null
@@ -223,25 +223,29 @@ class LiveMapViewModel @Inject constructor(
                             else -> "bus"
                         }
                         StaticStop(s.stopId, name, lat, lon, kind)
-                    }.groupBy { s ->
-                        val gLat = (s.lat * 2000).toInt()
-                        val gLon = (s.lon * 2000).toInt()
-                        "${s.kind}|$gLat|$gLon|${s.name.lowercase().trim()}"
-                    }.map { (_, group) ->
-                        val first = group.first()
-                        val ids = group.map { it.stopId }.distinct()
-                        first.copy(stopIds = ids, routeCount = ids.size)
                     }
-                    // second pass: merge very close stops with different names (same physical hub)
-                    val byGrid = merged.groupBy { s -> "${s.kind}|${(s.lat*4000).toInt()}|${(s.lon*4000).toInt()}" }
-                    val stops = byGrid.map { (_, group) ->
-                        if (group.size == 1) group.first()
-                        else {
-                            val primary = group.maxByOrNull { it.routeCount } ?: group.first()
-                            val ids = group.flatMap { it.stopIds }.distinct()
-                            primary.copy(stopIds = ids, routeCount = ids.size)
+                    val stops = runCatching {
+                        val merged = baseStops.groupBy { s ->
+                            val gLat = (s.lat * 2000).toInt()
+                            val gLon = (s.lon * 2000).toInt()
+                            "${s.kind}|$gLat|$gLon|${s.name.lowercase().trim()}"
+                        }.map { (_, group) ->
+                            val first = group.first()
+                            val ids = group.map { it.stopId }.distinct()
+                            first.copy(stopIds = ids, routeCount = ids.size)
                         }
-                    }.take(1500)
+                        val byGrid = merged.groupBy { s -> "${s.kind}|${(s.lat*4000).toInt()}|${(s.lon*4000).toInt()}" }
+                        byGrid.map { (_, group) ->
+                            if (group.size == 1) group.first()
+                            else {
+                                val primary = group.maxByOrNull { it.routeCount } ?: group.first()
+                                val ids = group.flatMap { it.stopIds }.distinct()
+                                primary.copy(stopIds = ids, routeCount = ids.size)
+                            }
+                        }.take(1500)
+                    }.getOrElse {
+                        baseStops.distinctBy { "${it.lat},${it.lon}" }.take(1500)
+                    }
                     val shapes = if (routeIds.isNotEmpty()) {
                         rawShapes.groupBy { it.shapeId }
                             .map { (_, pts) -> pts.sortedBy { it.sequence }.map { it.lat to it.lon } }

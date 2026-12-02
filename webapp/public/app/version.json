@@ -1,8 +1,8 @@
 {
-  "version": "1.0.16",
-  "versionCode": 17,
+  "version": "1.0.17",
+  "versionCode": 18,
   "app": "DDA Live Transit",
-  "apkUrl": "https://transit.dda.network/app/dda-live-transit-v1.0.16.apk",
-  "releaseNotes": "Betere kaartknoppen onder voertuigen-teller: compacte FilterChips met duidelijke selectie.",
-  "updatedAt": "2026-12-02T01:20:00Z"
+  "apkUrl": "https://transit.dda.network/app/dda-live-transit-v1.0.17.apk",
+  "releaseNotes": "Hotfix: haltes/treinstations zichtbaar, fallback bij stop-samenvoeging, multi-halte visibility toggle.",
+  "updatedAt": "2026-12-02T01:35:00Z"
 }
