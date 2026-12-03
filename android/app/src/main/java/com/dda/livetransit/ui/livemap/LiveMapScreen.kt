@@ -374,10 +374,13 @@ fun LiveMapScreen(
                                 viewModel.followBusForRoute(next?.routeShortName ?: next?.routeLongName)
                             }
                         )
-                        Column(Modifier.weight(1f)) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(stringResource(R.string.stop_timetable_title, stopSel.name), style = MaterialTheme.typography.titleSmall)
                             val platformTxt = if (stopSel.stopIds.size > 1) "${stopSel.stopIds.size} samengevoegde haltes • " else ""
                             Text("${platformTxt}${state.stopDepartures.size} vertrekken", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            androidx.compose.material3.TextButton(onClick = { viewModel.followBusForRoute(next?.routeShortName ?: next?.routeLongName) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 0.dp)) {
+                                Text("🚌 Volg live bus", style = MaterialTheme.typography.labelMedium)
+                            }
                         }
                     }
                     if (state.stopDepartures.isEmpty()) {

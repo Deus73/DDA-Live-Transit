@@ -42,6 +42,11 @@ function nmbsHeaders(): Record<string, string> {
   return key ? { [header]: key, 'Accept': 'application/x-protobuf,application/octet-stream,application/json,*/*' } : { 'Accept': 'application/x-protobuf,application/octet-stream,application/json,*/*' };
 }
 
+function readLocalSnapshot(filePath: string): Buffer | null {
+  try { if (fs.existsSync(filePath)) return fs.readFileSync(filePath); } catch {}
+  return null;
+}
+
 async function fetchBuffer(url: string, headers: Record<string,string> = {}) {
   const res = await fetch(url, { headers: { 'User-Agent': 'DDA-Live-Transit/1.0 (+https://transit.dda.network; contact: info@digitaldopeadvisors.com)', ...headers } });
   if (!res.ok) throw new Error(`Upstream ${res.status} ${res.statusText}`);
@@ -55,10 +60,13 @@ async function getVehicles(source: 'ovapi'|'delijn'|'nmbs') {
   if (cached && Date.now() - cached.ts < TTL_MS) return { vehicles: cached.data, stale: false };
   try {
     if (source === 'ovapi') {
-      const { buffer } = await fetchBuffer('https://gtfs.ovapi.nl/nl/vehiclePositions.pb');
+      let buffer: Buffer | null = null;
+      let stale = false;
+      try { buffer = (await fetchBuffer('https://gtfs.ovapi.nl/nl/vehiclePositions.pb')).buffer; }
+      catch (e) { buffer = readLocalSnapshot('/data/gtfs/nl/vehiclePositions.pb'); stale = true; if (!buffer) throw e; }
       const vehicles = parseVehiclePositions(new Uint8Array(buffer), 'OVapi-NL');
       vehicleCache.set(key, { ts: Date.now(), data: vehicles });
-      return { vehicles, stale: false };
+      return { vehicles, stale };
     } else if (source === 'delijn') {
       const url = process.env.DELIJN_VEHICLE_POSITIONS_URL?.trim();
       if (!url) return { vehicles: cached?.data ?? [], stale: true, error: 'DELIJN_VEHICLE_POSITIONS_URL not configured' };
@@ -118,10 +126,13 @@ async function getAlerts(source: 'ovapi'|'delijn'|'nmbs') {
   if (cached && Date.now() - cached.ts < TTL_MS) return { alerts: cached.data, stale: false };
   try {
     if (source === 'ovapi') {
-      const { buffer } = await fetchBuffer('https://gtfs.ovapi.nl/nl/alerts.pb');
+      let buffer: Buffer | null = null;
+      let stale = false;
+      try { buffer = (await fetchBuffer('https://gtfs.ovapi.nl/nl/alerts.pb')).buffer; }
+      catch (e) { buffer = readLocalSnapshot('/data/gtfs/nl/alerts.pb'); stale = true; if (!buffer) throw e; }
       const alerts = parseAlerts(new Uint8Array(buffer), 'OVapi-NL');
       alertCache.set(key, { ts: Date.now(), data: alerts });
-      return { alerts, stale: false };
+      return { alerts, stale };
     } else if (source === 'delijn') {
       const url = process.env.DELIJN_ALERTS_URL?.trim();
       if (!url) return { alerts: cached?.data ?? [], stale: true, error: 'DELIJN_ALERTS_URL not configured' };

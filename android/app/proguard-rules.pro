@@ -16,7 +16,9 @@
 
 # Retrofit
 -keepattributes Signature, Exceptions, InnerClasses, RuntimeVisibleAnnotations, RuntimeVisibleParameterAnnotations
+-keep class retrofit2.** { *; }
 -keepclassmembers,allowshrinking,allowobfuscation interface * { @retrofit2.http.* <methods>; }
+-keep interface com.dda.livetransit.core.transit.api.** { *; }
 
 # kotlinx serialization
 -keepattributes *Annotation*, InnerClasses
