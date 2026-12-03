@@ -14,6 +14,7 @@ export default function App() {
   const [filter, setFilter] = useState('')
   const [status, setStatus] = useState('Laden...')
   const [selected, setSelected] = useState<Vehicle|null>(null)
+  const [followId, setFollowId] = useState<string|null>(null)
   const [sat, setSat] = useState(false)
   const [autoFit, setAutoFit] = useState(true)
   const [panelSize, setPanelSize] = useState(0) // 0 mini,1 small,2 medium,3 full
@@ -112,7 +113,7 @@ export default function App() {
     map.addLayer({ id:'stations-icon', type:'symbol', source:'stops', filter:['==',['get','kind'],'train'], layout:{ 'icon-image':'station-major','icon-size':['interpolate',['linear'],['zoom'],6,0.08,10,0.14,14,0.22],'icon-allow-overlap':true,'text-field':['get','name'],'text-size':10,'text-offset':[0,1.6],'text-anchor':'top','text-font':['Noto Sans Regular'],'text-optional':true }, paint:{ 'text-color':'#fff','text-halo-color':'#263238','text-halo-width':1.1 } })
     map.addLayer({ id:'nearby-stops-circle', type:'circle', source:'nearby-stops', paint:{ 'circle-color':['case',['==',['get','nearest'],true],'#1565C0','#F57C00'],'circle-radius':['case',['==',['get','nearest'],true],11,8],'circle-stroke-color':'#fff','circle-stroke-width':2 } })
     map.addLayer({ id:'nearby-stops-label', type:'symbol', source:'nearby-stops', layout:{ 'text-field':['concat',['get','marker'],' ',['get','name']],'text-size':11,'text-offset':[0,1.8],'text-anchor':'top','text-font':['Noto Sans Regular'],'text-allow-overlap':true }, paint:{ 'text-color':'#fff','text-halo-color':'#263238','text-halo-width':1.2 } })
-    map.on('click','unclustered',(e:any)=>{ const f=e.features?.[0]; const id=f?.properties?.id; if(!id) return; setSelected(p=>p?.id===id?null:vehiclesRef.current.find(v=>v.id===id)||null) })
+    map.on('click','unclustered',(e:any)=>{ const f=e.features?.[0]; const id=f?.properties?.id; if(!id) return; const veh = vehiclesRef.current.find(v=>v.id===id)||null; setSelected(p=>{ const next=p?.id===id?null:veh; setFollowId(next?next.id:null); return next }); })
     map.on('click','clusters',(e:any)=>{ const features=map.queryRenderedFeatures(e.point,{layers:['clusters']}); const clusterId=features[0]?.properties?.cluster_id; const src=map.getSource('vehicles') as GeoJSONSource; if(clusterId==null) return; src.getClusterExpansionZoom(clusterId).then((zoom)=>{ const geom:any=features[0].geometry; map.easeTo({center:geom.coordinates,zoom}); }).catch(()=>{}); })
     map.on('mouseenter','unclustered',()=>{ map.getCanvas().style.cursor='pointer' })
     map.on('mouseleave','unclustered',()=>{ map.getCanvas().style.cursor='' })
@@ -157,6 +158,33 @@ export default function App() {
 
   const vehiclesRef = useRef<Vehicle[]>([])
   useEffect(() => { vehiclesRef.current = vehicles; syncData() }, [vehicles, filter, selected, showTrails])
+
+  useEffect(() => {
+    if (!followId) return
+    const v = vehicles.find(x => x.id === followId)
+    const map = mapRef.current
+    if (v && map) map.easeTo({ center: [v.longitude, v.latitude], zoom: Math.max(map.getZoom(), 14), duration: 600 })
+  }, [vehicles, followId])
+
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map) return
+    if (!selected) return
+    const line = selected.lineNumber || selected.routeId || ''
+    if (!line) return
+    let cancelled = false
+    ;(async () => {
+      const shapes = await getRouteShapesForLine(String(line))
+      if (cancelled || !shapes.length) return
+      const feats = shapes.map((s:any) => ({ type:'Feature', geometry:{ type:'LineString', coordinates:s.coords }, properties:{ name:s.name||'' } }))
+      const src = map.getSource('route-shapes') as GeoJSONSource | undefined
+      src?.setData({ type:'FeatureCollection', features: feats } as any)
+      const b = new maplibregl.LngLatBounds()
+      shapes.forEach((s:any) => (s.coords||[]).forEach((c:any) => b.extend(c)))
+      if (!b.isEmpty()) map.fitBounds(b, { padding: 60, maxZoom: 14, duration: 700 })
+    })()
+    return () => { cancelled = true }
+  }, [selected?.id])
 
   useEffect(() => {
     const map = mapRef.current; if (!map) return
@@ -312,9 +340,16 @@ export default function App() {
 
   useEffect(() => { load(); const t=setInterval(load, 15000); return ()=>clearInterval(t) }, [])
   function fitVehicles() { const map=mapRef.current; const f=getFiltered(); if(!map||!f.length) return; const b=new maplibregl.LngLatBounds(); f.forEach(v=>b.extend([v.longitude,v.latitude])); if(!b.isEmpty()) map.fitBounds(b,{padding:40,maxZoom:13,duration:400}) }
+  function locateMe() {
+    const map = mapRef.current; if (!map) return
+    if (!navigator.geolocation) { setStatus('Geolocatie niet beschikbaar'); return }
+    navigator.geolocation.getCurrentPosition((pos) => {
+      map.flyTo({ center: [pos.coords.longitude, pos.coords.latitude], zoom: 14, duration: 900 })
+    }, () => setStatus('Locatie geweigerd'), { enableHighAccuracy: true, timeout: 8000 })
+  }
 
   const filtered = getFiltered()
-  const appVersion = '1.0.2'
+  const appVersion = '1.0.25'
   return <div className="app">
     <div ref={divRef} className="map" />
     <div style={{position:'absolute',right:10,bottom:10,background:'rgba(11,31,51,.72)',color:'#9fb3c8',fontSize:11,padding:'3px 8px',borderRadius:8,zIndex:5}}>v{appVersion}</div>
@@ -330,6 +365,7 @@ export default function App() {
         </div>
         <div className="row">
           <button className={sat?'active':''} onClick={()=>setSat(s=>!s)}>Sat</button>
+          <button onClick={locateMe}>📍 Locatie</button>
           <button onClick={fitVehicles}>Fit</button>
           <button className={autoFit?'active':''} onClick={()=>{setAutoFit(a=>!a); didFit.current=false}}>Auto-fit</button>
         </div>
@@ -346,6 +382,10 @@ export default function App() {
         {selected && <div className="item" style={{marginTop:8}}>
           <div><span className="badge">{selected.lineNumber||'?'}</span>{selected.operator}</div>
           <div className="muted">{selected.destination?`→ ${selected.destination}`:''} {selected.nextStop?`• halte: ${selected.nextStop}`:''} {selected.bearing!=null?`• ${Math.round(selected.bearing)}°`:''}</div>
+          <div className="row" style={{marginTop:6}}>
+            <button className={followId===selected.id?'active':''} onClick={()=>setFollowId(f=>f===selected.id?null:selected.id)}>{followId===selected.id?'Stop volgen':'Volg live'}</button>
+            <button onClick={()=>{setSelected(null); setFollowId(null)}}>Sluit</button>
+          </div>
         </div>}
         {selectedStop && <div className="item" style={{marginTop:8}}>
           <div><strong>🚏 {selectedStop.name}</strong> <span className="muted">{selectedStop.place||''}</span></div>
@@ -356,7 +396,7 @@ export default function App() {
       </>}
       {panelSize>=3 && <>
         <div className="list" style={{marginTop:8}}>
-          {filtered.slice(0,40).map(v => <div key={v.id} className="item" onClick={()=>setSelected(v)} style={{cursor:'pointer',background:selected?.id===v.id?'rgba(29,233,182,.12)':'transparent'}}>
+          {filtered.slice(0,40).map(v => <div key={v.id} className="item" onClick={()=>{ setSelected(v); setFollowId(v.id) }} style={{cursor:'pointer',background:selected?.id===v.id?'rgba(29,233,182,.12)':'transparent'}}>
             <span className="badge">{v.lineNumber||'?'}</span>{v.operator} <span className="muted">{v.positionType||''} {v.bearing!=null?`${Math.round(v.bearing)}°`:''}</span>
           </div>)}
         </div>
