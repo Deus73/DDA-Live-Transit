@@ -196,7 +196,9 @@ class LiveMapViewModel @Inject constructor(
                     val routeIds = when {
                         filter != null -> {
                             val q = filter.lowercase()
-                            allRoutes.filter { r -> r.shortName?.lowercase() == q || r.shortName?.lowercase()?.contains(q) == true || r.longName?.lowercase()?.contains(q) == true }.map { it.routeId }
+                            var ids = allRoutes.filter { r -> r.shortName?.lowercase() == q || r.shortName?.lowercase()?.contains(q) == true || r.longName?.lowercase()?.contains(q) == true }.map { it.routeId }
+                            if (ids.isEmpty()) ids = staticDao.routeIdsByHeadsign(filter.trim())
+                            ids
                         }
                         vehicleHints.isNotEmpty() -> {
                             val hintSet = vehicleHints.toSet()
@@ -519,7 +521,9 @@ class LiveMapViewModel @Inject constructor(
             ?: pool.firstOrNull { norm(it.lineNumber).contains(needle) }
             ?: pool.firstOrNull { norm(it.routeId) == needle }
         if (vehicle != null) {
-            _uiState.value = _uiState.value.copy(selectedVehicleId = vehicle.id, selectedStop = null, stopDepartures = emptyList(), stopRouteShapes = emptyList(), followSelected = true, lineFilter = vehicle.lineNumber ?: routeShortName)
+            _uiState.value = _uiState.value.copy(selectedVehicleId = vehicle.id, selectedStop = null, stopDepartures = emptyList(), stopRouteShapes = emptyList(), followSelected = true, lineFilter = vehicle.lineNumber ?: routeShortName, error = null)
+        } else {
+            _uiState.value = _uiState.value.copy(error = "Geen live bus gevonden op lijn ${routeShortName?.trim()}. De route/haltes worden wel getoond als ze in de GTFS-data zitten.")
         }
     }
 

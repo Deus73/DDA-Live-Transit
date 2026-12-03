@@ -1,8 +1,8 @@
 {
-  "version": "1.0.40",
-  "versionCode": 41,
+  "version": "1.0.41",
+  "versionCode": 42,
   "app": "DDA Live Transit",
-  "apkUrl": "https://transit.dda.network/app/dda-live-transit-v1.0.40.apk",
-  "releaseNotes": "Fix: volg-live-bus kiest nu strikt de juiste lijn (geen andere lijn meer).",
-  "updatedAt": "2026-12-03T11:30:00Z"
+  "apkUrl": "https://transit.dda.network/app/dda-live-transit-v1.0.41.apk",
+  "releaseNotes": "Fix: volg-live-bus geeft duidelijke feedback als lijn niet live rijdt; lijnfilter zoekt ook op plaatsnaam/headsign.",
+  "updatedAt": "2026-12-03T11:45:00Z"
 }
