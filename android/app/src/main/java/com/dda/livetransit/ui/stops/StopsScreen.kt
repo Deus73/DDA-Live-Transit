@@ -40,8 +40,11 @@ fun StopsScreen(
             onValueChange = viewModel::setQuery,
             label = { Text(stringResource(R.string.search_stop)) },
             singleLine = true,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
+            trailingIcon = { if (state.query.isNotBlank()) androidx.compose.material3.TextButton(onClick = { viewModel.setQuery("") }) { Text("Wis") } }
         )
+        if (state.loading) Text(stringResource(R.string.loading), style = MaterialTheme.typography.bodySmall)
+        if (!state.loading) Text("${state.stops.size} haltes", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         state.selectedStop?.let { stop ->
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -61,7 +64,10 @@ fun StopsScreen(
                 }
             }
         }
-        state.message?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+        state.message?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
+        if (state.stops.isEmpty() && !state.loading && state.message == null) {
+            Text(if (state.query.isBlank()) "Geen haltes geladen. Sync GTFS in Instellingen." else "Geen haltes gevonden voor \"${state.query}\".", style = MaterialTheme.typography.bodySmall)
+        }
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(state.stops, key = { "${it.source}:${it.stopId}" }) { stop ->
                 val favKey = "stop:${stop.source}:${stop.stopId}:${stop.name ?: ""}"

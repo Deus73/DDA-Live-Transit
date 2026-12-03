@@ -213,9 +213,10 @@ fun ProfileScreen(modifier: Modifier = Modifier) {
                 Field("Woonplaats", woonplaats) { v -> woonplaats = v; writeMeta(dir, "woonplaats", v) }
                 Field("Bloedgroep", bloedgroep) { v -> bloedgroep = v; writeMeta(dir, "bloedgroep", v) }
                 Field("Medicatie", medicatie) { v -> medicatie = v; writeMeta(dir, "medicatie", v) }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    IconButton(onClick = { editingInfo = !editingInfo }) {
-                        Icon(Icons.Default.Edit, contentDescription = if (editingInfo) "Klaar" else "Bewerken", tint = MaterialTheme.colorScheme.primary)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { editingInfo = !editingInfo }) {
+                        Icon(Icons.Default.Edit, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Text(if (editingInfo) " Klaar" else " Bewerken", color = MaterialTheme.colorScheme.primary)
                     }
                 }
                 Field("Contactinfo", contactinfo, singleLine = false, minLines = 2) { v -> contactinfo = v; writeMeta(dir, "contactinfo", v) }
@@ -223,7 +224,10 @@ fun ProfileScreen(modifier: Modifier = Modifier) {
         }
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.profile_id_front) + " / " + stringResource(R.string.profile_id_back), style = MaterialTheme.typography.titleSmall)
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.profile_id_front) + " / " + stringResource(R.string.profile_id_back), style = MaterialTheme.typography.titleSmall)
+                Text("Tik op een kaart om te vergroten en te draaien", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             Box {
                 IconButton(onClick = { editIdMenu = true }) { Icon(Icons.Default.Edit, "Edit ID") }
                 DropdownMenu(expanded = editIdMenu, onDismissRequest = { editIdMenu = false }) {

@@ -17,11 +17,12 @@ android {
         applicationId = "com.dda.livetransit"
         minSdk = 26
         targetSdk = 35
-        versionCode = 27
-        versionName = "1.0.26"
+        versionCode = 40
+        versionName = "1.0.39"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
+
 
         buildConfigField("String", "OVAPI_VEHICLE_POSITIONS_URL", "\"https://gtfs.ovapi.nl/nl/vehiclePositions.pb\"")
         buildConfigField("String", "OVAPI_TRIP_UPDATES_URL", "\"https://gtfs.ovapi.nl/nl/tripUpdates.pb\"")

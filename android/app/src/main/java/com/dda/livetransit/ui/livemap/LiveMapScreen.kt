@@ -40,6 +40,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.res.painterResource
@@ -250,13 +252,18 @@ fun LiveMapScreen(
 
         Card(
             modifier = Modifier.align(Alignment.TopCenter).padding(top = 8.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f))
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f))
         ) {
             val fmtDate = java.time.format.DateTimeFormatter.ofPattern("EEE d MMM yyyy", java.util.Locale.getDefault())
             val fmtTime = java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss")
-            Column(Modifier.padding(horizontal = 12.dp, vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(nowClock.format(fmtTime), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-                Text(nowClock.format(fmtDate), style = MaterialTheme.typography.labelSmall)
+            Column(Modifier.padding(horizontal = 14.dp, vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(nowClock.format(fmtTime), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                    androidx.compose.material3.Surface(color = androidx.compose.ui.graphics.Color(0xFF1B5E20), shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp)) {
+                        Text("LIVE", modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp), style = MaterialTheme.typography.labelSmall, color = androidx.compose.ui.graphics.Color.White)
+                    }
+                }
+                Text(nowClock.format(fmtDate), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
 
@@ -301,6 +308,13 @@ fun LiveMapScreen(
                             else -> "📍 ${"%.1f".format(dist / 1000.0)} km"
                         }
                         Text("${state.vehicles.size} 🚍 • $proximity", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, maxLines = 1)
+                        if (state.vehicles.isNotEmpty()) {
+                            androidx.compose.material3.Button(onClick = { viewModel.followBusForRoute(state.lineFilter) }, modifier = Modifier.fillMaxWidth()) {
+                                Text("🚌 Volg live bus op lijn ${state.lineFilter}")
+                            }
+                        } else {
+                            Text("Geen bus nu actief op deze lijn. Volgende rit zie je onderaan.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                 }
             }
@@ -529,7 +543,10 @@ fun LiveMapScreen(
                 onCalculate = { dest, time -> viewModel.planTrip(dest, time) },
                 onClose = { planOpen = false },
                 result = state.tripPlanResult,
-                loading = state.tripPlanLoading
+                loading = state.tripPlanLoading,
+                destName = state.tripPlanDestName,
+                destLat = state.tripPlanDestLat,
+                destLon = state.tripPlanDestLon
             )
         }
 
@@ -550,21 +567,47 @@ fun LiveMapScreen(
 }
 
 @Composable
-private fun TripPlannerBar(modifier: Modifier = Modifier, onCalculate: (String, String) -> Unit, onClose: () -> Unit = {}, result: String?, loading: Boolean) {
+private fun TripPlannerBar(
+    modifier: Modifier = Modifier,
+    onCalculate: (String, String) -> Unit,
+    onClose: () -> Unit = {},
+    result: String?,
+    loading: Boolean,
+    destName: String? = null,
+    destLat: Double? = null,
+    destLon: Double? = null,
+) {
     var dest by remember { mutableStateOf("") }
     var time by remember { mutableStateOf(java.time.LocalTime.now().plusMinutes(5).format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))) }
-    Card(modifier = modifier, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f))) {
-        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
+    val context = LocalContext.current
+    Card(modifier = modifier, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f))) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Rit plannen", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+                Text("Rit plannen", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
                 AssistChip(onClick = onClose, label = { Text("Sluit") })
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(value = dest, onValueChange = { dest = it }, label = { Text("Bestemming") }, singleLine = true, modifier = Modifier.weight(1f))
-                OutlinedTextField(value = time, onValueChange = { time = it }, label = { Text("Tijd") }, singleLine = true, modifier = Modifier.width(88.dp))
-                Button(onClick = { onCalculate(dest, time) }, enabled = !loading) { Text(if (loading) "…" else "Ga") }
+            OutlinedTextField(value = dest, onValueChange = { dest = it }, label = { Text("Bestemming (adres, plaats of halte)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(value = time, onValueChange = { time = it }, label = { Text("Vertrek") }, singleLine = true, modifier = Modifier.width(96.dp))
+                Button(onClick = { onCalculate(dest, time) }, enabled = !loading, modifier = Modifier.weight(1f)) { Text(if (loading) "Bezig…" else "Bereken route") }
             }
-            if (!result.isNullOrBlank()) Text(result, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+            if (!result.isNullOrBlank()) {
+                Text(result, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+            }
+            if (destLat != null && destLon != null) {
+                val encodedName = java.net.URLEncoder.encode(destName ?: dest, "UTF-8")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    androidx.compose.material3.OutlinedButton(onClick = {
+                        val uri = Uri.parse("https://www.google.com/maps/dir/?api=1&destination=$destLat,$destLon&travelmode=transit")
+                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, uri)) }
+                    }, modifier = Modifier.weight(1f)) { Text("Google Maps OV") }
+                    androidx.compose.material3.OutlinedButton(onClick = {
+                        val uri = Uri.parse("https://9292.nl/?naar=$encodedName")
+                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, uri)) }
+                    }, modifier = Modifier.weight(1f)) { Text("9292.nl") }
+                }
+            }
         }
     }
 }
@@ -1012,9 +1055,10 @@ private fun applyLineSelectionStyle(style: Style, lineSelected: Boolean) {
     stopsLayer?.minZoom = 0f
     style.getLayerAs<SymbolLayer>("stops-layer")?.setProperties(
         PropertyFactory.iconSize(Expression.interpolate(Expression.linear(), Expression.zoom(),
-            Expression.stop(7, if (lineSelected) 0.34f else 0.28f),
-            Expression.stop(10, if (lineSelected) 0.52f else 0.45f),
-            Expression.stop(14, if (lineSelected) 0.72f else 0.65f))),
+            Expression.stop(5, if (lineSelected) 0.26f else 0.22f),
+            Expression.stop(8, if (lineSelected) 0.46f else 0.40f),
+            Expression.stop(11, if (lineSelected) 0.62f else 0.55f),
+            Expression.stop(14, if (lineSelected) 0.78f else 0.72f))),
         PropertyFactory.iconOpacity(if (lineSelected) 1f else 0.95f),
     )
     style.getLayerAs<CircleLayer>("vehicles-cluster-layer")?.setProperties(
@@ -1216,7 +1260,7 @@ private fun applyStyle(map: MapLibreMap, context: android.content.Context, mapMo
         style.addLayer(SymbolLayer("stops-layer", "stops-source").withProperties(
             PropertyFactory.iconImage("stop-multi-flag"),
             PropertyFactory.iconSize(Expression.interpolate(Expression.linear(), Expression.zoom(),
-                Expression.stop(7, 0.28f), Expression.stop(10, 0.45f), Expression.stop(14, 0.65f))),
+                Expression.stop(5, 0.22f), Expression.stop(8, 0.40f), Expression.stop(11, 0.55f), Expression.stop(14, 0.72f))),
             PropertyFactory.iconAllowOverlap(true),
             PropertyFactory.iconIgnorePlacement(true),
             PropertyFactory.iconAnchor("bottom"),

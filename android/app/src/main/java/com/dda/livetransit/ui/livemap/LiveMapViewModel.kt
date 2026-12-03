@@ -98,6 +98,9 @@ data class LiveMapUiState(
     val vehicleTrails: List<List<Pair<Double, Double>>> = emptyList(),
     val tripPlanResult: String? = null,
     val tripPlanLoading: Boolean = false,
+    val tripPlanDestName: String? = null,
+    val tripPlanDestLat: Double? = null,
+    val tripPlanDestLon: Double? = null,
     val beepSoundIndex: Int = 0,
     val beepVolume: Int = 80,
     val allVehicles: List<TransitVehicle> = emptyList(),
@@ -604,8 +607,9 @@ class LiveMapViewModel @Inject constructor(
 
     private suspend fun loadDeparturesForStop(stop: StaticStop, base: String): List<StopDeparture> {
         val deps = withContext(Dispatchers.IO) {
+            val ids = stop.stopIds.ifEmpty { listOf(stop.stopId) }
             val nowTime = java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss"))
-            val rows = staticDao.departuresForStop(stop.stopId, nowTime, 40).toMutableList()
+            val rows = ids.flatMap { sid -> staticDao.departuresForStop(sid, nowTime, 40) }.toMutableList()
             val today = java.time.LocalDate.now()
             val tomorrow = today.plusDays(1)
             val ymd = today.format(java.time.format.DateTimeFormatter.BASIC_ISO_DATE)
@@ -613,7 +617,7 @@ class LiveMapViewModel @Inject constructor(
             val ymdTomorrow = tomorrow.format(java.time.format.DateTimeFormatter.BASIC_ISO_DATE)
             val dowTomorrow = tomorrow.dayOfWeek.value
             if (nowTime >= "18:00:00") {
-                rows += staticDao.departuresForStop(stop.stopId, "00:00:00", 40).filter { (it.departureTime ?: "99") < "06:00:00" }
+                rows += ids.flatMap { sid -> staticDao.departuresForStop(sid, "00:00:00", 40).filter { (it.departureTime ?: "99") < "06:00:00" } }
             }
             val serviceIds = rows.mapNotNull { it.serviceId }.distinct()
             val cal = if (serviceIds.isNotEmpty()) staticDao.calendarForServices(serviceIds).groupBy { it.serviceId } else emptyMap()
@@ -639,7 +643,7 @@ class LiveMapViewModel @Inject constructor(
                 StopDeparture(com.dda.livetransit.core.transit.filter.ServiceDayHelper.displayTime(dep), r.headsign, r.routeShortName, r.routeLongName)
             }
             val lastTwoTimes = runCatching {
-                staticDao.departuresForStop(stop.stopId, "00:00:00", 500)
+                ids.flatMap { sid -> staticDao.departuresForStop(sid, "00:00:00", 500) }
                     .mapNotNull { it.departureTime?.take(5) }.distinct().sorted().takeLast(2).toSet()
             }.getOrDefault(emptySet())
             val marked = mapped.map { d -> if (d.departureTime.take(5) in lastTwoTimes) d.copy(isLastOfDay = true) else d }
@@ -657,11 +661,11 @@ class LiveMapViewModel @Inject constructor(
     fun planTrip(destination: String, departureTime: String) {
         val dest = destination.trim()
         if (dest.isBlank()) {
-            _uiState.value = _uiState.value.copy(tripPlanResult = "Vul een bestemming in.")
+            _uiState.value = _uiState.value.copy(tripPlanResult = "Vul een bestemming in.", tripPlanDestName = null, tripPlanDestLat = null, tripPlanDestLon = null)
             return
         }
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(tripPlanLoading = true, tripPlanResult = null)
+            _uiState.value = _uiState.value.copy(tripPlanLoading = true, tripPlanResult = null, tripPlanDestName = null, tripPlanDestLat = null, tripPlanDestLon = null)
             val result = withContext(Dispatchers.IO) {
                 runCatching {
                     val ctx = getApplication<Application>()
@@ -681,24 +685,31 @@ class LiveMapViewModel @Inject constructor(
                         return conn.inputStream.bufferedReader().readText()
                     }
                     val q = java.net.URLEncoder.encode(dest, "UTF-8")
-                    val geoJson = org.json.JSONArray(httpGet("https://nominatim.openstreetmap.org/search?format=json&limit=1&q=$q"))
-                    if (geoJson.length() == 0) return@runCatching "Bestemming niet gevonden."
+                    val geoJson = org.json.JSONArray(httpGet("https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=nl,be&q=$q"))
+                    if (geoJson.length() == 0) return@runCatching Triple("Bestemming niet gevonden. Probeer een adres, plaats of halte.", null as String?, null as Pair<Double,Double>?)
                     val g = geoJson.getJSONObject(0)
                     val toLat = g.getString("lat").toDouble()
                     val toLon = g.getString("lon").toDouble()
-                    val name = g.optString("display_name").split(",").take(2).joinToString(",").trim()
+                    val name = g.optString("display_name").split(",").take(3).joinToString(",").trim()
                     val routeJson = org.json.JSONObject(httpGet("https://router.project-osrm.org/route/v1/driving/$fromLon,$fromLat;$toLon,$toLat?overview=false"))
                     val routes = routeJson.optJSONArray("routes")
-                    if (routes == null || routes.length() == 0) return@runCatching "Geen route gevonden naar $name."
+                    if (routes == null || routes.length() == 0) return@runCatching Triple("Geen route gevonden naar $name.", name, (toLat to toLon))
                     val sec = routes.getJSONObject(0).optDouble("duration", 0.0)
                     val distKm = routes.getJSONObject(0).optDouble("distance", 0.0) / 1000.0
                     val mins = (sec / 60).toInt()
                     val dep = runCatching { java.time.LocalTime.parse(departureTime.trim()) }.getOrDefault(java.time.LocalTime.now())
                     val arr = dep.plusMinutes(mins.toLong())
-                    "→ $name\n${"%.1f".format(distKm)} km • ~${mins} min (weg)\nVertrek $dep → aankomst ~${arr.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))}"
-                }.getOrElse { "Kon rit niet berekenen: ${it.message?.take(60) ?: "fout"}" }
+                    val msg = "→ $name\n${"%.1f".format(distKm)} km • ~${mins} min (auto/indicatie)\nVertrek $dep → aankomst ~${arr.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))}\nGebruik OV-knoppen hieronder voor echt OV-reisadvies."
+                    Triple(msg, name, (toLat to toLon))
+                }.getOrElse { Triple("Kon rit niet berekenen: ${it.message?.take(70) ?: "fout"}", null as String?, null as Pair<Double,Double>?) }
             }
-            _uiState.value = _uiState.value.copy(tripPlanLoading = false, tripPlanResult = result)
+            _uiState.value = _uiState.value.copy(
+                tripPlanLoading = false,
+                tripPlanResult = result.first,
+                tripPlanDestName = result.second,
+                tripPlanDestLat = result.third?.first,
+                tripPlanDestLon = result.third?.second,
+            )
         }
     }
 

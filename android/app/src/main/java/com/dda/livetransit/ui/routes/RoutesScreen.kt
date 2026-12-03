@@ -36,20 +36,38 @@ fun RoutesScreen(modifier: Modifier = Modifier, viewModel: RoutesViewModel = hil
     LaunchedEffect(activeLine) { viewModel.setActiveLine(activeLine) }
     Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(R.string.routes_title), style = MaterialTheme.typography.headlineMedium)
-        OutlinedTextField(value = query, onValueChange = viewModel::setQuery, label = { Text("Zoek lijn of bestemming") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        msg?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+        OutlinedTextField(
+            value = query, onValueChange = viewModel::setQuery,
+            label = { Text("Zoek lijn, bestemming of ID") },
+            singleLine = true, modifier = Modifier.fillMaxWidth(),
+            trailingIcon = { if (query.isNotBlank()) androidx.compose.material3.TextButton(onClick = { viewModel.setQuery("") }) { Text("Wis") } }
+        )
+        msg?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
+        if (routes.isNotEmpty()) Text("${routes.size} lijnen", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (routes.isEmpty() && msg == null) {
+            Text(if (query.isBlank()) "Geen lijnen geladen. Sync GTFS in Instellingen." else "Geen lijnen gevonden voor \"$query\".", style = MaterialTheme.typography.bodySmall)
+        }
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(routes, key={ "${it.source}:${it.routeId}" }) { r ->
                 val favKey = "route:${r.source}:${r.routeId}:${r.shortName ?: ""}"
                 val isFav = favKey in favorites
                 val isActive = activeLine != null && (r.shortName ?: "").equals(activeLine, ignoreCase = true)
-                Card(onClick = { r.shortName?.let(onRouteSelected) }, modifier = Modifier.fillMaxWidth()) { Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Card(
+                    onClick = { r.shortName?.let(onRouteSelected) },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = androidx.compose.material3.CardDefaults.cardColors(
+                        containerColor = if (isActive) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.22f)
+                    )
+                ) { Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Column(Modifier.weight(1f)) {
-                        Text((if (isActive) "• " else "") + stringResource(R.string.route_line_title, r.shortName ?: "?", r.longName ?: ""), style = MaterialTheme.typography.titleSmall)
-                        Text(stringResource(R.string.route_id_label, r.routeId), style = MaterialTheme.typography.bodySmall)
+                        Text(
+                            (if (isActive) "▶ " else "") + stringResource(R.string.route_line_title, r.shortName ?: "?", r.longName ?: ""),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                        )
                         Text(stringResource(R.string.route_agency_source, r.agencyId ?: "n/b", r.source), style = MaterialTheme.typography.bodySmall)
                     }
-                    IconButton(onClick = { viewModel.toggleFavorite(r) }) { Icon(if (isFav) Icons.Filled.Star else Icons.Outlined.StarBorder, contentDescription = "Favoriet") }
+                    IconButton(onClick = { viewModel.toggleFavorite(r) }) { Icon(if (isFav) Icons.Filled.Star else Icons.Outlined.StarBorder, contentDescription = "Favoriet", tint = if (isFav) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant) }
                 } }
             }
         }

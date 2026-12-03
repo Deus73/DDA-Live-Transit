@@ -50,7 +50,7 @@ fun TicketsScreen(modifier: Modifier = Modifier) {
 
     Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("Tickets & Passen", style = MaterialTheme.typography.headlineMedium)
-        Text("Importeer tickets/passen voor weergave. Voor inchecken/betalen gebruik je je wallet (Google Wallet/Apple Pay/Revolut/OV-chipkaart): houd je telefoon tegen de lezer. De app opent alleen de wallet.", style = MaterialTheme.typography.bodySmall)
+        Text("Bewaar tickets/passen voor snelle weergave. Inchecken/betalen doe je via je wallet-app; DDA opent alleen de wallet.", style = MaterialTheme.typography.bodySmall)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = { importLauncher.launch(arrayOf("application/pdf", "image/*", "application/vnd.apple.pkpass", "*/*")) }) { Text("Importeer ticket") }
             TextButton(onClick = {
@@ -64,8 +64,14 @@ fun TicketsScreen(modifier: Modifier = Modifier) {
                 else runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wallet.google/"))) }
             }) { Text("Open wallet") }
         }
+        Text("${tickets.size} ticket(s)", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (tickets.isEmpty()) {
-            Text("Nog geen tickets geïmporteerd.", style = MaterialTheme.typography.bodyMedium)
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f))) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Nog geen tickets geïmporteerd", style = MaterialTheme.typography.titleSmall)
+                    Text("Importeer een PDF, afbeelding of pkpass om het hier snel terug te vinden.", style = MaterialTheme.typography.bodySmall)
+                }
+            }
         } else {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(tickets, key = { it.absolutePath }) { f ->
