@@ -1,8 +1,8 @@
 {
-  "version": "1.0.25",
-  "versionCode": 26,
+  "version": "1.0.40",
+  "versionCode": 41,
   "app": "DDA Live Transit",
-  "apkUrl": "https://transit.dda.network/app/dda-live-transit-v1.0.25.apk",
-  "releaseNotes": "Fix: halte-vlaggetjes altijd zichtbaar; stops laden per kaartgebied en webapp toont ook bushaltes bij lage zoom.",
-  "updatedAt": "2026-12-03T08:40:00Z"
+  "apkUrl": "https://transit.dda.network/app/dda-live-transit-v1.0.40.apk",
+  "releaseNotes": "Fix: volg-live-bus kiest nu strikt de juiste lijn (geen andere lijn meer).",
+  "updatedAt": "2026-12-03T11:30:00Z"
 }

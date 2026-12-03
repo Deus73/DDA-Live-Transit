@@ -513,9 +513,11 @@ class LiveMapViewModel @Inject constructor(
     fun followBusForRoute(routeShortName: String?) {
         val needle = routeShortName?.trim()?.lowercase()?.takeIf { it.isNotBlank() } ?: return
         val pool = (_uiState.value.vehicles + _uiState.value.allVehicles).distinctBy { it.id }
-        val vehicle = pool.firstOrNull { v ->
-            (v.lineNumber ?: "").lowercase() == needle || (v.routeId ?: "").lowercase().contains(needle)
-        } ?: pool.firstOrNull { v -> (v.lineNumber ?: "").lowercase().contains(needle) }
+        fun norm(s: String?) = s?.trim()?.lowercase().orEmpty()
+        val vehicle = pool.firstOrNull { norm(it.lineNumber) == needle }
+            ?: pool.firstOrNull { norm(it.lineNumber).startsWith(needle) || needle.startsWith(norm(it.lineNumber)) }
+            ?: pool.firstOrNull { norm(it.lineNumber).contains(needle) }
+            ?: pool.firstOrNull { norm(it.routeId) == needle }
         if (vehicle != null) {
             _uiState.value = _uiState.value.copy(selectedVehicleId = vehicle.id, selectedStop = null, stopDepartures = emptyList(), stopRouteShapes = emptyList(), followSelected = true, lineFilter = vehicle.lineNumber ?: routeShortName)
         }

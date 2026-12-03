@@ -409,7 +409,13 @@ export default function App() {
         </div>
         <div className="muted">{status}</div>
         {filter.trim() && filtered.length > 0 && (
-          <button className="active" style={{width:'100%',marginTop:6}} onClick={() => { const v = filtered[0]; if (v) { setSelected(v); setFollowId(v.id); } }}>
+          <button className="active" style={{width:'100%',marginTop:6}} onClick={() => {
+            const needle = filter.trim().toLowerCase();
+            const v = filtered.find(x => (x.lineNumber||'').toLowerCase() === needle)
+              || filtered.find(x => (x.lineNumber||'').toLowerCase().startsWith(needle))
+              || filtered[0];
+            if (v) { setSelected(v); setFollowId(v.id); }
+          }}>
             🚌 {t('followLine')} {filter.trim()}
           </button>
         )}
