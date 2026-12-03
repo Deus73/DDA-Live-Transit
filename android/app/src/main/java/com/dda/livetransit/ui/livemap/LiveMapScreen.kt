@@ -6,6 +6,13 @@ import android.view.Gravity
 import android.widget.TextView
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -323,13 +330,23 @@ fun LiveMapScreen(
         Column(modifier = Modifier.align(Alignment.TopEnd).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SmallFloatingActionButton(onClick = { viewModel.refresh() }) { Icon(Icons.Default.Refresh, "Refresh") }
             SmallFloatingActionButton(onClick = { localizeNonce++ }) { Icon(Icons.Default.MyLocation, "Mijn locatie") }
-            SmallFloatingActionButton(onClick = {
-                val lm = context.getSystemService(android.content.Context.LOCATION_SERVICE) as android.location.LocationManager
-                val fine = androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
-                val coarse = androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.ACCESS_COARSE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
-                val loc = if (fine || coarse) listOf(android.location.LocationManager.GPS_PROVIDER, android.location.LocationManager.NETWORK_PROVIDER, android.location.LocationManager.FUSED_PROVIDER).firstNotNullOfOrNull { p -> runCatching { lm.getLastKnownLocation(p) }.getOrNull() } else null
-                if (loc != null) viewModel.openNearbyStops(loc.latitude, loc.longitude)
-            }) { Text("🚏", style = MaterialTheme.typography.titleMedium) }
+            val nearbyBlink = rememberInfiniteTransition(label = "nearbyBlink")
+            val nearbyBorderAlpha by nearbyBlink.animateFloat(
+                initialValue = 0.25f,
+                targetValue = 1f,
+                animationSpec = infiniteRepeatable(animation = tween(700), repeatMode = RepeatMode.Reverse),
+                label = "nearbyBorderAlpha"
+            )
+            SmallFloatingActionButton(
+                onClick = {
+                    val lm = context.getSystemService(android.content.Context.LOCATION_SERVICE) as android.location.LocationManager
+                    val fine = androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                    val coarse = androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.ACCESS_COARSE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                    val loc = if (fine || coarse) listOf(android.location.LocationManager.GPS_PROVIDER, android.location.LocationManager.NETWORK_PROVIDER, android.location.LocationManager.FUSED_PROVIDER).firstNotNullOfOrNull { p -> runCatching { lm.getLastKnownLocation(p) }.getOrNull() } else null
+                    if (loc != null) viewModel.openNearbyStops(loc.latitude, loc.longitude)
+                },
+                modifier = Modifier.border(3.dp, androidx.compose.ui.graphics.Color(0xFF00E676).copy(alpha = nearbyBorderAlpha), CircleShape)
+            ) { Text("🚏", style = MaterialTheme.typography.titleMedium) }
             SmallFloatingActionButton(onClick = {
                 val intents = listOf(
                     context.packageManager.getLaunchIntentForPackage("com.google.android.apps.walletnfcrel"),
