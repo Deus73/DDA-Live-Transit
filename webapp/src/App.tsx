@@ -288,7 +288,19 @@ export default function App() {
     }
   }
 
-  function getFiltered() { return filter.trim() ? vehicles.filter(v => (v.lineNumber||'').toLowerCase().includes(filter.toLowerCase()) || (v.routeId||'').toLowerCase().includes(filter.toLowerCase()) || (v.operator||'').toLowerCase().includes(filter.toLowerCase())) : vehicles }
+  function getFiltered() {
+    const q = filter.trim().toLowerCase()
+    if (!q) return vehicles
+    const looksLikeLine = q.length <= 6 && /\d/.test(q)
+    return vehicles.filter(v => {
+      const ln = (v.lineNumber||'').toLowerCase().trim()
+      const rid = (v.routeId||'').toLowerCase().trim()
+      const op = (v.operator||'').toLowerCase()
+      const dest = '' // destination not in webapp Vehicle type; match line/operator
+      if (looksLikeLine) return ln === q || ln.startsWith(q) || q.startsWith(ln) || rid === q
+      return ln.includes(q) || rid.includes(q) || op.includes(q) || dest.includes(q)
+    })
+  }
 
   async function load() {
     try {
@@ -370,8 +382,35 @@ export default function App() {
     }, () => setStatus(t('locDenied')), { enableHighAccuracy: true, timeout: 8000 })
   }
 
+  function playCheckinBeep() {
+    try {
+      const Ctx = (window.AudioContext || (window as any).webkitAudioContext)
+      if (!Ctx) return
+      const ctx = new Ctx()
+      const master = ctx.createGain()
+      master.gain.value = 1.0
+      master.connect(ctx.destination)
+      const beep = (freq: number, start: number, dur: number) => {
+        const osc = ctx.createOscillator()
+        const g = ctx.createGain()
+        osc.type = 'sine'
+        osc.frequency.value = freq
+        g.gain.setValueAtTime(0.0001, ctx.currentTime + start)
+        g.gain.exponentialRampToValueAtTime(1.0, ctx.currentTime + start + 0.01)
+        g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + start + dur)
+        osc.connect(g); g.connect(master)
+        osc.start(ctx.currentTime + start)
+        osc.stop(ctx.currentTime + start + dur + 0.02)
+      }
+      // Check-in: two tones
+      beep(880, 0, 0.12)
+      beep(1320, 0.16, 0.18)
+      setTimeout(() => { ctx.close().catch(()=>{}) }, 600)
+    } catch {}
+  }
+
   const filtered = getFiltered()
-  const appVersion = '1.0.27'
+  const appVersion = '1.0.43'
   const fmtDate = new Intl.DateTimeFormat(lang, { weekday:'short', day:'numeric', month:'short', year:'numeric' }).format(clock)
   const fmtTime = clock.toLocaleTimeString(lang, { hour:'2-digit', minute:'2-digit', second:'2-digit' })
   return <div className="app">
@@ -380,7 +419,12 @@ export default function App() {
       <div className="clockTime">{fmtTime} <span className="liveBadge">LIVE</span></div>
       <div className="clockDate">{fmtDate}</div>
     </div>
-    <div style={{position:'absolute',right:10,bottom:10,background:'rgba(11,31,51,.72)',color:'#9fb3c8',fontSize:11,padding:'3px 8px',borderRadius:8,zIndex:5}}>v{appVersion}</div>
+    <div style={{position:'absolute',right:10,top:110,display:'flex',flexDirection:'column',gap:8,zIndex:6}}>
+      <button onClick={locateMe} title="Locatie" style={{width:40,height:40,borderRadius:10,border:'1px solid rgba(255,255,255,.2)',background:'rgba(11,31,51,.88)',color:'#fff',cursor:'pointer',fontSize:18}}>📍</button>
+      <button onClick={loadNearby} title="Dichtstbijzijnde halte" className="blinkGreen" style={{width:40,height:40,borderRadius:10,border:'2px solid #00E676',background:'rgba(11,31,51,.88)',color:'#fff',cursor:'pointer',fontSize:18}}>🚏</button>
+    </div>
+    <button onClick={playCheckinBeep} title="Check-in geluid" style={{position:'absolute',right:10,bottom:12,width:46,height:46,borderRadius:12,border:'1px solid rgba(255,255,255,.2)',background:'rgba(11,31,51,.9)',color:'#fff',cursor:'pointer',fontSize:22,zIndex:6}}>🔊</button>
+    <div style={{position:'absolute',left:10,bottom:12,background:'rgba(11,31,51,.72)',color:'#9fb3c8',fontSize:11,padding:'3px 8px',borderRadius:8,zIndex:5}}>v{appVersion}</div>
     <div className={`panel ${panelSize===0?'mini':panelSize===1?'small':''}`}>
       <div style={{display:'flex',gap:6,alignItems:'center'}}>
         <img src="/icons/dda_logo.png" alt="DDA" style={{width:28,height:28,borderRadius:6}} />

@@ -340,7 +340,15 @@ class LiveMapViewModel @Inject constructor(
                         currentFilter.isNullOrBlank() -> inRegion
                         else -> inRegion.filter { v ->
                             val f = currentFilter.lowercase()
-                            v.lineNumber?.lowercase() == f || v.routeId?.lowercase()?.contains(f) == true || v.destination?.lowercase()?.contains(f) == true
+                            val ln = v.lineNumber?.lowercase()?.trim().orEmpty()
+                            val rid = v.routeId?.lowercase()?.trim().orEmpty()
+                            val dest = v.destination?.lowercase().orEmpty()
+                            val looksLikeLine = f.length <= 6 && f.any { it.isDigit() }
+                            if (looksLikeLine) {
+                                ln == f || ln.startsWith(f) || f.startsWith(ln) || rid == f
+                            } else {
+                                ln.contains(f) || dest.contains(f) || rid.contains(f)
+                            }
                         }
                     }
                     var alarmId = currentAlarmId
