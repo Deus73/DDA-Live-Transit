@@ -42,7 +42,26 @@ export default function App() {
   const [showTrails, setShowTrails] = useState(false)
   const [selectedStop, setSelectedStop] = useState<any|null>(null)
   const [stopDepartures, setStopDepartures] = useState<any[]>([])
+  const [nearbyResults, setNearbyResults] = useState<any[]>([])
+  const [busAlarm, setBusAlarm] = useState<{line:string,dest:string,time:string,stop:string} | null>(null)
+  const [alarmRinging, setAlarmRinging] = useState(false)
   const [lang, setLang] = useState<Lang>(() => (localStorage.getItem('dda-lang') as Lang) || 'nl')
+  const BEEP_DEFS = [
+    { name: 'OV', tones: [[880,0,0.15],[1046,0.18,0.12]] },
+    { name: 'Kort', tones: [[880,0,0.12]] },
+    { name: 'Dubbel', tones: [[880,0,0.09],[880,0.13,0.09]] },
+    { name: 'Check-in', tones: [[880,0,0.12],[1320,0.16,0.18]] },
+    { name: 'Zacht', tones: [[660,0,0.18]] },
+    { name: 'Tripel', tones: [[880,0,0.07],[880,0.11,0.07],[880,0.22,0.07]] },
+    { name: 'Hoog', tones: [[1400,0,0.14]] },
+    { name: 'Laag-Hoog', tones: [[660,0,0.12],[1100,0.16,0.14]] },
+    { name: 'Gate', tones: [[988,0,0.20]] },
+    { name: 'DDA', tones: [[880,0,0.10],[1046,0.14,0.08],[1320,0.26,0.14]] },
+  ] as const
+  const [beepIndex, setBeepIndex] = useState<number>(() => {
+    const n = Number(localStorage.getItem('dda-beep-index') || '3')
+    return Number.isFinite(n) ? Math.max(0, Math.min(9, n)) : 3
+  })
   const [clock, setClock] = useState(new Date())
   const didFit = useRef(false)
   const routeShapesRef = useRef<any | null>(null)
@@ -342,7 +361,7 @@ export default function App() {
         const lat = pos.coords.latitude, lon = pos.coords.longitude
         const r = await fetch(`${API}/api/v1/drgl/nearby?lat=${lat}&lon=${lon}`)
         const j = await r.json()
-        const stops = (j.stops || []).slice(0, 5)
+        const stops = (j.stops || []).slice(0, 4)
         if (stops.length === 0) { setStatus(t('noNearby')); return }
         const map = mapRef.current
         if (map) {
@@ -352,14 +371,19 @@ export default function App() {
           const ns = map.getSource('nearby-stops') as GeoJSONSource | undefined
           ns?.setData({ type:'FeatureCollection', features: feats } as any)
         }
-        const top = stops[0]
-        setSelectedStop(top)
-        const depR = await fetch(`${API}/api/v1/drgl/stop/${encodeURIComponent(top.stopId)}`)
-        const depJ = await depR.json()
-        setStopDepartures((depJ.departures || []).slice(0, 8))
-        if (map && top.lat && top.lon) {
+        const results = await Promise.all(stops.map(async (s:any) => {
           try {
-            const rr = await fetch(`https://router.project-osrm.org/route/v1/foot/${lon},${lat};${top.lon},${top.lat}?overview=full&geometries=geojson`)
+            const depR = await fetch(`${API}/api/v1/drgl/stop/${encodeURIComponent(s.stopId)}`)
+            const depJ = await depR.json()
+            return { stop: s, deps: (depJ.departures || []).slice(0, 5) }
+          } catch { return { stop: s, deps: [] } }
+        }))
+        setNearbyResults(results)
+        setSelectedStop(stops[0])
+        setStopDepartures(results[0]?.deps || [])
+        if (map && stops[0]?.lat && stops[0]?.lon) {
+          try {
+            const rr = await fetch(`https://router.project-osrm.org/route/v1/foot/${lon},${lat};${stops[0].lon},${stops[0].lat}?overview=full&geometries=geojson`)
             const rj = await rr.json()
             const coords = rj?.routes?.[0]?.geometry?.coordinates || []
             const wr = map.getSource('walk-route') as GeoJSONSource | undefined
@@ -367,12 +391,49 @@ export default function App() {
             if (coords.length>=2) { const b=new maplibregl.LngLatBounds(); coords.forEach((c:any)=>b.extend(c)); map.fitBounds(b,{padding:80,maxZoom:16,duration:500}) }
           } catch {}
         }
-        setStatus(`🚏 ${top.name} • ${top.place || ''}`)
+        setStatus(`🚏 ${stops.length} halte(s) dichtbij`)
       } catch (e:any) { setStatus(`${t('error')}: ${e?.message||e}`) }
     }, () => setStatus(t('locDenied')))
   }
 
   useEffect(() => { load(); const timer=setInterval(load, 15000); return ()=>clearInterval(timer) }, [lang])
+
+  function playLoudAlarm() {
+    try {
+      const Ctx = (window.AudioContext || (window as any).webkitAudioContext)
+      if (!Ctx) return
+      const ctx = new Ctx()
+      const master = ctx.createGain(); master.gain.value = 1.0; master.connect(ctx.destination)
+      const tone = (freq:number,start:number,dur:number) => {
+        const o=ctx.createOscillator(), g=ctx.createGain(); o.type='square'; o.frequency.value=freq;
+        g.gain.setValueAtTime(0.0001,ctx.currentTime+start); g.gain.exponentialRampToValueAtTime(1.0,ctx.currentTime+start+0.01);
+        g.gain.exponentialRampToValueAtTime(0.0001,ctx.currentTime+start+dur); o.connect(g); g.connect(master); o.start(ctx.currentTime+start); o.stop(ctx.currentTime+start+dur+0.02);
+      }
+      for (let k=0;k<6;k++){ const b=k*0.45; tone(880,b,0.12); tone(1320,b+0.15,0.18); }
+      setTimeout(()=>{ctx.close().catch(()=>{})}, 3500)
+    } catch {}
+  }
+
+  useEffect(() => {
+    const check = () => {
+      if (!busAlarm) return
+      const m = busAlarm.time.match(/(\d{1,2}):(\d{2})/)
+      if (!m) return
+      const now = new Date()
+      const dep = new Date(now)
+      dep.setHours(parseInt(m[1],10), parseInt(m[2],10), 0, 0)
+      const diffMin = (dep.getTime() - now.getTime()) / 60000
+      if (diffMin <= 2 && diffMin >= -1) {
+        setAlarmRinging(true)
+        playLoudAlarm()
+        try { navigator.vibrate?.([300,100,300,100,500]) } catch {}
+        setStatus(`⏰ ALARM: lijn ${busAlarm.line} → ${busAlarm.dest} om ${busAlarm.time}`)
+      }
+    }
+    check()
+    const t = setInterval(check, 15000)
+    return () => clearInterval(t)
+  }, [busAlarm])
   function fitVehicles() { const map=mapRef.current; const f=getFiltered(); if(!map||!f.length) return; const b=new maplibregl.LngLatBounds(); f.forEach(v=>b.extend([v.longitude,v.latitude])); if(!b.isEmpty()) map.fitBounds(b,{padding:40,maxZoom:13,duration:400}) }
   function locateMe() {
     const map = mapRef.current; if (!map) return
@@ -382,7 +443,7 @@ export default function App() {
     }, () => setStatus(t('locDenied')), { enableHighAccuracy: true, timeout: 8000 })
   }
 
-  function playCheckinBeep() {
+  function playSelectedBeep(idx = beepIndex) {
     try {
       const Ctx = (window.AudioContext || (window as any).webkitAudioContext)
       if (!Ctx) return
@@ -390,7 +451,7 @@ export default function App() {
       const master = ctx.createGain()
       master.gain.value = 1.0
       master.connect(ctx.destination)
-      const beep = (freq: number, start: number, dur: number) => {
+      const playTone = (freq: number, start: number, dur: number) => {
         const osc = ctx.createOscillator()
         const g = ctx.createGain()
         osc.type = 'sine'
@@ -402,15 +463,15 @@ export default function App() {
         osc.start(ctx.currentTime + start)
         osc.stop(ctx.currentTime + start + dur + 0.02)
       }
-      // Check-in: two tones
-      beep(880, 0, 0.12)
-      beep(1320, 0.16, 0.18)
-      setTimeout(() => { ctx.close().catch(()=>{}) }, 600)
+      const def = BEEP_DEFS[Math.max(0, Math.min(BEEP_DEFS.length - 1, idx))]
+      def.tones.forEach(([f,s,d]) => playTone(f as number, s as number, d as number))
+      const end = Math.max(...def.tones.map(t => (t[1] as number) + (t[2] as number))) + 0.3
+      setTimeout(() => { ctx.close().catch(()=>{}) }, Math.ceil(end * 1000))
     } catch {}
   }
 
   const filtered = getFiltered()
-  const appVersion = '1.0.43'
+  const appVersion = '1.0.45'
   const fmtDate = new Intl.DateTimeFormat(lang, { weekday:'short', day:'numeric', month:'short', year:'numeric' }).format(clock)
   const fmtTime = clock.toLocaleTimeString(lang, { hour:'2-digit', minute:'2-digit', second:'2-digit' })
   return <div className="app">
@@ -423,13 +484,12 @@ export default function App() {
       <button onClick={locateMe} title="Locatie" style={{width:40,height:40,borderRadius:10,border:'1px solid rgba(255,255,255,.2)',background:'rgba(11,31,51,.88)',color:'#fff',cursor:'pointer',fontSize:18}}>📍</button>
       <button onClick={loadNearby} title="Dichtstbijzijnde halte" className="blinkGreen" style={{width:40,height:40,borderRadius:10,border:'2px solid #00E676',background:'rgba(11,31,51,.88)',color:'#fff',cursor:'pointer',fontSize:18}}>🚏</button>
     </div>
-    <button onClick={playCheckinBeep} title="Check-in geluid" style={{position:'absolute',right:10,bottom:12,width:46,height:46,borderRadius:12,border:'1px solid rgba(255,255,255,.2)',background:'rgba(11,31,51,.9)',color:'#fff',cursor:'pointer',fontSize:22,zIndex:6}}>🔊</button>
+    <button onClick={()=>playSelectedBeep()} title={BEEP_DEFS[beepIndex].name} style={{position:'absolute',right:10,bottom:12,width:46,height:46,borderRadius:12,border:'1px solid rgba(255,255,255,.2)',background:'rgba(11,31,51,.9)',color:'#fff',cursor:'pointer',fontSize:22,zIndex:6}}>🔊</button>
     <div style={{position:'absolute',left:10,bottom:12,background:'rgba(11,31,51,.72)',color:'#9fb3c8',fontSize:11,padding:'3px 8px',borderRadius:8,zIndex:5}}>v{appVersion}</div>
     <div className={`panel ${panelSize===0?'mini':panelSize===1?'small':''}`}>
       <div style={{display:'flex',gap:6,alignItems:'center'}}>
-        <img src="/icons/dda_logo.png" alt="DDA" style={{width:28,height:28,borderRadius:6}} />
-        <h1 style={{flex:1}}>{panelSize===0 ? `🚍 ${filtered.length}` : t('app')}</h1>
-        <button onClick={()=>setPanelSize(s => (s+1)%4)} title="Paneel grootte">{panelSize===0?'◀':panelSize===3?'•':'▾'}</button>
+        <img src="/icons/dda_logo.png" alt="DDA" onClick={()=>setPanelSize(s => (s+1)%4)} title="Paneel openen/sluiten" style={{width:28,height:28,borderRadius:6,cursor:'pointer'}} />
+        <h1 style={{flex:1,cursor:'pointer'}} onClick={()=>setPanelSize(s => (s+1)%4)}>{panelSize===0 ? `🚍 ${filtered.length}` : t('app')}</h1>
       </div>
       {panelSize>=1 && <>
         <div className="row">
@@ -451,7 +511,21 @@ export default function App() {
         <div className="langRow">
           {LANGS.map(l => <button key={l.k} className={`langBtn ${lang===l.k?'active':''}`} onClick={()=>setLang(l.k)}>{l.flag}</button>)}
         </div>
+        <div className="row" style={{alignItems:'center'}}>
+          <label className="muted" style={{fontSize:12}}>🔊</label>
+          <select value={beepIndex} onChange={e => { const i = Number(e.target.value); setBeepIndex(i); localStorage.setItem('dda-beep-index', String(i)); playSelectedBeep(i) }} style={{flex:1}}>
+            {BEEP_DEFS.map((b,i)=><option key={b.name} value={i}>{b.name}</option>)}
+          </select>
+        </div>
         <div className="muted">{status}</div>
+        {busAlarm && <div className="item" style={{marginTop:6, background: alarmRinging ? 'rgba(255,82,82,.25)' : 'rgba(255,193,7,.12)', border:'1px solid rgba(255,193,7,.35)'}}>
+          <div><strong>{alarmRinging?'🚨 ALARM':'⏰ Alarm'}</strong> lijn {busAlarm.line} → {busAlarm.dest}</div>
+          <div className="muted">{busAlarm.stop} • {busAlarm.time}</div>
+          <div className="row" style={{marginTop:4}}>
+            {alarmRinging && <button className="active" onClick={()=>{setAlarmRinging(false)}}>Stop alarm</button>}
+            <button onClick={()=>{setBusAlarm(null); setAlarmRinging(false)}}>Verwijder</button>
+          </div>
+        </div>}
         {filter.trim() && filtered.length > 0 && (
           <button className="active" style={{width:'100%',marginTop:6}} onClick={() => {
             const needle = filter.trim().toLowerCase();
@@ -477,10 +551,27 @@ export default function App() {
             <button onClick={()=>{setSelected(null); setFollowId(null)}}>{t('close')}</button>
           </div>
         </div>}
-        {selectedStop && <div className="item" style={{marginTop:8}}>
+        {nearbyResults.length > 0 && <div className="item" style={{marginTop:8, maxHeight:220, overflowY:'auto'}}>
+          <div style={{display:'flex',justifyContent:'space-between',alignItems:'center'}}><strong>🚏 Haltes dichtbij</strong><button onClick={()=>setNearbyResults([])} style={{fontSize:11}}>Sluit</button></div>
+          {nearbyResults.map((r:any, idx:number) => (
+            <div key={r.stop?.stopId||idx} style={{marginTop:8, paddingTop:6, borderTop:'1px solid rgba(255,255,255,.08)'}}>
+              <div><strong>{idx===0?'📍 ':''}{r.stop?.name}</strong> <span className="muted">{r.stop?.place||''}</span></div>
+              {(r.deps||[]).length === 0 ? <div className="muted">{t('noDep')}</div> : (r.deps||[]).slice(0,4).map((d:any,i:number)=>(
+                <div key={i} className="muted" style={{display:'flex',gap:6,alignItems:'center',color:i>=(r.deps.length-2)?'#ff8a80':'#9fb3c8'}}>
+                  <span>{d.time}</span><span className="badge">{d.line||'?'}</span><span style={{flex:1}}>{d.destination||''}</span>
+                  <button onClick={()=>{setBusAlarm({line:String(d.line||'?'),dest:String(d.destination||''),time:String(d.time||''),stop:String(r.stop?.name||'')}); setAlarmRinging(false); setStatus(`⏰ Alarm gezet: lijn ${d.line} ${d.time}`)}} title="Alarm instellen" style={{fontSize:11,padding:'1px 6px'}}>⏰</button>
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>}
+        {selectedStop && nearbyResults.length === 0 && <div className="item" style={{marginTop:8}}>
           <div><strong>🚏 {selectedStop.name}</strong> <span className="muted">{selectedStop.place||''}</span></div>
           {stopDepartures.length === 0 ? <div className="muted">{t('noDep')}</div> : stopDepartures.slice(0,6).map((d:any,i:number)=>(
-            <div key={i} className="muted" style={{color: i>=stopDepartures.length-2 ? '#ff8a80' : '#9fb3c8'}}>{d.time} <span className="badge" style={{marginLeft:4,marginRight:4}}>{d.line||'?'}</span>{d.destination||''}</div>
+            <div key={i} className="muted" style={{display:'flex',gap:6,alignItems:'center',color: i>=stopDepartures.length-2 ? '#ff8a80' : '#9fb3c8'}}>
+              <span>{d.time}</span><span className="badge">{d.line||'?'}</span><span style={{flex:1}}>{d.destination||''}</span>
+              <button onClick={()=>{setBusAlarm({line:String(d.line||'?'),dest:String(d.destination||''),time:String(d.time||''),stop:String(selectedStop?.name||'')}); setAlarmRinging(false); setStatus(`⏰ Alarm gezet: lijn ${d.line} ${d.time}`)}} title="Alarm instellen" style={{fontSize:11,padding:'1px 6px'}}>⏰</button>
+            </div>
           ))}
         </div>}
       </>}
