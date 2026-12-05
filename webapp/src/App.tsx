@@ -47,20 +47,12 @@ export default function App() {
   const [alarmRinging, setAlarmRinging] = useState(false)
   const [lang, setLang] = useState<Lang>(() => (localStorage.getItem('dda-lang') as Lang) || 'nl')
   const BEEP_DEFS = [
-    { name: 'OV', tones: [[880,0,0.15],[1046,0.18,0.12]] },
-    { name: 'Kort', tones: [[880,0,0.12]] },
-    { name: 'Dubbel', tones: [[880,0,0.09],[880,0.13,0.09]] },
-    { name: 'Check-in', tones: [[880,0,0.12],[1320,0.16,0.18]] },
-    { name: 'Zacht', tones: [[660,0,0.18]] },
-    { name: 'Tripel', tones: [[880,0,0.07],[880,0.11,0.07],[880,0.22,0.07]] },
-    { name: 'Hoog', tones: [[1400,0,0.14]] },
-    { name: 'Laag-Hoog', tones: [[660,0,0.12],[1100,0.16,0.14]] },
-    { name: 'Gate', tones: [[988,0,0.20]] },
-    { name: 'DDA', tones: [[880,0,0.10],[1046,0.14,0.08],[1320,0.26,0.14]] },
+    { name: 'OV Piep', src: '/sounds/ov-piep.wav' },
+    { name: 'OV Piep Luid', src: '/sounds/ov-piep-luid.wav' },
   ] as const
   const [beepIndex, setBeepIndex] = useState<number>(() => {
-    const n = Number(localStorage.getItem('dda-beep-index') || '3')
-    return Number.isFinite(n) ? Math.max(0, Math.min(9, n)) : 3
+    const n = Number(localStorage.getItem('dda-beep-index') || '0')
+    return Number.isFinite(n) ? Math.max(0, Math.min(BEEP_DEFS.length - 1, n)) : 0
   })
   const [clock, setClock] = useState(new Date())
   const didFit = useRef(false)
@@ -445,28 +437,10 @@ export default function App() {
 
   function playSelectedBeep(idx = beepIndex) {
     try {
-      const Ctx = (window.AudioContext || (window as any).webkitAudioContext)
-      if (!Ctx) return
-      const ctx = new Ctx()
-      const master = ctx.createGain()
-      master.gain.value = 1.0
-      master.connect(ctx.destination)
-      const playTone = (freq: number, start: number, dur: number) => {
-        const osc = ctx.createOscillator()
-        const g = ctx.createGain()
-        osc.type = 'sine'
-        osc.frequency.value = freq
-        g.gain.setValueAtTime(0.0001, ctx.currentTime + start)
-        g.gain.exponentialRampToValueAtTime(1.0, ctx.currentTime + start + 0.01)
-        g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + start + dur)
-        osc.connect(g); g.connect(master)
-        osc.start(ctx.currentTime + start)
-        osc.stop(ctx.currentTime + start + dur + 0.02)
-      }
       const def = BEEP_DEFS[Math.max(0, Math.min(BEEP_DEFS.length - 1, idx))]
-      def.tones.forEach(([f,s,d]) => playTone(f as number, s as number, d as number))
-      const end = Math.max(...def.tones.map(t => (t[1] as number) + (t[2] as number))) + 0.3
-      setTimeout(() => { ctx.close().catch(()=>{}) }, Math.ceil(end * 1000))
+      const a = new Audio(def.src)
+      a.volume = 1.0
+      void a.play().catch(() => {})
     } catch {}
   }
 

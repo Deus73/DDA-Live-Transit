@@ -362,7 +362,7 @@ fun LiveMapScreen(
         }
 
         SmallFloatingActionButton(
-            onClick = { com.dda.livetransit.ui.BeepPlayer.play(state.beepSoundIndex, state.beepVolume) },
+            onClick = { com.dda.livetransit.ui.BeepPlayer.play(context, state.beepSoundIndex, 100) },
             modifier = Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 132.dp)
         ) { Text("🔔") }
 

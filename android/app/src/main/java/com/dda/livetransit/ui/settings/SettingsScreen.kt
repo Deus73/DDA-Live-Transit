@@ -192,6 +192,7 @@ fun SettingsScreen(
         }
 
         SectionCard(stringResource(R.string.sound)) {
+            val context = LocalContext.current
             Text("Volume piepje: ${settings.beepVolume}%", style = MaterialTheme.typography.labelSmall)
             androidx.compose.material3.Slider(value = settings.beepVolume.toFloat(), onValueChange = { viewModel.setBeepVolume(it.toInt()) }, valueRange = 0f..100f, steps = 19)
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -200,7 +201,7 @@ fun SettingsScreen(
                         rowBeeps.forEach { beep ->
                             val idx = com.dda.livetransit.ui.BeepPlayer.beeps.indexOf(beep)
                             val selected = settings.beepSoundIndex == idx
-                            AssistChip(onClick = { viewModel.setBeepSoundIndex(idx); com.dda.livetransit.ui.BeepPlayer.play(idx, settings.beepVolume) }, label = { Text(if (selected) "✓ ${beep.name}" else beep.name) })
+                            AssistChip(onClick = { viewModel.setBeepSoundIndex(idx); com.dda.livetransit.ui.BeepPlayer.play(context, idx, 100) }, label = { Text(if (selected) "✓ ${beep.name}" else beep.name) })
                         }
                     }
                 }

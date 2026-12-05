@@ -1,8 +1,8 @@
 {
-  "version": "1.0.44",
-  "versionCode": 45,
+  "version": "1.0.45",
+  "versionCode": 46,
   "app": "DDA Live Transit",
-  "apkUrl": "https://transit.dda.network/app/dda-live-transit-v1.0.44.apk",
-  "releaseNotes": "Instellingen: Web App knop + links naar digitaldopeadvisors.com en ASK HELP DDA.",
-  "updatedAt": "2026-12-05T10:20:00Z"
+  "apkUrl": "https://transit.dda.network/app/dda-live-transit-v1.0.45.apk",
+  "releaseNotes": "Nieuwe OV-piep geluiden (normaal/luid), afspelen op vol volume; webapp geluidkeuze.",
+  "updatedAt": "2026-12-05T12:10:00Z"
 }

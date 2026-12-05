@@ -26,7 +26,7 @@ data class AppSettings(
     val showHuub: Boolean = true,
     val showTrails: Boolean = false,
     val beepSoundIndex: Int = 0,
-    val beepVolume: Int = 80,
+    val beepVolume: Int = 100,
     val themeMode: String = "system", // system, light, dark
 )
 
