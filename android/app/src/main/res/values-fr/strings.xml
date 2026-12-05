@@ -129,4 +129,50 @@
     <string name="profile_id_tips">• Posez sur une surface plate et sombre ; pas de reflet.\n• Tous les coins visibles, texte net et lisible.\n• Pas de doigts sur la carte ; pas d’angle biais.\n• Capturez recto et verso séparément ; gardez local uniquement.</string>
     <string name="profile_warning">⚠️ Pas de copie de puce. Pas d’envoi. Pas pour identification officielle.</string>
     <string name="language_follows_system">Langue : suit le système (NL/EN/FR/DE/ES/PL)</string>
+    <string name="back_to_settings">← Retour aux paramètres</string>
+    <string name="sync_background_note">La synchro continue en arrière-plan — vous pouvez continuer à utiliser l’app.</string>
+    <string name="volume_beep">Volume bip : %1$d%%</string>
+    <string name="favorites">Favoris</string>
+    <string name="history">Historique</string>
+    <string name="download_update">Télécharger la mise à jour</string>
+    <string name="privacy_policy_link">Politique de confidentialité</string>
+    <string name="nearby_stops">Arrêts à proximité</string>    <string name="no_stops_sync">Aucun arrêt trouvé. Synchronisez les données GTFS dans Paramètres.</string>
+    <string name="no_bus_active_line">Aucun bus actif sur cette ligne. Le prochain trajet est affiché ci-dessous.</string>
+    <string name="destination_hint">Destination (adresse, lieu ou arrêt)</string>
+    <string name="update_available">Mise à jour disponible</string>
+    <string name="update_available_text">La version %1$s est disponible.
+
+%2$s</string>
+    <string name="download">Télécharger</string>
+    <string name="later">Plus tard</string>
+    <string name="clear">Effacer</string>
+    <string name="search_line_dest">Chercher ligne, destination ou ID</string>
+    <string name="no_live_bus_line">Aucun bus actif sur cette ligne. Prochain trajet ci-dessous.</string>
+    <string name="follow_live_line">🚌 Suivre le bus en direct ligne %1$s</string>
+    <string name="sync_needed_text">Au premier usage, synchronisez les données GTFS dans Paramètres, sinon pas d’arrêts/trajets.</string>
+    <string name="go_to_settings">Vers Paramètres</string>
+    <string name="nav">Nav</string>
+    <string name="my_area">Ma zone</string>
+    <string name="whole_area">Toute la zone</string>
+    <string name="open_email_request">Ouvrir demande e-mail</string>
+    <string name="call">Appeler</string>
+    <string name="import_ticket">Importer billet</string>
+    <string name="open_wallet">Ouvrir wallet</string>
+    <string name="delete">Supprimer</string>
+    <string name="wallet_note">Les apps wallet/carte OV peuvent s’ouvrir. Le pass/wallet reste externe; cette app importe/affiche seulement les billets/preuves.</string>
+    <string name="trips">Trajets</string>
+    <string name="settings_quick_links">Raccourcis</string>
+    <string name="tab_nearby">Proche</string>
+    <string name="settings">Paramètres</string>
+    <string name="refresh_seconds">Rafraîchissement (secondes)</string>
+    <string name="history_hours">Historique (heures)</string>
+    <string name="save_profile">Enregistrer profil</string>
+    <string name="contact_info">Infos contact</string>
+    <string name="tickets_title">Billets / pass (local)</string>
+    <string name="profile_save_local">Enregistrer localement</string>
+    <string name="edit">Modifier</string>
+    <string name="done">Terminé</string>
+    <string name="download_gtfs_now">Télécharger GTFS maintenant</string>
+    <string name="sync_now">Synchroniser maintenant</string>
+    <string name="sync_needed_badge">Synchro requise</string>
 </resources>

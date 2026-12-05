@@ -135,4 +135,50 @@
 • Maak voor- en achterkant apart; bewaar alleen lokaal.</string>
     <string name="profile_warning">⚠️ Geen chip-kopie. Geen upload. Niet gebruiken als officiële identificatie.</string>
     <string name="language_follows_system">Taal: volgt systeem (NL/EN/FR/DE/ES/PL)</string>
+    <string name="back_to_settings">← Terug naar instellingen</string>
+    <string name="sync_background_note">Sync loopt op de achtergrond — je kunt de app gewoon blijven gebruiken.</string>
+    <string name="volume_beep">Volume piepje: %1$d%%</string>
+    <string name="favorites">Favorieten</string>
+    <string name="history">Historie</string>
+    <string name="download_update">Download update</string>
+    <string name="privacy_policy_link">Privacybeleid / Privacy Policy</string>
+    <string name="nearby_stops">Haltes dichtbij</string>    <string name="no_stops_sync">Geen haltes gevonden. Sync GTFS-data in Instellingen.</string>
+    <string name="no_bus_active_line">Geen bus nu actief op deze lijn. Volgende rit zie je onderaan.</string>
+    <string name="destination_hint">Bestemming (adres, plaats of halte)</string>
+    <string name="update_available">Update beschikbaar</string>
+    <string name="update_available_text">Versie %1$s is beschikbaar.
+
+%2$s</string>
+    <string name="download">Download</string>
+    <string name="later">Later</string>
+    <string name="clear">Wis</string>
+    <string name="search_line_dest">Zoek lijn, bestemming of ID</string>
+    <string name="no_live_bus_line">Geen bus nu actief op deze lijn. Volgende rit zie je onderaan.</string>
+    <string name="follow_live_line">🚌 Volg live bus op lijn %1$s</string>
+    <string name="sync_needed_text">Bij eerste gebruik moet je de GTFS-data synchroniseren in Instellingen, anders zie je geen haltes/routes.</string>
+    <string name="go_to_settings">Naar Instellingen</string>
+    <string name="nav">Nav</string>
+    <string name="my_area">Mijn gebied</string>
+    <string name="whole_area">Heel gebied</string>
+    <string name="open_email_request">Open e-mailverzoek</string>
+    <string name="call">Bel</string>
+    <string name="import_ticket">Importeer ticket</string>
+    <string name="open_wallet">Open wallet</string>
+    <string name="delete">Verwijder</string>
+    <string name="wallet_note">Wallet-apps/OV-pas openen kan. Digitale pas/wallet blijft extern; deze app importeert en toont alleen tickets/bewijzen.</string>
+    <string name="trips">Ritten</string>
+    <string name="settings_quick_links">Snelkoppelingen</string>
+    <string name="tab_nearby">Dichtbij</string>
+    <string name="settings">Instellingen</string>
+    <string name="refresh_seconds">Verversing (seconden)</string>
+    <string name="history_hours">Historie (uren)</string>
+    <string name="save_profile">Profiel opslaan</string>
+    <string name="contact_info">Contactinfo</string>
+    <string name="tickets_title">Tickets / pas (lokaal)</string>
+    <string name="profile_save_local">Lokaal opslaan</string>
+    <string name="edit">Bewerk</string>
+    <string name="done">Klaar</string>
+    <string name="download_gtfs_now">Download GTFS nu</string>
+    <string name="sync_now">Sync nu</string>
+    <string name="sync_needed_badge">Sync nodig</string>
 </resources>

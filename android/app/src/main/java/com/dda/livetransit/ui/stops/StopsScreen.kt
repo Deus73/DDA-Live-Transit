@@ -41,7 +41,7 @@ fun StopsScreen(
             label = { Text(stringResource(R.string.search_stop)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
-            trailingIcon = { if (state.query.isNotBlank()) androidx.compose.material3.TextButton(onClick = { viewModel.setQuery("") }) { Text("Wis") } }
+            trailingIcon = { if (state.query.isNotBlank()) androidx.compose.material3.TextButton(onClick = { viewModel.setQuery("") }) { Text(stringResource(R.string.clear)) } }
         )
         if (state.loading) Text(stringResource(R.string.loading), style = MaterialTheme.typography.bodySmall)
         if (!state.loading) Text("${state.stops.size} haltes", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

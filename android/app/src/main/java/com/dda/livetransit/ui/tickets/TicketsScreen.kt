@@ -24,6 +24,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import com.dda.livetransit.R
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import java.io.File
@@ -52,7 +54,7 @@ fun TicketsScreen(modifier: Modifier = Modifier) {
         Text("Tickets & Passen", style = MaterialTheme.typography.headlineMedium)
         Text("Bewaar tickets/passen voor snelle weergave. Inchecken/betalen doe je via je wallet-app; DDA opent alleen de wallet.", style = MaterialTheme.typography.bodySmall)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { importLauncher.launch(arrayOf("application/pdf", "image/*", "application/vnd.apple.pkpass", "*/*")) }) { Text("Importeer ticket") }
+            Button(onClick = { importLauncher.launch(arrayOf("application/pdf", "image/*", "application/vnd.apple.pkpass", "*/*")) }) { Text(stringResource(R.string.import_ticket)) }
             TextButton(onClick = {
                 val intents = listOf(
                     context.packageManager.getLaunchIntentForPackage("com.google.android.apps.walletnfcrel"),
@@ -62,7 +64,7 @@ fun TicketsScreen(modifier: Modifier = Modifier) {
                 val i = intents.firstOrNull { it != null }
                 if (i != null) runCatching { context.startActivity(i) }
                 else runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wallet.google/"))) }
-            }) { Text("Open wallet") }
+            }) { Text(stringResource(R.string.open_wallet)) }
         }
         Text("${tickets.size} ticket(s)", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (tickets.isEmpty()) {
@@ -85,7 +87,7 @@ fun TicketsScreen(modifier: Modifier = Modifier) {
                                 Text(f.name, style = MaterialTheme.typography.bodyMedium)
                                 Text("${f.length()/1024} KB", style = MaterialTheme.typography.bodySmall)
                             }
-                            TextButton(onClick = { f.delete(); refresh() }) { Text("Verwijder") }
+                            TextButton(onClick = { f.delete(); refresh() }) { Text(stringResource(R.string.delete)) }
                         }
                     }
                 }

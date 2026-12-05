@@ -38,9 +38,9 @@ fun RoutesScreen(modifier: Modifier = Modifier, viewModel: RoutesViewModel = hil
         Text(stringResource(R.string.routes_title), style = MaterialTheme.typography.headlineMedium)
         OutlinedTextField(
             value = query, onValueChange = viewModel::setQuery,
-            label = { Text("Zoek lijn, bestemming of ID") },
+            label = { Text(stringResource(R.string.search_line_dest)) },
             singleLine = true, modifier = Modifier.fillMaxWidth(),
-            trailingIcon = { if (query.isNotBlank()) androidx.compose.material3.TextButton(onClick = { viewModel.setQuery("") }) { Text("Wis") } }
+            trailingIcon = { if (query.isNotBlank()) androidx.compose.material3.TextButton(onClick = { viewModel.setQuery("") }) { Text(stringResource(R.string.clear)) } }
         )
         msg?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
         if (routes.isNotEmpty()) Text("${routes.size} lijnen", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

@@ -25,6 +25,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import com.dda.livetransit.R
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -95,8 +97,8 @@ fun TaxiScreen(modifier: Modifier = Modifier, vm: TaxiViewModel = hiltViewModel(
         item { Text("⚠️ Boven water kun je geen taxi bellen om onder water rond te rijden: Zeeuws-Vlaanderen en de rest van Zeeland blijven gescheiden.", style = MaterialTheme.typography.labelSmall) }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                AssistChip(onClick = { vm.refresh() }, label = { Text("Mijn gebied") })
-                AssistChip(onClick = { vm.showAllInWaterGroup() }, label = { Text("Heel gebied") })
+                AssistChip(onClick = { vm.refresh() }, label = { Text(stringResource(R.string.my_area)) })
+                AssistChip(onClick = { vm.showAllInWaterGroup() }, label = { Text(stringResource(R.string.whole_area)) })
             }
         }
         item { Text("Gemeenten", style = MaterialTheme.typography.labelLarge) }
@@ -169,7 +171,7 @@ fun TaxiScreen(modifier: Modifier = Modifier, vm: TaxiViewModel = hiltViewModel(
                         }
                         runCatching { context.startActivity(intent) }
                     }, modifier = Modifier.fillMaxWidth()) {
-                        Text("Open e-mailverzoek")
+                        Text(stringResource(R.string.open_email_request))
                     }
                     Text("We controleren KvK/BTW voordat een taxi wordt toegevoegd. Verwijderverzoeken worden na controle verwerkt.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -185,6 +187,6 @@ private fun ReservationRow(label: String, number: String, onDial: () -> Unit) {
             Text(label, style = MaterialTheme.typography.bodyMedium)
             Text(number, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        OutlinedButton(onClick = onDial) { Text("Bel") }
+        OutlinedButton(onClick = onDial) { Text(stringResource(R.string.call)) }
     }
 }

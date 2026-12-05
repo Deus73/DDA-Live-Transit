@@ -282,7 +282,7 @@ fun LiveMapScreen(
                 Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("DDA Live Transit", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                        AssistChip(onClick = { panelOpen = false }, label = { Text("Sluit") })
+                        AssistChip(onClick = { panelOpen = false }, label = { Text(stringResource(R.string.close)) })
                     }
                     Text(if (state.loading) stringResource(R.string.loading) else stringResource(R.string.vehicles_count, state.vehicles.size), style = MaterialTheme.typography.bodySmall)
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
@@ -317,10 +317,10 @@ fun LiveMapScreen(
                         Text("${state.vehicles.size} 🚍 • $proximity", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, maxLines = 1)
                         if (state.vehicles.isNotEmpty()) {
                             androidx.compose.material3.Button(onClick = { viewModel.followBusForRoute(state.lineFilter) }, modifier = Modifier.fillMaxWidth()) {
-                                Text("🚌 Volg live bus op lijn ${state.lineFilter}")
+                                Text(stringResource(R.string.follow_live_line, state.lineFilter ?: ""))
                             }
                         } else {
-                            Text("Geen bus nu actief op deze lijn. Volgende rit zie je onderaan.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(stringResource(R.string.no_bus_active_line), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
@@ -347,19 +347,20 @@ fun LiveMapScreen(
                 },
                 modifier = Modifier.border(3.dp, androidx.compose.ui.graphics.Color(0xFF00E676).copy(alpha = nearbyBorderAlpha), CircleShape)
             ) { Text("🚏", style = MaterialTheme.typography.titleMedium) }
-            SmallFloatingActionButton(onClick = {
-                val intents = listOf(
-                    context.packageManager.getLaunchIntentForPackage("com.google.android.apps.walletnfcrel"),
-                    context.packageManager.getLaunchIntentForPackage("be.revolut.revo"),
-                    context.packageManager.getLaunchIntentForPackage("nl.ovchipkaart.ovchip"),
-                    context.packageManager.getLaunchIntentForPackage("nl.ns.android.activity"),
-                    context.packageManager.getLaunchIntentForPackage("com.bancontact.app"),
-                )
-                val intent = intents.firstOrNull { it != null }
-                if (intent != null) runCatching { context.startActivity(intent) }
-                else runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://wallet.google/"))) }
-            }) { Text("💳", style = MaterialTheme.typography.titleMedium) }
         }
+
+        SmallFloatingActionButton(onClick = {
+            val intents = listOf(
+                context.packageManager.getLaunchIntentForPackage("com.google.android.apps.walletnfcrel"),
+                context.packageManager.getLaunchIntentForPackage("be.revolut.revo"),
+                context.packageManager.getLaunchIntentForPackage("nl.ovchipkaart.ovchip"),
+                context.packageManager.getLaunchIntentForPackage("nl.ns.android.activity"),
+                context.packageManager.getLaunchIntentForPackage("com.bancontact.app"),
+            )
+            val intent = intents.firstOrNull { it != null }
+            if (intent != null) runCatching { context.startActivity(intent) }
+            else runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://wallet.google/"))) }
+        }, modifier = Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = 132.dp)) { Text("💳", style = MaterialTheme.typography.titleMedium) }
 
         SmallFloatingActionButton(
             onClick = { com.dda.livetransit.ui.BeepPlayer.play(context, state.beepSoundIndex, state.beepVolume) },
@@ -478,13 +479,13 @@ fun LiveMapScreen(
             ) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("🚏 Haltes dichtbij", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                        AssistChip(onClick = { viewModel.closeNearbyPanel() }, label = { Text("Sluit") })
+                        Text("🚏 ${stringResource(R.string.nearby_stops)}", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                        AssistChip(onClick = { viewModel.closeNearbyPanel() }, label = { Text(stringResource(R.string.close)) })
                     }
                     if (state.nearbyLoading) {
                         Text("Zoeken...", style = MaterialTheme.typography.bodySmall)
                     } else if (state.nearbyStops.isEmpty()) {
-                        Text("Geen haltes gevonden. Sync GTFS-data in Instellingen.", style = MaterialTheme.typography.bodySmall)
+                        Text(stringResource(R.string.no_stops_sync), style = MaterialTheme.typography.bodySmall)
                     } else {
                         state.nearbyStops.take(4).forEachIndexed { idx, ns ->
                             val walk = "🚶 ${ns.walkMinutes} min (${ns.distanceMeters.toInt()} m)"
@@ -507,7 +508,7 @@ fun LiveMapScreen(
                                                     val web = android.net.Uri.parse("https://www.google.com/maps/dir/?api=1&destination=${ns.stop.lat},${ns.stop.lon}&travelmode=walking")
                                                     runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, web)) }
                                                 }
-                                            }, label = { Text("Nav") })
+                                            }, label = { Text(stringResource(R.string.nav)) })
                                         }
                                     }
                                     val deps = ns.departures.take(3)
@@ -570,13 +571,13 @@ fun LiveMapScreen(
         if (!syncPromptDismissed && !state.loading && state.staticStops.isEmpty() && state.feedStatuses.isNotEmpty()) {
             androidx.compose.material3.AlertDialog(
                 onDismissRequest = { syncPromptDismissed = true },
-                title = { Text("Sync nodig") },
-                text = { Text("Bij eerste gebruik moet je de GTFS-data synchroniseren in Instellingen, anders zie je geen haltes/routes.") },
+                title = { Text(stringResource(R.string.sync_needed)) },
+                text = { Text(stringResource(R.string.sync_needed_text)) },
                 confirmButton = {
-                    androidx.compose.material3.TextButton(onClick = { syncPromptDismissed = true; onOpenSettings() }) { Text("Naar Instellingen") }
+                    androidx.compose.material3.TextButton(onClick = { syncPromptDismissed = true; onOpenSettings() }) { Text(stringResource(R.string.go_to_settings)) }
                 },
                 dismissButton = {
-                    androidx.compose.material3.TextButton(onClick = { syncPromptDismissed = true }) { Text("Later") }
+                    androidx.compose.material3.TextButton(onClick = { syncPromptDismissed = true }) { Text(stringResource(R.string.later)) }
                 }
             )
         }
@@ -602,9 +603,9 @@ private fun TripPlannerBar(
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Rit plannen", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                AssistChip(onClick = onClose, label = { Text("Sluit") })
+                AssistChip(onClick = onClose, label = { Text(stringResource(R.string.close)) })
             }
-            OutlinedTextField(value = dest, onValueChange = { dest = it }, label = { Text("Bestemming (adres, plaats of halte)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = dest, onValueChange = { dest = it }, label = { Text(stringResource(R.string.destination_hint)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(value = time, onValueChange = { time = it }, label = { Text("Vertrek") }, singleLine = true, modifier = Modifier.width(96.dp))
                 Button(onClick = { onCalculate(dest, time) }, enabled = !loading, modifier = Modifier.weight(1f)) { Text(if (loading) "Bezig…" else "Bereken route") }

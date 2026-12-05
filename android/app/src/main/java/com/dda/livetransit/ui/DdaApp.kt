@@ -67,13 +67,13 @@ fun DdaApp() {
     if (updateVersion != null) {
         AlertDialog(
             onDismissRequest = { updateVersion = null },
-            title = { Text("Update beschikbaar") },
-            text = { Text("Versie ${updateVersion} is beschikbaar.\n\n${updateNotes}".trim()) },
+            title = { Text(stringResource(R.string.update_available)) },
+            text = { Text(stringResource(R.string.update_available_text, updateVersion ?: "", updateNotes).trim()) },
             confirmButton = {
-                TextButton(onClick = { updateUrl?.let { uriHandler.openUri(it) }; updateVersion = null }) { Text("Download") }
+                TextButton(onClick = { updateUrl?.let { uriHandler.openUri(it) }; updateVersion = null }) { Text(stringResource(R.string.download)) }
             },
             dismissButton = {
-                TextButton(onClick = { updateVersion = null }) { Text("Later") }
+                TextButton(onClick = { updateVersion = null }) { Text(stringResource(R.string.later)) }
             }
         )
     }

@@ -129,4 +129,50 @@
     <string name="profile_id_tips">• Place on a flat, dark surface; no glare/reflection.\n• All corners visible, text sharp and readable.\n• No fingers over the card; no skewed angle.\n• Capture front and back separately; keep local only.</string>
     <string name="profile_warning">⚠️ No chip copy. No upload. Not for official identification.</string>
     <string name="language_follows_system">Language: follows system (NL/EN/FR/DE/ES/PL)</string>
+    <string name="back_to_settings">← Back to settings</string>
+    <string name="sync_background_note">Sync runs in background — you can keep using the app.</string>
+    <string name="volume_beep">Beep volume: %1$d%%</string>
+    <string name="favorites">Favorites</string>
+    <string name="history">History</string>
+    <string name="download_update">Download update</string>
+    <string name="privacy_policy_link">Privacy Policy</string>
+    <string name="nearby_stops">Nearby stops</string>    <string name="no_stops_sync">No stops found. Sync GTFS data in Settings.</string>
+    <string name="no_bus_active_line">No bus active on this line now. Next trip is shown below.</string>
+    <string name="destination_hint">Destination (address, place or stop)</string>
+    <string name="update_available">Update available</string>
+    <string name="update_available_text">Version %1$s is available.
+
+%2$s</string>
+    <string name="download">Download</string>
+    <string name="later">Later</string>
+    <string name="clear">Clear</string>
+    <string name="search_line_dest">Search line, destination or ID</string>
+    <string name="no_live_bus_line">No bus active on this line now. Next trip shown below.</string>
+    <string name="follow_live_line">🚌 Follow live bus on line %1$s</string>
+    <string name="sync_needed_text">On first use, sync GTFS data in Settings, otherwise you will not see stops/routes.</string>
+    <string name="go_to_settings">Go to Settings</string>
+    <string name="nav">Nav</string>
+    <string name="my_area">My area</string>
+    <string name="whole_area">Whole area</string>
+    <string name="open_email_request">Open email request</string>
+    <string name="call">Call</string>
+    <string name="import_ticket">Import ticket</string>
+    <string name="open_wallet">Open wallet</string>
+    <string name="delete">Delete</string>
+    <string name="wallet_note">Wallet/OV-pass apps can be opened. Digital pass/wallet stays external; this app only imports and shows tickets/proofs.</string>
+    <string name="trips">Trips</string>
+    <string name="settings_quick_links">Quick links</string>
+    <string name="tab_nearby">Nearby</string>
+    <string name="settings">Settings</string>
+    <string name="refresh_seconds">Refresh (seconds)</string>
+    <string name="history_hours">History (hours)</string>
+    <string name="save_profile">Save profile</string>
+    <string name="contact_info">Contact info</string>
+    <string name="tickets_title">Tickets / pass (local)</string>
+    <string name="profile_save_local">Save locally</string>
+    <string name="edit">Edit</string>
+    <string name="done">Done</string>
+    <string name="download_gtfs_now">Download GTFS now</string>
+    <string name="sync_now">Sync now</string>
+    <string name="sync_needed_badge">Sync needed</string>
 </resources>

@@ -129,4 +129,50 @@
     <string name="profile_id_tips">• Coloca sobre superficie plana y oscura; sin reflejos.\n• Todas las esquinas visibles, texto nítido y legible.\n• Sin dedos sobre la tarjeta; sin ángulo torcido.\n• Captura anverso y reverso por separado; guarda solo local.</string>
     <string name="profile_warning">⚠️ Sin copia de chip. Sin subida. No para identificación oficial.</string>
     <string name="language_follows_system">Idioma: sigue el sistema (NL/EN/FR/DE/ES/PL)</string>
+    <string name="back_to_settings">← Volver a ajustes</string>
+    <string name="sync_background_note">La sincronización continúa en segundo plano — puedes seguir usando la app.</string>
+    <string name="volume_beep">Volumen del pitido: %1$d%%</string>
+    <string name="favorites">Favoritos</string>
+    <string name="history">Historial</string>
+    <string name="download_update">Descargar actualización</string>
+    <string name="privacy_policy_link">Política de privacidad</string>
+    <string name="nearby_stops">Paradas cercanas</string>    <string name="no_stops_sync">No se encontraron paradas. Sincroniza datos GTFS en Ajustes.</string>
+    <string name="no_bus_active_line">Ningún bus activo en esta línea ahora. El próximo viaje se muestra abajo.</string>
+    <string name="destination_hint">Destino (dirección, lugar o parada)</string>
+    <string name="update_available">Actualización disponible</string>
+    <string name="update_available_text">La versión %1$s está disponible.
+
+%2$s</string>
+    <string name="download">Descargar</string>
+    <string name="later">Más tarde</string>
+    <string name="clear">Borrar</string>
+    <string name="search_line_dest">Buscar línea, destino o ID</string>
+    <string name="no_live_bus_line">Ningún bus activo en esta línea ahora. Próximo viaje abajo.</string>
+    <string name="follow_live_line">🚌 Seguir bus en vivo línea %1$s</string>
+    <string name="sync_needed_text">En el primer uso, sincroniza datos GTFS en Ajustes o no verás paradas/rutas.</string>
+    <string name="go_to_settings">Ir a Ajustes</string>
+    <string name="nav">Nav</string>
+    <string name="my_area">Mi zona</string>
+    <string name="whole_area">Toda la zona</string>
+    <string name="open_email_request">Abrir solicitud por correo</string>
+    <string name="call">Llamar</string>
+    <string name="import_ticket">Importar billete</string>
+    <string name="open_wallet">Abrir wallet</string>
+    <string name="delete">Eliminar</string>
+    <string name="wallet_note">Se pueden abrir apps de wallet/pase OV. El pase/wallet digital sigue externo; esta app solo importa/muestra billetes/comprobantes.</string>
+    <string name="trips">Viajes</string>
+    <string name="settings_quick_links">Accesos rápidos</string>
+    <string name="tab_nearby">Cerca</string>
+    <string name="settings">Ajustes</string>
+    <string name="refresh_seconds">Actualización (segundos)</string>
+    <string name="history_hours">Historial (horas)</string>
+    <string name="save_profile">Guardar perfil</string>
+    <string name="contact_info">Info de contacto</string>
+    <string name="tickets_title">Billetes / pase (local)</string>
+    <string name="profile_save_local">Guardar localmente</string>
+    <string name="edit">Editar</string>
+    <string name="done">Listo</string>
+    <string name="download_gtfs_now">Descargar GTFS ahora</string>
+    <string name="sync_now">Sincronizar ahora</string>
+    <string name="sync_needed_badge">Sync necesaria</string>
 </resources>

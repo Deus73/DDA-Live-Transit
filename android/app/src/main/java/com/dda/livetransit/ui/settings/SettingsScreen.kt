@@ -53,14 +53,14 @@ fun SettingsScreen(
     var showFavorites by remember { mutableStateOf(false) }
     if (showHistory) {
         Column(modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { showHistory = false }) { Text("← Terug naar instellingen") }
+            Button(onClick = { showHistory = false }) { Text(stringResource(R.string.back_to_settings)) }
             HistoryScreen(modifier = Modifier.fillMaxSize())
         }
         return
     }
     if (showFavorites) {
         Column(modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { showFavorites = false }) { Text("← Terug naar instellingen") }
+            Button(onClick = { showFavorites = false }) { Text(stringResource(R.string.back_to_settings)) }
             FavoritesScreen(modifier = Modifier.fillMaxSize())
         }
         return
@@ -174,7 +174,7 @@ fun SettingsScreen(
             if (progress != null) LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
             else if (syncStatus.startsWith("Bezig") || syncStatus.contains("lopen")) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             Text(syncStatus, style = MaterialTheme.typography.labelSmall)
-            if (syncStatus.startsWith("Bezig") || syncStatus.contains("lopen")) Text("Sync loopt op de achtergrond — je kunt de app gewoon blijven gebruiken.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+            if (syncStatus.startsWith("Bezig") || syncStatus.contains("lopen")) Text(stringResource(R.string.sync_background_note), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
         }
 
         SectionCard(stringResource(R.string.app_updates)) {
@@ -188,12 +188,12 @@ fun SettingsScreen(
                 androidx.compose.material3.OutlinedButton(onClick = { uriHandlerUpdate.openUri("https://deus73.github.io/ask-for-help-dda/") }, modifier = Modifier.weight(1f)) { Text("ASK HELP DDA") }
             }
             if (updateStatus.isNotBlank()) Text(updateStatus, style = MaterialTheme.typography.labelSmall)
-            if (!updateUrl.isNullOrBlank()) Button(onClick = { uriHandlerUpdate.openUri(updateUrl!!) }, modifier = Modifier.fillMaxWidth()) { Text("Download update") }
+            if (!updateUrl.isNullOrBlank()) Button(onClick = { uriHandlerUpdate.openUri(updateUrl!!) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.download_update)) }
         }
 
         SectionCard(stringResource(R.string.sound)) {
             val context = LocalContext.current
-            Text("Volume piepje: ${settings.beepVolume}%", style = MaterialTheme.typography.labelSmall)
+            Text(stringResource(R.string.volume_beep, settings.beepVolume), style = MaterialTheme.typography.labelSmall)
             androidx.compose.material3.Slider(value = settings.beepVolume.toFloat(), onValueChange = { viewModel.setBeepVolume(it.toInt()) }, valueRange = 0f..100f, steps = 19)
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 com.dda.livetransit.ui.BeepPlayer.beeps.chunked(4).forEach { rowBeeps ->
@@ -210,15 +210,15 @@ fun SettingsScreen(
 
         SectionCard("Bibliotheek") {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                Button(onClick = { showFavorites = true }, modifier = Modifier.weight(1f)) { Text("Favorieten") }
-                Button(onClick = { showHistory = true }, modifier = Modifier.weight(1f)) { Text("Historie") }
+                Button(onClick = { showFavorites = true }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.favorites)) }
+                Button(onClick = { showHistory = true }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.history)) }
             }
         }
 
         Text(stringResource(R.string.data_sources_note), style = MaterialTheme.typography.labelSmall)
         Text(stringResource(R.string.location_privacy_note), style = MaterialTheme.typography.labelSmall)
         val uriHandler = LocalUriHandler.current
-        androidx.compose.material3.TextButton(onClick = { uriHandler.openUri("https://github.com/Deus73/DDA-Live-Transit/blob/master/PRIVACY_POLICY.md") }) { Text("Privacybeleid / Privacy Policy") }
+        androidx.compose.material3.TextButton(onClick = { uriHandler.openUri("https://github.com/Deus73/DDA-Live-Transit/blob/master/PRIVACY_POLICY.md") }) { Text(stringResource(R.string.privacy_policy_link)) }
         Text("DDA Live Transit • dda.network • transit.dda.network", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
     }
 }
