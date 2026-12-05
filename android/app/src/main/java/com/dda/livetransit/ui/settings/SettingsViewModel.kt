@@ -58,7 +58,7 @@ class SettingsViewModel @Inject constructor(
                 val current = BuildConfig.VERSION_NAME
                 val currentCode = BuildConfig.VERSION_CODE
                 val latestCode = obj.optInt("versionCode", 0)
-                val hasUpdate = (latestCode > currentCode) || (latest.isNotBlank() && latest != current)
+                val hasUpdate = if (latestCode > 0) latestCode > currentCode else (latest.isNotBlank() && latest != current && latest > current)
                 if (hasUpdate) {
                     _updateStatus.value = "Update beschikbaar: v$latest (huidig v$current)" + if (notes.isNotBlank()) "\n$notes" else ""
                     _updateUrl.value = url
