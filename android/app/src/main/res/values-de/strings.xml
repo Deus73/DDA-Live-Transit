@@ -214,4 +214,6 @@
     <string name="departure">Abfahrt</string>
     <string name="stops_count">%1$d Haltestellen</string>
     <string name="lines_count">%1$d Linien</string>
+    <string name="calculate_route">Route berechnen</string>
+    <string name="busy">Bitte warten…</string>
 </resources>

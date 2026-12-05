@@ -1,7 +1,7 @@
 html,body,#root{height:100%;margin:0;font-family:system-ui,sans-serif;background:#0b1f33;color:#e8f1f8}
 .app{height:100%;position:relative}
 .map{position:absolute;inset:0}
-.panel{position:absolute;top:12px;left:12px;background:rgba(11,31,51,.88);backdrop-filter:blur(8px);padding:10px;border-radius:12px;min-width:260px;max-width:340px;box-shadow:0 4px 20px rgba(0,0,0,.3);transition:all .2s ease}
+.panel{position:absolute;top:12px;left:12px;background:rgba(11,31,51,.88);backdrop-filter:blur(8px);padding:10px;border-radius:12px;min-width:260px;max-width:340px;box-shadow:0 4px 20px rgba(0,0,0,.3);transition:all .2s ease;z-index:5}
 .panel.mini{min-width:auto;max-width:180px;padding:6px 8px}
 .panel.small{max-width:280px}
 .panel h1{font-size:16px;margin:0 0 8px}
@@ -14,7 +14,7 @@ button{cursor:pointer} button.active{background:#1de9b6;color:#082018;border-col
 .item{padding:4px 0;border-bottom:1px solid rgba(255,255,255,.06)}
 .badge{display:inline-block;padding:1px 6px;border-radius:999px;background:#1de9b6;color:#082018;font-weight:600;margin-right:6px}
 
-.topClock{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);background:rgba(11,31,51,.88);backdrop-filter:blur(8px);padding:6px 14px;border-radius:12px;text-align:center;z-index:4;box-shadow:0 4px 20px rgba(0,0,0,.25);max-width:calc(100% - 170px);box-sizing:border-box;pointer-events:none}
+.topClock{position:absolute;top:10px;left:50%;transform:translateX(-50%);background:rgba(11,31,51,.88);backdrop-filter:blur(8px);padding:6px 14px;border-radius:12px;text-align:center;z-index:2;box-shadow:0 4px 20px rgba(0,0,0,.25);max-width:calc(100% - 170px);box-sizing:border-box;pointer-events:none}
 @keyframes ddaBlink{0%,100%{box-shadow:0 0 4px rgba(0,230,118,.35);border-color:rgba(0,230,118,.45)}50%{box-shadow:0 0 16px rgba(0,230,118,.95);border-color:rgba(0,230,118,1)}}
 .blinkGreen{animation:ddaBlink .8s ease-in-out infinite}
 .clockTime{font-size:18px;font-weight:700;color:#1de9b6}

@@ -222,4 +222,6 @@
     <string name="no_live_bus_line">Nessun bus attivo su questa linea ora. Prossima corsa sotto.</string>
     <string name="stops_count">%1$d fermate</string>
     <string name="lines_count">%1$d linee</string>
+    <string name="calculate_route">Calcola percorso</string>
+    <string name="busy">Attendi…</string>
 </resources>

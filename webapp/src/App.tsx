@@ -46,19 +46,15 @@ export default function App() {
   const [busAlarm, setBusAlarm] = useState<{line:string,dest:string,time:string,stop:string} | null>(null)
   const [alarmRinging, setAlarmRinging] = useState(false)
   const [lang, setLang] = useState<Lang>(() => (localStorage.getItem('dda-lang') as Lang) || 'nl')
-  const BEEP_DEFS = [
-    { name: 'OV Piep', src: '/sounds/ov-piep.wav' },
-    { name: 'OV Piep Luid', src: '/sounds/ov-piep-luid.wav' },
-  ] as const
-  const [beepIndex, setBeepIndex] = useState<number>(() => {
-    const n = Number(localStorage.getItem('dda-beep-index') || '0')
-    return Number.isFinite(n) ? Math.max(0, Math.min(BEEP_DEFS.length - 1, n)) : 0
-  })
-  const [beepVolume, setBeepVolume] = useState<number>(() => {
-    const n = Number(localStorage.getItem('dda-beep-volume') || '100')
-    return Number.isFinite(n) ? Math.max(0, Math.min(100, n)) : 100
-  })
+
   const [clock, setClock] = useState(new Date())
+  const [menu, setMenu] = useState<'lijnen'|'haltes'|'taxis'|'plan'|'nabij'|'instellingen'>('haltes')
+  const [planDest, setPlanDest] = useState('')
+  const [manualLoc, setManualLoc] = useState<{lat:number,lon:number}|null>(null)
+  const [pickMode, setPickMode] = useState(false)
+  const pickModeRef = useRef(false)
+  useEffect(() => { pickModeRef.current = pickMode }, [pickMode])
+
   const didFit = useRef(false)
   const routeShapesRef = useRef<any | null>(null)
   const stopRoutesRef = useRef<any | null>(null)
@@ -351,10 +347,8 @@ export default function App() {
   async function loadStops() { syncStopsByBounds() }
 
   async function loadNearby() {
-    if (!navigator.geolocation) { setStatus(t('locNA')); return }
-    navigator.geolocation.getCurrentPosition(async (pos) => {
+    const run = async (lat:number, lon:number) => {
       try {
-        const lat = pos.coords.latitude, lon = pos.coords.longitude
         const r = await fetch(`${API}/api/v1/drgl/nearby?lat=${lat}&lon=${lon}`)
         const j = await r.json()
         const stops = (j.stops || []).slice(0, 4)
@@ -389,26 +383,32 @@ export default function App() {
         }
         setStatus(`🚏 ${stops.length} halte(s) dichtbij`)
       } catch (e:any) { setStatus(`${t('error')}: ${e?.message||e}`) }
-    }, () => setStatus(t('locDenied')))
+    }
+    if (manualLoc) { await run(manualLoc.lat, manualLoc.lon); return }
+    if (!navigator.geolocation) { setStatus(t('locNA') + ' — kies locatie op kaart.'); setMenu('nabij'); return }
+    navigator.geolocation.getCurrentPosition(async (pos) => {
+      await run(pos.coords.latitude, pos.coords.longitude)
+    }, () => { setStatus(t('locDenied') + ' — kies locatie op kaart.'); setMenu('nabij'); setPickMode(true); }, { enableHighAccuracy: true, timeout: 8000 })
   }
 
   useEffect(() => { load(); const timer=setInterval(load, 15000); return ()=>clearInterval(timer) }, [lang])
 
-  function playLoudAlarm() {
-    try {
-      const Ctx = (window.AudioContext || (window as any).webkitAudioContext)
-      if (!Ctx) return
-      const ctx = new Ctx()
-      const master = ctx.createGain(); master.gain.value = 1.0; master.connect(ctx.destination)
-      const tone = (freq:number,start:number,dur:number) => {
-        const o=ctx.createOscillator(), g=ctx.createGain(); o.type='square'; o.frequency.value=freq;
-        g.gain.setValueAtTime(0.0001,ctx.currentTime+start); g.gain.exponentialRampToValueAtTime(1.0,ctx.currentTime+start+0.01);
-        g.gain.exponentialRampToValueAtTime(0.0001,ctx.currentTime+start+dur); o.connect(g); g.connect(master); o.start(ctx.currentTime+start); o.stop(ctx.currentTime+start+dur+0.02);
-      }
-      for (let k=0;k<6;k++){ const b=k*0.45; tone(880,b,0.12); tone(1320,b+0.15,0.18); }
-      setTimeout(()=>{ctx.close().catch(()=>{})}, 3500)
-    } catch {}
-  }
+  useEffect(() => {
+    const map = mapRef.current; if (!map) return;
+    const handler = (e:any) => {
+      if (!pickModeRef.current) return;
+      const lat = e.lngLat.lat, lon = e.lngLat.lng;
+      setManualLoc({lat, lon});
+      setPickMode(false);
+      setMenu('nabij');
+      setStatus(`📍 Handmatige locatie gezet: ${lat.toFixed(5)}, ${lon.toFixed(5)}`);
+      try { map.flyTo({ center:[lon,lat], zoom:14, duration:600 }); } catch {}
+    };
+    map.on('click', handler);
+    return () => { map.off('click', handler); };
+  }, [])
+
+
 
   useEffect(() => {
     const check = () => {
@@ -421,8 +421,6 @@ export default function App() {
       const diffMin = (dep.getTime() - now.getTime()) / 60000
       if (diffMin <= 2 && diffMin >= -1) {
         setAlarmRinging(true)
-        playLoudAlarm()
-        try { navigator.vibrate?.([300,100,300,100,500]) } catch {}
         setStatus(`⏰ ALARM: lijn ${busAlarm.line} → ${busAlarm.dest} om ${busAlarm.time}`)
       }
     }
@@ -433,20 +431,14 @@ export default function App() {
   function fitVehicles() { const map=mapRef.current; const f=getFiltered(); if(!map||!f.length) return; const b=new maplibregl.LngLatBounds(); f.forEach(v=>b.extend([v.longitude,v.latitude])); if(!b.isEmpty()) map.fitBounds(b,{padding:40,maxZoom:13,duration:400}) }
   function locateMe() {
     const map = mapRef.current; if (!map) return
-    if (!navigator.geolocation) { setStatus(t('locNA')); return }
+    if (manualLoc) { map.flyTo({ center: [manualLoc.lon, manualLoc.lat], zoom: 14, duration: 900 }); return }
+    if (!navigator.geolocation) { setStatus(t('locNA') + ' — kies locatie op kaart.'); setMenu('nabij'); return }
     navigator.geolocation.getCurrentPosition((pos) => {
       map.flyTo({ center: [pos.coords.longitude, pos.coords.latitude], zoom: 14, duration: 900 })
-    }, () => setStatus(t('locDenied')), { enableHighAccuracy: true, timeout: 8000 })
+    }, () => { setStatus(t('locDenied') + ' — kies locatie op kaart.'); setMenu('nabij'); }, { enableHighAccuracy: true, timeout: 8000 })
   }
 
-  function playSelectedBeep(idx = beepIndex, vol = beepVolume) {
-    try {
-      const def = BEEP_DEFS[Math.max(0, Math.min(BEEP_DEFS.length - 1, idx))]
-      const a = new Audio(def.src)
-      a.volume = Math.max(0, Math.min(100, vol)) / 100
-      void a.play().catch(() => {})
-    } catch {}
-  }
+
 
   const filtered = getFiltered()
   const appVersion = '1.0.45'
@@ -462,11 +454,10 @@ export default function App() {
       <button onClick={locateMe} title="Locatie" style={{width:40,height:40,borderRadius:10,border:'1px solid rgba(255,255,255,.2)',background:'rgba(11,31,51,.88)',color:'#fff',cursor:'pointer',fontSize:18}}>📍</button>
       <button onClick={loadNearby} title="Dichtstbijzijnde halte" className="blinkGreen" style={{width:40,height:40,borderRadius:10,border:'2px solid #00E676',background:'rgba(11,31,51,.88)',color:'#fff',cursor:'pointer',fontSize:18}}>🚏</button>
     </div>
-    <button onClick={()=>playSelectedBeep()} title={BEEP_DEFS[beepIndex].name} style={{position:'absolute',right:10,bottom:12,width:46,height:46,borderRadius:12,border:'1px solid rgba(255,255,255,.2)',background:'rgba(11,31,51,.9)',color:'#fff',cursor:'pointer',fontSize:22,zIndex:6}}>🔊</button>
     <div style={{position:'absolute',left:10,bottom:12,background:'rgba(11,31,51,.72)',color:'#9fb3c8',fontSize:11,padding:'3px 8px',borderRadius:8,zIndex:5}}>v{appVersion}</div>
     <div className={`panel ${panelSize===0?'mini':panelSize===1?'small':''}`}>
       <div style={{display:'flex',gap:6,alignItems:'center'}}>
-        <img src="/icons/dda_logo.png" alt="DDA" onClick={()=>setPanelSize(s => (s+1)%4)} title="Paneel openen/sluiten" style={{width:28,height:28,borderRadius:6,cursor:'pointer'}} />
+        <img src="/icons/dda_logo.png" alt="DDA" onClick={()=>setPanelSize(s => (s+1)%4)} title="Paneel openen/sluiten" style={{width:84,height:84,borderRadius:14,cursor:'pointer'}} />
         <h1 style={{flex:1,cursor:'pointer'}} onClick={()=>setPanelSize(s => (s+1)%4)}>{panelSize===0 ? `🚍 ${filtered.length}` : t('app')}</h1>
       </div>
       {panelSize>=1 && <>
@@ -480,25 +471,63 @@ export default function App() {
           <button onClick={fitVehicles}>{t('fit')}</button>
           <button className={autoFit?'active':''} onClick={()=>{setAutoFit(a=>!a); didFit.current=false}}>Auto-fit</button>
         </div>
-        <div className="row">
-          <button className={showStops?'active':''} onClick={()=>setShowStops(v=>!v)}>{t('stops')}</button>
-          <button className={showRoutes?'active':''} onClick={()=>setShowRoutes(v=>!v)}>{t('routes')}</button>
-          <button className={showTrails?'active':''} onClick={()=>setShowTrails(v=>!v)}>{t('trails')}</button>
-          <button onClick={loadNearby}>🚏 {t('nearby')}</button>
+        <div className="row" style={{flexWrap:'wrap'}}>
+          {([['lijnen','Lijnen'],['haltes','Haltes'],['taxis',"Taxi's"],['plan','Plan Bestemming'],['nabij','Nabije Haltes'],['instellingen','Instellingen']] as const).map(([k,label]) => (
+            <button key={k} className={menu===k?'active':''} onClick={()=>{ setMenu(k as any); if(k==='nabij') loadNearby(); }}>{label}</button>
+          ))}
         </div>
-        <div className="langRow">
-          {LANGS.map(l => <button key={l.k} className={`langBtn ${lang===l.k?'active':''}`} onClick={()=>setLang(l.k)}>{l.flag}</button>)}
-        </div>
-        <div className="row" style={{alignItems:'center'}}>
-          <label className="muted" style={{fontSize:12}}>🔊</label>
-          <select value={beepIndex} onChange={e => { const i = Number(e.target.value); setBeepIndex(i); localStorage.setItem('dda-beep-index', String(i)); playSelectedBeep(i, beepVolume) }} style={{flex:1}}>
-            {BEEP_DEFS.map((b,i)=><option key={b.name} value={i}>{b.name}</option>)}
-          </select>
-        </div>
-        <div className="row" style={{alignItems:'center'}}>
-          <label className="muted" style={{fontSize:12, minWidth:42}}>Vol {beepVolume}%</label>
-          <input type="range" min={0} max={100} value={beepVolume} onChange={e => { const v = Number(e.target.value); setBeepVolume(v); localStorage.setItem('dda-beep-volume', String(v)); }} style={{flex:1}} />
-        </div>
+
+        {menu==='instellingen' && <div className="item" style={{marginTop:8}}>
+          <div><strong>Instellingen</strong></div>
+          <div className="langRow" style={{marginTop:8}}>
+            {LANGS.map(l => <button key={l.k} className={`langBtn ${lang===l.k?'active':''}`} onClick={()=>setLang(l.k)}>{l.flag}</button>)}
+          </div>
+          <div className="row" style={{marginTop:8}}>
+            <button className={showStops?'active':''} onClick={()=>setShowStops(v=>!v)}>{t('stops')}</button>
+            <button className={showRoutes?'active':''} onClick={()=>setShowRoutes(v=>!v)}>{t('routes')}</button>
+            <button className={showTrails?'active':''} onClick={()=>setShowTrails(v=>!v)}>{t('trails')}</button>
+          </div>
+        </div>}
+
+        {menu==='plan' && <div className="item" style={{marginTop:8}}>
+          <div><strong>Plan Bestemming</strong></div>
+          <div className="row" style={{marginTop:8}}>
+            <input value={planDest} onChange={e=>setPlanDest(e.target.value)} placeholder="Bestemming (plaats/adres)" />
+          </div>
+          <div className="row" style={{marginTop:8}}>
+            <button onClick={()=>{
+              if (!planDest.trim()) return;
+              const q = encodeURIComponent(planDest.trim());
+              window.open(`https://www.google.com/maps/dir/?api=1&destination=${q}&travelmode=transit`, '_blank');
+            }}>Google Maps OV</button>
+            <button onClick={()=>{
+              if (!planDest.trim()) return;
+              const q = encodeURIComponent(planDest.trim());
+              window.open(`https://9292.nl/?naar=${q}`, '_blank');
+            }}>9292.nl</button>
+          </div>
+        </div>}
+
+        {menu==='taxis' && <div className="item" style={{marginTop:8, maxHeight:260, overflowY:'auto'}}>
+          <div><strong>Taxi's</strong></div>
+          <div className="muted" style={{marginTop:6}}>Zeeuwse Huub / Regiotaxi reserveren: 088 - 1539 777 (GV Zeeland, 07:00–23:00).</div>
+          <div className="muted" style={{marginTop:6}}>Huub/De Lijn (Vlaanderen): 088 1539 777.</div>
+          <div className="muted" style={{marginTop:6}}>Bel altijd een taxi uit het eigen gebied (boven/onder water gescheiden).</div>
+          <div style={{marginTop:8}}><a href="tel:0881539777" style={{color:'#1de9b6'}}>📞 Bel 088 1539 777</a></div>
+        </div>}
+
+        {menu==='nabij' && <div className="item" style={{marginTop:8}}>
+          <div style={{display:'flex',justifyContent:'space-between',alignItems:'center'}}><strong>Nabije Haltes</strong><button onClick={loadNearby}>Zoek</button></div>
+          <div className="muted" style={{marginTop:6}}>Gebruik locatie om haltes dichtbij te tonen.</div>
+          <div className="row" style={{marginTop:8}}>
+            <button className={pickMode?'active':''} onClick={()=>setPickMode(v=>!v)}>{pickMode?'Klik nu op de kaart…':'Kies locatie op kaart'}</button>
+            {manualLoc && <button onClick={()=>setManualLoc(null)}>Wis locatie</button>}
+          </div>
+          {manualLoc && <div className="muted" style={{marginTop:6}}>Handmatige locatie: {manualLoc.lat.toFixed(5)}, {manualLoc.lon.toFixed(5)}</div>}
+        </div>}
+
+        {menu==='lijnen' && <div className="muted" style={{marginTop:8}}>Gebruik het filterveld hierboven voor lijnnummer of bestemming. “Volg lijn” verschijnt bij een filter.</div>}
+        {menu==='haltes' && <div className="muted" style={{marginTop:8}}>Klik op een halte op de kaart of gebruik “Nabije Haltes”.</div>}
         <div className="muted">{status}</div>
         {busAlarm && <div className="item" style={{marginTop:6, background: alarmRinging ? 'rgba(255,82,82,.25)' : 'rgba(255,193,7,.12)', border:'1px solid rgba(255,193,7,.35)'}}>
           <div><strong>{alarmRinging?'🚨 ALARM':'⏰ Alarm'}</strong> lijn {busAlarm.line} → {busAlarm.dest}</div>

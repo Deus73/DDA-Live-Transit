@@ -222,4 +222,6 @@
     <string name="no_live_bus_line">لا توجد حافلة نشطة على هذا الخط الآن. الرحلة التالية أدناه.</string>
     <string name="stops_count">%1$d محطة</string>
     <string name="lines_count">%1$d خط</string>
+    <string name="calculate_route">احسب المسار</string>
+    <string name="busy">جارٍ...</string>
 </resources>

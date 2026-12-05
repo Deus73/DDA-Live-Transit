@@ -252,7 +252,7 @@ fun LiveMapScreen(
             modifier = Modifier
                 .align(Alignment.TopStart)
                 .padding(start = 8.dp, top = 8.dp)
-                .height(36.dp)
+                .height(72.dp)
                 .clickable { panelOpen = !panelOpen },
             contentScale = androidx.compose.ui.layout.ContentScale.Fit
         )
@@ -552,7 +552,7 @@ fun LiveMapScreen(
 
         SmallFloatingActionButton(
             onClick = { planOpen = !planOpen },
-            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 184.dp)
+            modifier = Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = 72.dp)
         ) { Text("🧭") }
 
         if (planOpen) {
@@ -608,7 +608,7 @@ private fun TripPlannerBar(
             OutlinedTextField(value = dest, onValueChange = { dest = it }, label = { Text(stringResource(R.string.destination_hint)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(value = time, onValueChange = { time = it }, label = { Text(stringResource(R.string.departure)) }, singleLine = true, modifier = Modifier.width(96.dp))
-                Button(onClick = { onCalculate(dest, time) }, enabled = !loading, modifier = Modifier.weight(1f)) { Text(if (loading) "Bezig…" else "Bereken route") }
+                Button(onClick = { onCalculate(dest, time) }, enabled = !loading, modifier = Modifier.weight(1f)) { Text(if (loading) stringResource(R.string.busy) else stringResource(R.string.calculate_route)) }
             }
             if (!result.isNullOrBlank()) {
                 Text(result, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)

@@ -222,4 +222,6 @@
     <string name="no_live_bus_line">Niciun autobuz activ pe această linie acum. Următoarea cursă mai jos.</string>
     <string name="stops_count">%1$d stații</string>
     <string name="lines_count">%1$d linii</string>
+    <string name="calculate_route">Calculează ruta</string>
+    <string name="busy">Se lucrează…</string>
 </resources>

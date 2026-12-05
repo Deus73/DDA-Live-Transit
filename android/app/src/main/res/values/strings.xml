@@ -220,4 +220,6 @@
     <string name="departure">Vertrek</string>
     <string name="stops_count">%1$d haltes</string>
     <string name="lines_count">%1$d lijnen</string>
+    <string name="calculate_route">Bereken route</string>
+    <string name="busy">Bezig…</string>
 </resources>
