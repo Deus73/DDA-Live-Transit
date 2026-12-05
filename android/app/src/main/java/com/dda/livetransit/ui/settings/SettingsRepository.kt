@@ -60,7 +60,7 @@ class SettingsRepository @Inject constructor(
             showTrainRoutes = p[showTrainRoutesKey] ?: true,
             showHuub = p[showHuubKey] ?: true,
             showTrails = p[showTrailsKey] ?: false,
-            beepSoundIndex = (p[beepSoundIndexKey] ?: 0).coerceIn(0, 9),
+            beepSoundIndex = (p[beepSoundIndexKey] ?: 0).coerceIn(0, 1),
             beepVolume = (p[beepVolumeKey] ?: 80).coerceIn(0, 100),
             themeMode = p[themeModeKey]?.takeIf { it in setOf("system","light","dark") } ?: "system",
         )
@@ -76,7 +76,7 @@ class SettingsRepository @Inject constructor(
     suspend fun setShowTrainRoutes(value: Boolean) { context.settingsDataStore.edit { it[showTrainRoutesKey] = value } }
     suspend fun setShowHuub(value: Boolean) { context.settingsDataStore.edit { it[showHuubKey] = value } }
     suspend fun setShowTrails(value: Boolean) { context.settingsDataStore.edit { it[showTrailsKey] = value } }
-    suspend fun setBeepSoundIndex(value: Int) { context.settingsDataStore.edit { it[beepSoundIndexKey] = value.coerceIn(0, 9) } }
+    suspend fun setBeepSoundIndex(value: Int) { context.settingsDataStore.edit { it[beepSoundIndexKey] = value.coerceIn(0, 1) } }
     suspend fun setBeepVolume(value: Int) { context.settingsDataStore.edit { it[beepVolumeKey] = value.coerceIn(0, 100) } }
     suspend fun setThemeMode(value: String) { context.settingsDataStore.edit { it[themeModeKey] = value } }
 }

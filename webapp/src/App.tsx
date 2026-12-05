@@ -54,6 +54,10 @@ export default function App() {
     const n = Number(localStorage.getItem('dda-beep-index') || '0')
     return Number.isFinite(n) ? Math.max(0, Math.min(BEEP_DEFS.length - 1, n)) : 0
   })
+  const [beepVolume, setBeepVolume] = useState<number>(() => {
+    const n = Number(localStorage.getItem('dda-beep-volume') || '100')
+    return Number.isFinite(n) ? Math.max(0, Math.min(100, n)) : 100
+  })
   const [clock, setClock] = useState(new Date())
   const didFit = useRef(false)
   const routeShapesRef = useRef<any | null>(null)
@@ -435,11 +439,11 @@ export default function App() {
     }, () => setStatus(t('locDenied')), { enableHighAccuracy: true, timeout: 8000 })
   }
 
-  function playSelectedBeep(idx = beepIndex) {
+  function playSelectedBeep(idx = beepIndex, vol = beepVolume) {
     try {
       const def = BEEP_DEFS[Math.max(0, Math.min(BEEP_DEFS.length - 1, idx))]
       const a = new Audio(def.src)
-      a.volume = 1.0
+      a.volume = Math.max(0, Math.min(100, vol)) / 100
       void a.play().catch(() => {})
     } catch {}
   }
@@ -487,9 +491,13 @@ export default function App() {
         </div>
         <div className="row" style={{alignItems:'center'}}>
           <label className="muted" style={{fontSize:12}}>🔊</label>
-          <select value={beepIndex} onChange={e => { const i = Number(e.target.value); setBeepIndex(i); localStorage.setItem('dda-beep-index', String(i)); playSelectedBeep(i) }} style={{flex:1}}>
+          <select value={beepIndex} onChange={e => { const i = Number(e.target.value); setBeepIndex(i); localStorage.setItem('dda-beep-index', String(i)); playSelectedBeep(i, beepVolume) }} style={{flex:1}}>
             {BEEP_DEFS.map((b,i)=><option key={b.name} value={i}>{b.name}</option>)}
           </select>
+        </div>
+        <div className="row" style={{alignItems:'center'}}>
+          <label className="muted" style={{fontSize:12, minWidth:42}}>Vol {beepVolume}%</label>
+          <input type="range" min={0} max={100} value={beepVolume} onChange={e => { const v = Number(e.target.value); setBeepVolume(v); localStorage.setItem('dda-beep-volume', String(v)); }} style={{flex:1}} />
         </div>
         <div className="muted">{status}</div>
         {busAlarm && <div className="item" style={{marginTop:6, background: alarmRinging ? 'rgba(255,82,82,.25)' : 'rgba(255,193,7,.12)', border:'1px solid rgba(255,193,7,.35)'}}>
