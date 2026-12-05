@@ -181,7 +181,11 @@ fun SettingsScreen(
             val uriHandlerUpdate = LocalUriHandler.current
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = { viewModel.checkForUpdates() }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.check_updates)) }
-                androidx.compose.material3.OutlinedButton(onClick = { uriHandlerUpdate.openUri("https://transit.dda.network/app/") }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.dda_app_store)) }
+                androidx.compose.material3.OutlinedButton(onClick = { uriHandlerUpdate.openUri("https://transit.dda.network/") }, modifier = Modifier.weight(1f)) { Text("Web App") }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                androidx.compose.material3.OutlinedButton(onClick = { uriHandlerUpdate.openUri("https://www.digitaldopeadvisors.com/") }, modifier = Modifier.weight(1f)) { Text("digitaldopeadvisors.com") }
+                androidx.compose.material3.OutlinedButton(onClick = { uriHandlerUpdate.openUri("https://deus73.github.io/ask-for-help-dda/") }, modifier = Modifier.weight(1f)) { Text("ASK HELP DDA") }
             }
             if (updateStatus.isNotBlank()) Text(updateStatus, style = MaterialTheme.typography.labelSmall)
             if (!updateUrl.isNullOrBlank()) Button(onClick = { uriHandlerUpdate.openUri(updateUrl!!) }, modifier = Modifier.fillMaxWidth()) { Text("Download update") }
