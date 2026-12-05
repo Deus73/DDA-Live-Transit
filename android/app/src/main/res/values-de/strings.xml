@@ -212,4 +212,6 @@
     <string name="no_departure_times">Keine Abfahrtszeiten</string>
     <string name="plan_trip">Fahrt planen</string>
     <string name="departure">Abfahrt</string>
+    <string name="stops_count">%1$d Haltestellen</string>
+    <string name="lines_count">%1$d Linien</string>
 </resources>

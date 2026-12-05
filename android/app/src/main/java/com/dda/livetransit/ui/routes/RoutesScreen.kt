@@ -43,7 +43,7 @@ fun RoutesScreen(modifier: Modifier = Modifier, viewModel: RoutesViewModel = hil
             trailingIcon = { if (query.isNotBlank()) androidx.compose.material3.TextButton(onClick = { viewModel.setQuery("") }) { Text(stringResource(R.string.clear)) } }
         )
         msg?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
-        if (routes.isNotEmpty()) Text("${routes.size} lijnen", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (routes.isNotEmpty()) Text(stringResource(R.string.lines_count, routes.size), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (routes.isEmpty() && msg == null) {
             Text(if (query.isBlank()) "Geen lijnen geladen. Sync GTFS in Instellingen." else "Geen lijnen gevonden voor \"$query\".", style = MaterialTheme.typography.bodySmall)
         }

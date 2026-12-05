@@ -212,4 +212,6 @@
     <string name="no_departure_times">Pas d’horaires</string>
     <string name="plan_trip">Planifier trajet</string>
     <string name="departure">Départ</string>
+    <string name="stops_count">%1$d arrêts</string>
+    <string name="lines_count">%1$d lignes</string>
 </resources>

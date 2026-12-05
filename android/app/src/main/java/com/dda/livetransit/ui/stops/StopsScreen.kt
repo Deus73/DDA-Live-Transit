@@ -44,7 +44,7 @@ fun StopsScreen(
             trailingIcon = { if (state.query.isNotBlank()) androidx.compose.material3.TextButton(onClick = { viewModel.setQuery("") }) { Text(stringResource(R.string.clear)) } }
         )
         if (state.loading) Text(stringResource(R.string.loading), style = MaterialTheme.typography.bodySmall)
-        if (!state.loading) Text("${state.stops.size} haltes", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (!state.loading) Text(stringResource(R.string.stops_count, state.stops.size), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         state.selectedStop?.let { stop ->
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {

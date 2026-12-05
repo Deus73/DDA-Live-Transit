@@ -212,4 +212,6 @@
     <string name="no_departure_times">No departure times</string>
     <string name="plan_trip">Plan trip</string>
     <string name="departure">Depart</string>
+    <string name="stops_count">%1$d stops</string>
+    <string name="lines_count">%1$d lines</string>
 </resources>

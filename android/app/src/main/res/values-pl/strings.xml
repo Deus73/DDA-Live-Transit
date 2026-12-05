@@ -212,4 +212,6 @@
     <string name="no_departure_times">Brak godzin odjazdów</string>
     <string name="plan_trip">Zaplanuj podróż</string>
     <string name="departure">Odjazd</string>
+    <string name="stops_count">%1$d przystanków</string>
+    <string name="lines_count">%1$d linii</string>
 </resources>

@@ -218,4 +218,6 @@
     <string name="no_departure_times">Geen vertrektijden</string>
     <string name="plan_trip">Rit plannen</string>
     <string name="departure">Vertrek</string>
+    <string name="stops_count">%1$d haltes</string>
+    <string name="lines_count">%1$d lijnen</string>
 </resources>
