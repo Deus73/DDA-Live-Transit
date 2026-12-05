@@ -286,16 +286,16 @@ fun LiveMapScreen(
                     }
                     Text(if (state.loading) stringResource(R.string.loading) else stringResource(R.string.vehicles_count, state.vehicles.size), style = MaterialTheme.typography.bodySmall)
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
-                        FilterChip(selected = state.lineFilter.isNullOrBlank(), onClick = { viewModel.setLineFilter(null) }, label = { Text("Alle", maxLines = 1) }, modifier = Modifier.weight(1f))
-                        FilterChip(selected = state.mapMode == "normal", onClick = { viewModel.setMapMode("normal") }, label = { Text("Kaart", maxLines = 1) }, modifier = Modifier.weight(1f))
-                        FilterChip(selected = state.mapMode == "satellite", onClick = { viewModel.setMapMode("satellite") }, label = { Text("Sat", maxLines = 1) }, modifier = Modifier.weight(1f))
+                        FilterChip(selected = state.lineFilter.isNullOrBlank(), onClick = { viewModel.setLineFilter(null) }, label = { Text(stringResource(R.string.all), maxLines = 1) }, modifier = Modifier.weight(1f))
+                        FilterChip(selected = state.mapMode == "normal", onClick = { viewModel.setMapMode("normal") }, label = { Text(stringResource(R.string.map), maxLines = 1) }, modifier = Modifier.weight(1f))
+                        FilterChip(selected = state.mapMode == "satellite", onClick = { viewModel.setMapMode("satellite") }, label = { Text(stringResource(R.string.sat), maxLines = 1) }, modifier = Modifier.weight(1f))
                         FilterChip(selected = state.use3D, onClick = { viewModel.toggle3D() }, label = { Text("3D", maxLines = 1) }, modifier = Modifier.weight(1f))
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
                         FilterChip(selected = state.mapMode == "dark", onClick = { viewModel.setMapMode("dark") }, label = { Text("Dark", maxLines = 1) }, modifier = Modifier.weight(1f))
-                        FilterChip(selected = state.mapMode == "nightvision", onClick = { viewModel.setMapMode("nightvision") }, label = { Text("Nacht", maxLines = 1) }, modifier = Modifier.weight(1f))
-                        FilterChip(selected = state.mapMode == "terrain", onClick = { viewModel.setMapMode("terrain") }, label = { Text("Terrein", maxLines = 1) }, modifier = Modifier.weight(1f))
-                        FilterChip(selected = state.showVehicleRoutes, onClick = { viewModel.toggleShowVehicleRoutes() }, label = { Text("Routes", maxLines = 1) }, modifier = Modifier.weight(1f))
+                        FilterChip(selected = state.mapMode == "nightvision", onClick = { viewModel.setMapMode("nightvision") }, label = { Text(stringResource(R.string.night), maxLines = 1) }, modifier = Modifier.weight(1f))
+                        FilterChip(selected = state.mapMode == "terrain", onClick = { viewModel.setMapMode("terrain") }, label = { Text(stringResource(R.string.terrain), maxLines = 1) }, modifier = Modifier.weight(1f))
+                        FilterChip(selected = state.showVehicleRoutes, onClick = { viewModel.toggleShowVehicleRoutes() }, label = { Text(stringResource(R.string.routes), maxLines = 1) }, modifier = Modifier.weight(1f))
                     }
                     OutlinedTextField(
                         value = state.lineFilter ?: "",
@@ -360,7 +360,7 @@ fun LiveMapScreen(
             val intent = intents.firstOrNull { it != null }
             if (intent != null) runCatching { context.startActivity(intent) }
             else runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://wallet.google/"))) }
-        }, modifier = Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = 132.dp)) { Text("💳", style = MaterialTheme.typography.titleMedium) }
+        }, modifier = Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = 12.dp)) { Text("💳", style = MaterialTheme.typography.titleMedium) }
 
         SmallFloatingActionButton(
             onClick = { com.dda.livetransit.ui.BeepPlayer.play(context, state.beepSoundIndex, state.beepVolume) },
@@ -409,9 +409,9 @@ fun LiveMapScreen(
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(stringResource(R.string.stop_timetable_title, stopSel.name), style = MaterialTheme.typography.titleSmall)
                             val platformTxt = if (stopSel.stopIds.size > 1) "${stopSel.stopIds.size} samengevoegde haltes • " else ""
-                            Text("${platformTxt}${state.stopDepartures.size} vertrekken", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("${platformTxt}${stringResource(R.string.departures, state.stopDepartures.size)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             androidx.compose.material3.TextButton(onClick = { viewModel.followBusForRoute(next?.routeShortName ?: next?.routeLongName) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 0.dp)) {
-                                Text("🚌 Volg live bus", style = MaterialTheme.typography.labelMedium)
+                                Text(stringResource(R.string.follow_live_bus), style = MaterialTheme.typography.labelMedium)
                             }
                         }
                     }
@@ -421,7 +421,7 @@ fun LiveMapScreen(
                         val first = state.stopDepartures.first()
                         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
                             Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text("🚏 Eerstvolgende", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                Text(stringResource(R.string.first_next), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                                 Text(
                                     "${first.departureTime}  Lijn ${first.routeShortName ?: first.routeLongName ?: "?"}",
                                     style = MaterialTheme.typography.titleMedium,
@@ -432,7 +432,7 @@ fun LiveMapScreen(
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onPrimaryContainer
                                 )
-                                Text("Tik busafbeelding om live te volgen", style = MaterialTheme.typography.labelSmall)
+                                Text(stringResource(R.string.tap_bus_follow), style = MaterialTheme.typography.labelSmall)
                             }
                         }
                         Text(stringResource(R.string.upcoming_departures), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
@@ -483,7 +483,7 @@ fun LiveMapScreen(
                         AssistChip(onClick = { viewModel.closeNearbyPanel() }, label = { Text(stringResource(R.string.close)) })
                     }
                     if (state.nearbyLoading) {
-                        Text("Zoeken...", style = MaterialTheme.typography.bodySmall)
+                        Text(stringResource(R.string.searching), style = MaterialTheme.typography.bodySmall)
                     } else if (state.nearbyStops.isEmpty()) {
                         Text(stringResource(R.string.no_stops_sync), style = MaterialTheme.typography.bodySmall)
                     } else {
@@ -513,7 +513,7 @@ fun LiveMapScreen(
                                     }
                                     val deps = ns.departures.take(3)
                                     if (deps.isEmpty()) {
-                                        Text("Geen vertrektijden", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                                        Text(stringResource(R.string.no_departure_times), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
                                     } else {
                                         deps.forEach { d ->
                                             val tag = flexServiceTag(d.routeShortName, d.routeLongName, d.headsign)
@@ -602,12 +602,12 @@ private fun TripPlannerBar(
     Card(modifier = modifier, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f))) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Rit plannen", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                Text(stringResource(R.string.plan_trip), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
                 AssistChip(onClick = onClose, label = { Text(stringResource(R.string.close)) })
             }
             OutlinedTextField(value = dest, onValueChange = { dest = it }, label = { Text(stringResource(R.string.destination_hint)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(value = time, onValueChange = { time = it }, label = { Text("Vertrek") }, singleLine = true, modifier = Modifier.width(96.dp))
+                OutlinedTextField(value = time, onValueChange = { time = it }, label = { Text(stringResource(R.string.departure)) }, singleLine = true, modifier = Modifier.width(96.dp))
                 Button(onClick = { onCalculate(dest, time) }, enabled = !loading, modifier = Modifier.weight(1f)) { Text(if (loading) "Bezig…" else "Bereken route") }
             }
             if (!result.isNullOrBlank()) {

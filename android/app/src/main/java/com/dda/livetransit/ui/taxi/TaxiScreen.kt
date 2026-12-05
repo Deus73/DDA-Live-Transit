@@ -58,13 +58,13 @@ fun TaxiScreen(modifier: Modifier = Modifier, vm: TaxiViewModel = hiltViewModel(
     }
 
     LazyColumn(modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        item { Text("Taxi's & Regiotaxi", style = MaterialTheme.typography.headlineSmall) }
+        item { Text(stringResource(R.string.taxi_title), style = MaterialTheme.typography.headlineSmall) }
 
         item {
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f)), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Zeeuwse Huub / Regiotaxi reserveren", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-                    Text("Telefonisch boeken, 7 dagen per week 07:00–23:00 (GV Zeeland).", style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.taxi_reserve_title), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                    Text(stringResource(R.string.taxi_reserve_sub), style = MaterialTheme.typography.bodySmall)
                     ReservationRow("Regiotaxi Walcheren", "088 235 8050") { dial("0882358050") }
                     ReservationRow("Regiotaxi Oosterschelde", "0113 74 50 50") { dial("0113745050") }
                     ReservationRow("Regiotaxi Hulst/Sluis/Terneuzen", "088 235 8010") { dial("0882358010") }
@@ -75,10 +75,10 @@ fun TaxiScreen(modifier: Modifier = Modifier, vm: TaxiViewModel = hiltViewModel(
         item {
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.22f)), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Huub / buurtbus informatie", style = MaterialTheme.typography.titleSmall)
-                    Text("Huub/De Lijn (Vlaanderen): bel 088 1539 777.", style = MaterialTheme.typography.bodySmall)
-                    Text("Buurtbus/Regiotaxi Zeeland: gebruik de reserveringsnummers hierboven of check de vervoerder in je regio.", style = MaterialTheme.typography.bodySmall)
-                    Text("Huub/buurtbus ritten en haltes worden op de kaart getoond wanneer de laag is ingeschakeld in Instellingen.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.huub_info_title), style = MaterialTheme.typography.titleSmall)
+                    Text(stringResource(R.string.huub_info_vl), style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.huub_info_zeeland), style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.huub_map_note), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -91,17 +91,17 @@ fun TaxiScreen(modifier: Modifier = Modifier, vm: TaxiViewModel = hiltViewModel(
             )
         }
         item {
-            OutlinedTextField(value = q, onValueChange = { q = it }, label = { Text("Zoek taxi, plaats of gemeente") }, singleLine = true, modifier = Modifier.fillMaxWidth(), trailingIcon = { if (q.isNotBlank()) TextButton(onClick = { q = "" }) { Text("Wis") } })
+            OutlinedTextField(value = q, onValueChange = { q = it }, label = { Text(stringResource(R.string.search_taxi)) }, singleLine = true, modifier = Modifier.fillMaxWidth(), trailingIcon = { if (q.isNotBlank()) TextButton(onClick = { q = "" }) { Text("Wis") } })
         }
-        item { Text("${filteredTaxis.size} taxi's", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        item { Text("⚠️ Boven water kun je geen taxi bellen om onder water rond te rijden: Zeeuws-Vlaanderen en de rest van Zeeland blijven gescheiden.", style = MaterialTheme.typography.labelSmall) }
+        item { Text(stringResource(R.string.taxis_count, filteredTaxis.size), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        item { Text(stringResource(R.string.water_warning), style = MaterialTheme.typography.labelSmall) }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 AssistChip(onClick = { vm.refresh() }, label = { Text(stringResource(R.string.my_area)) })
                 AssistChip(onClick = { vm.showAllInWaterGroup() }, label = { Text(stringResource(R.string.whole_area)) })
             }
         }
-        item { Text("Gemeenten", style = MaterialTheme.typography.labelLarge) }
+        item { Text(stringResource(R.string.municipalities), style = MaterialTheme.typography.labelLarge) }
         item {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 state.allMunicipalities.chunked(3).forEach { row ->
@@ -134,33 +134,33 @@ fun TaxiScreen(modifier: Modifier = Modifier, vm: TaxiViewModel = hiltViewModel(
                             Text(taxi.services.joinToString(" • "), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
                         }
                         if (taxi.phone.isNotBlank()) {
-                            Button(onClick = { dial(taxi.phone) }, modifier = Modifier.fillMaxWidth()) { Text("📞 Bel ${taxi.phone}") }
+                            Button(onClick = { dial(taxi.phone) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.call_number, taxi.phone)) }
                         } else {
-                            OutlinedButton(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth()) { Text("Geen nummer bekend") }
+                            OutlinedButton(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.no_number_known)) }
                         }
                     }
                 }
             }
         }
         if (filteredTaxis.isEmpty()) {
-            item { Text("Geen taxi's gevonden. Probeer een andere gemeente of breid het gebied uit.", style = MaterialTheme.typography.bodySmall) }
+            item { Text(stringResource(R.string.no_taxis_found), style = MaterialTheme.typography.bodySmall) }
         }
 
         item {
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.18f)), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Taxi aanmelden / verwijderen", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-                    Text("Wil je als taxi op de lijst komen, of wil je verwijderd worden? Vul het formulier in; we openen je e-mailapp met het verzoek.", style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.taxi_apply_remove), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                    Text(stringResource(R.string.taxi_apply_text), style = MaterialTheme.typography.bodySmall)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         AssistChip(onClick = { contactType = "aanmelden" }, label = { Text(if (contactType == "aanmelden") "✓ Aanmelden" else "Aanmelden") })
                         AssistChip(onClick = { contactType = "verwijderen" }, label = { Text(if (contactType == "verwijderen") "✓ Verwijderen" else "Verwijderen") })
                     }
-                    OutlinedTextField(contactName, { contactName = it }, label = { Text("Naam") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(contactCompany, { contactCompany = it }, label = { Text("Bedrijfsnaam") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(contactPhone, { contactPhone = it }, label = { Text("Telefoonnummer") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(contactKvk, { contactKvk = it }, label = { Text("KvK / BTW (voor verificatie)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(contactMunicipality, { contactMunicipality = it }, label = { Text("Gemeente / werkgebied") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(contactMessage, { contactMessage = it }, label = { Text("Toelichting") }, minLines = 2, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(contactName, { contactName = it }, label = { Text(stringResource(R.string.name)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(contactCompany, { contactCompany = it }, label = { Text(stringResource(R.string.company_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(contactPhone, { contactPhone = it }, label = { Text(stringResource(R.string.phone_number)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(contactKvk, { contactKvk = it }, label = { Text(stringResource(R.string.kvk_vat)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(contactMunicipality, { contactMunicipality = it }, label = { Text(stringResource(R.string.municipality_area)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(contactMessage, { contactMessage = it }, label = { Text(stringResource(R.string.explanation)) }, minLines = 2, modifier = Modifier.fillMaxWidth())
                     Button(onClick = {
                         val subject = Uri.encode("DDA Live Transit - Taxi ${if (contactType == "aanmelden") "aanmelden" else "verwijderen"}")
                         val body = Uri.encode(
@@ -173,7 +173,7 @@ fun TaxiScreen(modifier: Modifier = Modifier, vm: TaxiViewModel = hiltViewModel(
                     }, modifier = Modifier.fillMaxWidth()) {
                         Text(stringResource(R.string.open_email_request))
                     }
-                    Text("We controleren KvK/BTW voordat een taxi wordt toegevoegd. Verwijderverzoeken worden na controle verwerkt.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.taxi_verify_note), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }

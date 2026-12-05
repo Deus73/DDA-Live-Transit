@@ -158,7 +158,7 @@ fun ProfileScreen(modifier: Modifier = Modifier) {
                                 else Text(stringResource(R.string.profile_no_photo), color = Color(0xFF9FB3C8))
                             }
                         }
-                        Text("Tik om te draaien", color = Color(0xFF9FB3C8), style = MaterialTheme.typography.labelSmall)
+                        Text(stringResource(R.string.tap_to_rotate), color = Color(0xFF9FB3C8), style = MaterialTheme.typography.labelSmall)
                     }
                 }
             }
@@ -216,7 +216,7 @@ fun ProfileScreen(modifier: Modifier = Modifier) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = { editingInfo = !editingInfo }) {
                         Icon(Icons.Default.Edit, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                        Text(if (editingInfo) " Klaar" else " Bewerken", color = MaterialTheme.colorScheme.primary)
+                        Text(if (editingInfo) " ${stringResource(R.string.done)}" else " ${stringResource(R.string.edit)}", color = MaterialTheme.colorScheme.primary)
                     }
                 }
                 Field("Contactinfo", contactinfo, singleLine = false, minLines = 2) { v -> contactinfo = v; writeMeta(dir, "contactinfo", v) }
@@ -226,7 +226,7 @@ fun ProfileScreen(modifier: Modifier = Modifier) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(stringResource(R.string.profile_id_front) + " / " + stringResource(R.string.profile_id_back), style = MaterialTheme.typography.titleSmall)
-                Text("Tik op een kaart om te vergroten en te draaien", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.tap_to_enlarge_rotate), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Box {
                 IconButton(onClick = { editIdMenu = true }) { Icon(Icons.Default.Edit, "Edit ID") }
