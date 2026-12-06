@@ -23,3 +23,8 @@ button{cursor:pointer} button.active{background:#1de9b6;color:#082018;border-col
 .langRow{display:flex;gap:4px;flex-wrap:wrap;margin:6px 0}
 .langBtn{padding:2px 6px;font-size:14px;line-height:1;border-radius:8px;background:#132b42;border:1px solid #2a4a66}
 .langBtn.active{background:#1de9b6;color:#082018;border-color:#1de9b6}
+.rightNav{position:absolute;top:120px;right:10px;display:flex;flex-direction:column;gap:8px;z-index:7}
+.rightNav button{min-width:92px;padding:10px 10px;border-radius:12px;border:1px solid rgba(255,255,255,.18);background:rgba(11,31,51,.9);color:#fff;cursor:pointer;font-size:12px;font-weight:700;box-shadow:0 4px 16px rgba(0,0,0,.25)}
+.rightNav button.active{background:#0d6efd;border-color:#5aa2ff}
+
+.maplibregl-ctrl-top-right{top:10px;right:120px;}
