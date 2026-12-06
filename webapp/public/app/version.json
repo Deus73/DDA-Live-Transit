@@ -1,8 +1,6 @@
 {
-  "version": "1.0.46",
-  "versionCode": 47,
-  "app": "DDA Live Transit",
-  "apkUrl": "https://transit.dda.network/app/dda-live-transit-v1.0.46.apk",
-  "releaseNotes": "Alleen OV Piep en OV Piep Luid; volumebalk werkt voor piepjes.",
-  "updatedAt": "2026-12-05T12:35:00Z"
+  "version": "1.0.54",
+  "versionCode": 55,
+  "apkUrl": "https://transit.dda.network/app/dda-live-transit-v1.0.54.apk",
+  "releaseNotes": "Taaldekking verbeterd, wallet/ritplanner-knoppen verplaatst, DDA-logo aangepast."
 }
