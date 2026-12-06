@@ -450,9 +450,14 @@ export default function App() {
       <div className="clockTime">{fmtTime} <span className="liveBadge">LIVE</span></div>
       <div className="clockDate">{fmtDate}</div>
     </div>
-    <div style={{position:'absolute',right:10,top:110,display:'flex',flexDirection:'column',gap:8,zIndex:6}}>
-      <button onClick={locateMe} title="Locatie" style={{width:40,height:40,borderRadius:10,border:'1px solid rgba(255,255,255,.2)',background:'rgba(11,31,51,.88)',color:'#fff',cursor:'pointer',fontSize:18}}>📍</button>
-      <button onClick={loadNearby} title="Dichtstbijzijnde halte" className="blinkGreen" style={{width:40,height:40,borderRadius:10,border:'2px solid #00E676',background:'rgba(11,31,51,.88)',color:'#fff',cursor:'pointer',fontSize:18}}>🚏</button>
+    <div className="rightNav">
+      <button className={menu==='haltes'?'active':''} onClick={()=>{setMenu('haltes'); setPanelSize(p=>p<2?2:p);}}>Haltes</button>
+      <button className={menu==='lijnen'?'active':''} onClick={()=>{setMenu('lijnen'); setPanelSize(p=>p<2?2:p);}}>Lijnen</button>
+      <button className={menu==='taxis'?'active':''} onClick={()=>{setMenu('taxis'); setPanelSize(p=>p<2?2:p);}}>Taxi's</button>
+      <button className={menu==='plan'?'active':''} onClick={()=>{setMenu('plan'); setPanelSize(p=>p<2?2:p);}}>Plan Bestemming</button>
+      <button className={menu==='nabij'?'active':''} onClick={()=>{setMenu('nabij'); setPanelSize(p=>p<2?2:p); loadNearby();}}>Nabije Haltes</button>
+      <button className={menu==='instellingen'?'active':''} onClick={()=>{setMenu('instellingen'); setPanelSize(p=>p<2?2:p);}}>Instellingen</button>
+      <button onClick={locateMe} title="Locatie">📍 Locatie</button>
     </div>
     <div style={{position:'absolute',left:10,bottom:12,background:'rgba(11,31,51,.72)',color:'#9fb3c8',fontSize:11,padding:'3px 8px',borderRadius:8,zIndex:5}}>v{appVersion}</div>
     <div className={`panel ${panelSize===0?'mini':panelSize===1?'small':''}`}>
@@ -470,11 +475,6 @@ export default function App() {
           <button onClick={locateMe}>📍 {t('loc')}</button>
           <button onClick={fitVehicles}>{t('fit')}</button>
           <button className={autoFit?'active':''} onClick={()=>{setAutoFit(a=>!a); didFit.current=false}}>Auto-fit</button>
-        </div>
-        <div className="row" style={{flexWrap:'wrap'}}>
-          {([['lijnen','Lijnen'],['haltes','Haltes'],['taxis',"Taxi's"],['plan','Plan Bestemming'],['nabij','Nabije Haltes'],['instellingen','Instellingen']] as const).map(([k,label]) => (
-            <button key={k} className={menu===k?'active':''} onClick={()=>{ setMenu(k as any); if(k==='nabij') loadNearby(); }}>{label}</button>
-          ))}
         </div>
 
         {menu==='instellingen' && <div className="item" style={{marginTop:8}}>
@@ -509,11 +509,14 @@ export default function App() {
         </div>}
 
         {menu==='taxis' && <div className="item" style={{marginTop:8, maxHeight:260, overflowY:'auto'}}>
-          <div><strong>Taxi's</strong></div>
-          <div className="muted" style={{marginTop:6}}>Zeeuwse Huub / Regiotaxi reserveren: 088 - 1539 777 (GV Zeeland, 07:00–23:00).</div>
-          <div className="muted" style={{marginTop:6}}>Huub/De Lijn (Vlaanderen): 088 1539 777.</div>
-          <div className="muted" style={{marginTop:6}}>Bel altijd een taxi uit het eigen gebied (boven/onder water gescheiden).</div>
-          <div style={{marginTop:8}}><a href="tel:0881539777" style={{color:'#1de9b6'}}>📞 Bel 088 1539 777</a></div>
+          <div><strong>Taxi's & Regiotaxi</strong></div>
+          <div style={{marginTop:8}}><strong>Zeeuwse Huub / Regiotaxi reserveren</strong></div>
+          <div className="muted" style={{marginTop:4}}>Telefonisch boeken, 7 dagen per week 07:00–23:00 (GV Zeeland).</div>
+          <div style={{marginTop:6}}><a href="tel:0881539777" style={{color:'#1de9b6'}}>📞 Bel 088 1539 777</a></div>
+          <div style={{marginTop:10}}><strong>Huub / buurtbus informatie</strong></div>
+          <div className="muted" style={{marginTop:4}}>Huub/De Lijn (Vlaanderen): bel 088 1539 777.</div>
+          <div className="muted" style={{marginTop:4}}>Buurtbus/Regiotaxi Zeeland: gebruik de reserveringsnummers of check de vervoerder in je regio.</div>
+          <div className="muted" style={{marginTop:8}}>⚠️ Boven water kun je geen taxi bellen om onder water rond te rijden: Zeeuws-Vlaanderen en de rest van Zeeland blijven gescheiden.</div>
         </div>}
 
         {menu==='nabij' && <div className="item" style={{marginTop:8}}>
