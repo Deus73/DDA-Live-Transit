@@ -93,6 +93,9 @@ data class LiveMapUiState(
     val showBusRoutes: Boolean = true,
     val showTrainStops: Boolean = true,
     val showTrainRoutes: Boolean = true,
+    val vehicleModeFilter: String = "all", // all|bus|train (UI not wired yet)
+    val busCount: Int = 0,
+    val trainCount: Int = 0,
     val showHuub: Boolean = true,
     val showTrails: Boolean = false,
     val vehicleTrails: List<List<Pair<Double, Double>>> = emptyList(),
@@ -383,6 +386,8 @@ class LiveMapViewModel @Inject constructor(
                     }
                 }
                 val trails = if (_uiState.value.showTrails) processed.filtered.mapNotNull { v -> trailPoints[v.id]?.takeIf { it.size >= 2 }?.toList() } else emptyList()
+                val busCount = processed.allVehicles.count { !looksLikeTrain(it) }
+                val trainCount = processed.allVehicles.count { looksLikeTrain(it) }
                 _uiState.value = _uiState.value.copy(
                     vehicles = processed.filtered,
                     allVehicles = processed.allVehicles,
@@ -393,6 +398,8 @@ class LiveMapViewModel @Inject constructor(
                     lastUpdateEpochSeconds = nowTs,
                     alarmVehicleId = processed.alarmId,
                     vehicleTrails = trails,
+                    busCount = busCount,
+                    trainCount = trainCount,
                 )
                 if (_uiState.value.showVehicleRoutes && _uiState.value.lineFilter.isNullOrBlank()) loadStaticOverlay()
             } catch (e: Exception) {
@@ -725,6 +732,18 @@ class LiveMapViewModel @Inject constructor(
                 tripPlanDestLon = result.third?.second,
             )
         }
+    }
+
+    private fun looksLikeTrain(v: TransitVehicle): Boolean {
+        val op = (v.operator ?: "").lowercase()
+        val line = (v.lineNumber ?: "").uppercase()
+        val route = (v.routeId ?: "").uppercase()
+        val trip = (v.tripId ?: "").uppercase()
+        if (op.contains("ns") || op.contains("train") || op.contains("nmbs") || op.contains("sncb")) return true
+        if (line.startsWith("SPR") || line.startsWith("IC") || line.contains("SPRINTER") || line.contains("INTERCITY")) return true
+        if (Regex("^S\\d{1,3}$").matches(line)) return true
+        if (route.contains("IFF:") || trip.contains("IFF:")) return true
+        return false
     }
 
     private fun dedupeVehicles(vehicles: List<TransitVehicle>): List<TransitVehicle> {
