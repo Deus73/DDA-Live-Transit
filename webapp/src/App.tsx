@@ -108,6 +108,7 @@ export default function App() {
   const [pickMode, setPickMode] = useState(false)
   const [taxiQ, setTaxiQ] = useState('')
   const [taxiMun, setTaxiMun] = useState<string | null>(null)
+  const [logoMenuOpen, setLogoMenuOpen] = useState(false)
   const pickModeRef = useRef(false)
   useEffect(() => { pickModeRef.current = pickMode }, [pickMode])
 
@@ -546,10 +547,20 @@ export default function App() {
     </div>
     <div style={{position:'absolute',left:10,bottom:12,background:'rgba(11,31,51,.72)',color:'#9fb3c8',fontSize:11,padding:'3px 8px',borderRadius:8,zIndex:5}}>v{appVersion}</div>
     <div className={`panel ${panelSize===0?'mini':panelSize===1?'small':''}`}>
-      <div style={{display:'flex',gap:6,alignItems:'center'}}>
-        <img src="/icons/dda_logo.png" alt="DDA" onClick={()=>setPanelSize(s => (s+1)%4)} title="Paneel openen/sluiten" style={{width:84,height:84,borderRadius:14,cursor:'pointer'}} />
+      <div style={{display:'flex',gap:6,alignItems:'center', position:'relative'}}>
+        <img src="/icons/dda_logo.png" alt="DDA" onClick={()=>setLogoMenuOpen(v=>!v)} title="DDA menu" style={{width:84,height:84,cursor:'pointer', background:'transparent'}} />
         <h1 style={{flex:1,cursor:'pointer'}} onClick={()=>setPanelSize(s => (s+1)%4)}>{panelSize===0 ? `🚍 ${filtered.length}` : t('app')}</h1>
       </div>
+      {logoMenuOpen && <div className="item" style={{marginTop:8}}>
+        <div><strong>DDA Live Transit</strong></div>
+        <div className="muted" style={{marginTop:4}}>Live OV voor Zeeland & Vlaanderen</div>
+        <div className="muted" style={{marginTop:4}}>Versie: webapp</div>
+        <div style={{marginTop:8,display:'grid',gap:6}}>
+          <a href="https://www.digitaldopeadvisors.com/" target="_blank" rel="noreferrer" style={{color:'#1de9b6'}}>digitaldopeadvisors.com</a>
+          <a href="https://transit.dda.network/" target="_blank" rel="noreferrer" style={{color:'#1de9b6'}}>transit.dda.network</a>
+          <a href="https://github.com/Deus73/DDA-Live-Transit/blob/master/PRIVACY_POLICY.md" target="_blank" rel="noreferrer" style={{color:'#9fb3c8'}}>Privacy</a>
+        </div>
+      </div>}
       {panelSize>=1 && <>
         <div className="row">
           <input value={filter} onChange={e=>setFilter(e.target.value)} placeholder={t('filter')} />

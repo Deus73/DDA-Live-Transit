@@ -14,11 +14,11 @@ button{cursor:pointer} button.active{background:#1de9b6;color:#082018;border-col
 .item{padding:4px 0;border-bottom:1px solid rgba(255,255,255,.06)}
 .badge{display:inline-block;padding:1px 6px;border-radius:999px;background:#1de9b6;color:#082018;font-weight:600;margin-right:6px}
 
-.topClock{position:absolute;top:10px;left:50%;transform:translateX(-50%);background:rgba(11,31,51,.88);backdrop-filter:blur(8px);padding:6px 14px;border-radius:12px;text-align:center;z-index:2;box-shadow:0 4px 20px rgba(0,0,0,.25);max-width:calc(100% - 170px);box-sizing:border-box;pointer-events:none}
+.topClock{position:absolute;top:8px;left:50%;transform:translateX(-50%);background:rgba(11,31,51,.78);backdrop-filter:blur(6px);padding:4px 10px;border-radius:10px;text-align:center;z-index:2;box-shadow:0 2px 10px rgba(0,0,0,.2);max-width:calc(100% - 170px);box-sizing:border-box;pointer-events:none}
 @keyframes ddaBlink{0%,100%{box-shadow:0 0 4px rgba(0,230,118,.35);border-color:rgba(0,230,118,.45)}50%{box-shadow:0 0 16px rgba(0,230,118,.95);border-color:rgba(0,230,118,1)}}
 .blinkGreen{animation:ddaBlink .8s ease-in-out infinite}
-.clockTime{font-size:18px;font-weight:700;color:#1de9b6}
-.clockDate{font-size:11px;color:#9fb3c8}
+.clockTime{font-size:15px;font-weight:700;color:#1de9b6;line-height:1.1}
+.clockDate{font-size:10px;color:#9fb3c8;line-height:1.1}
 .liveBadge{font-size:10px;background:#1b5e20;color:#fff;padding:2px 6px;border-radius:10px;margin-left:6px;vertical-align:middle}
 .langRow{display:flex;gap:4px;flex-wrap:wrap;margin:6px 0}
 .langBtn{padding:2px 6px;font-size:14px;line-height:1;border-radius:8px;background:#132b42;border:1px solid #2a4a66}
@@ -32,9 +32,9 @@ button{cursor:pointer} button.active{background:#1de9b6;color:#082018;border-col
   .panel.small{max-width:calc(100vw - 16px)}
   .rightNav{top:auto;bottom:10px;right:8px;left:8px;flex-direction:row;flex-wrap:wrap;justify-content:flex-end;gap:6px}
   .rightNav button{min-width:0;padding:8px 8px;font-size:11px;flex:0 0 auto}
-  .topClock{top:6px;padding:4px 10px;max-width:calc(100vw - 24px)}
-  .clockTime{font-size:14px}
-  .clockDate{font-size:10px}
+  .topClock{top:6px;padding:3px 8px;max-width:calc(100vw - 24px)}
+  .clockTime{font-size:13px}
+  .clockDate{font-size:9px}
   .row{gap:4px}
   .row input{min-width:0;width:100%}
 }
