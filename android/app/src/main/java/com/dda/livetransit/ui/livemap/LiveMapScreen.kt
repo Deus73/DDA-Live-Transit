@@ -276,7 +276,7 @@ fun LiveMapScreen(
 
         if (panelOpen) {
             Card(
-                modifier = Modifier.align(Alignment.TopStart).padding(start = 6.dp, top = 50.dp, end = 6.dp, bottom = 6.dp).fillMaxWidth(0.72f),
+                modifier = Modifier.align(Alignment.TopStart).padding(start = 6.dp, top = 58.dp, end = 6.dp, bottom = 6.dp).fillMaxWidth(0.72f),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f))
             ) {
                 Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
