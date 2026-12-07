@@ -26,6 +26,60 @@ const API = import.meta.env.VITE_API_BASE || (typeof window !== 'undefined' && w
 const OSM: any = { version: 8, glyphs: 'https://fonts.openmaptiles.org/{fontstack}/{range}.pbf', sources: { osm: { type: 'raster', tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], tileSize: 256, attribution: '© OpenStreetMap' } }, layers: [{ id:'osm', type:'raster', source:'osm' }] }
 const SAT: any = { version: 8, glyphs: 'https://fonts.openmaptiles.org/{fontstack}/{range}.pbf', sources: { sat: { type: 'raster', tiles: ['https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], tileSize: 256, attribution: 'Tiles © Esri' } }, layers: [{ id:'sat', type:'raster', source:'sat' }] }
 
+
+const TAXI_DATA = [
+  {name:"Nedertaxi Zeeland Middelburg", phone:"0659648803", municipality:"Middelburg", place:"Middelburg", region:"Walcheren", waterGroup:"NOORD"},
+  {name:"TaxiCozy Middelburg", phone:"0633803700", municipality:"Middelburg", place:"Middelburg", region:"Walcheren", waterGroup:"NOORD"},
+  {name:"Taxi Nico Middelburg", phone:"0623445584", municipality:"Middelburg", place:"Middelburg", region:"Walcheren", waterGroup:"NOORD"},
+  {name:"Taxi Dennis Zeeland", phone:"0611714183", municipality:"Middelburg", place:"Middelburg", region:"Walcheren", waterGroup:"NOORD"},
+  {name:"Taxi Mo", phone:"0638252679", municipality:"Middelburg", place:"Middelburg", region:"Walcheren", waterGroup:"NOORD"},
+  {name:"At Nedertaxi Middelburg", phone:"0636191949", municipality:"Middelburg", place:"Middelburg", region:"Walcheren", waterGroup:"NOORD"},
+  {name:"Taxi Selen", phone:"0655555320", municipality:"Middelburg", place:"Middelburg", region:"Walcheren", waterGroup:"NOORD"},
+  {name:"Taxi Anwari", phone:"0687756013", municipality:"Middelburg", place:"Middelburg", region:"Walcheren", waterGroup:"NOORD"},
+  {name:"YELLER Middelburg", phone:"0118222222", municipality:"Middelburg", place:"Middelburg", region:"Walcheren", waterGroup:"NOORD"},
+  {name:"Zeeland Cabs", phone:"0645289357", municipality:"Middelburg", place:"Middelburg", region:"Walcheren", waterGroup:"NOORD"},
+  {name:"A Budget Travel Taxi", phone:"0630101015", municipality:"Middelburg", place:"Middelburg", region:"Walcheren", waterGroup:"NOORD"},
+  {name:"Bizon Personenvervoer", phone:"0118613900", municipality:"Middelburg", place:"Middelburg", region:"Walcheren", waterGroup:"NOORD"},
+  {name:"Taxi Service Rapide", phone:"0118469448", municipality:"Middelburg", place:"Oost-Souburg", region:"Walcheren", waterGroup:"NOORD"},
+  {name:"Taxi Taxi Vlissingen", phone:"0118234444", municipality:"Middelburg", place:"Oost-Souburg", region:"Walcheren", waterGroup:"NOORD"},
+  {name:"Taxi Livo", phone:"0118635800", municipality:"Vlissingen", place:"Vlissingen", region:"Walcheren", waterGroup:"NOORD"},
+  {name:"Anjer taxi", phone:"0642141320", municipality:"Vlissingen", place:"Vlissingen", region:"Walcheren", waterGroup:"NOORD"},
+  {name:"Taxi rapid", phone:"0118856887", municipality:"Vlissingen", place:"Vlissingen", region:"Walcheren", waterGroup:"NOORD"},
+  {name:"Taxicentrale Altena", phone:"0118460606", municipality:"Vlissingen", place:"Vlissingen", region:"Walcheren", waterGroup:"NOORD"},
+  {name:"Taxi John Vlissingen", phone:"0616458573", municipality:"Vlissingen", place:"Vlissingen", region:"Walcheren", waterGroup:"NOORD"},
+  {name:"Poppe Taxi Piet", phone:"0613058472", municipality:"Veere", place:"Grijpskerke", region:"Walcheren", waterGroup:"NOORD"},
+  {name:"Taxi Selen Kamperland", phone:"0655555320", municipality:"Noord-Beveland", place:"Kamperland", region:"Noord-Beveland", waterGroup:"NOORD"},
+  {name:"Taxi Hilani", phone:"0682706491", municipality:"Goes", place:"Goes", region:"Zuid-Beveland", waterGroup:"NOORD"},
+  {name:"Kees van der Endt Classic Service", phone:"0113603918", municipality:"Goes", place:"Goes", region:"Zuid-Beveland", waterGroup:"NOORD"},
+  {name:"Taxi Service ZLD", phone:"0113450000", municipality:"Goes", place:"Goes", region:"Zuid-Beveland", waterGroup:"NOORD"},
+  {name:"Taxi Anwari Goes", phone:"0687756013", municipality:"Goes", place:"Goes", region:"Zuid-Beveland", waterGroup:"NOORD"},
+  {name:"Taxi Service Goes", phone:"0610881235", municipality:"Goes", place:"Goes", region:"Zuid-Beveland", waterGroup:"NOORD"},
+  {name:"Taxi ZuidWest", phone:"0644991712", municipality:"Goes", place:"Goes", region:"Zuid-Beveland", waterGroup:"NOORD"},
+  {name:"Taxi De Koster", phone:"0113695069", municipality:"Goes", place:"Goes", region:"Zuid-Beveland", waterGroup:"NOORD"},
+  {name:"Taxi Steketee", phone:"0113383000", municipality:"Goes", place:"Goes", region:"Zuid-Beveland", waterGroup:"NOORD"},
+  {name:"Taxi Kole Midden Zeeland", phone:"0113561324", municipality:"Kapelle", place:"Kapelle", region:"Zuid-Beveland", waterGroup:"NOORD"},
+  {name:"AMZ Touringcars", phone:"0113351551", municipality:"Borsele", place:"Borssele", region:"Zuid-Beveland", waterGroup:"NOORD"},
+  {name:"Airport-taxi Luchthavenvervoer", phone:"0622151657", municipality:"Terneuzen", place:"Terneuzen", region:"Zeeuws-Vlaanderen", waterGroup:"ZUID"},
+  {name:"Taxi pascal Terneuzen", phone:"0641031324", municipality:"Terneuzen", place:"Terneuzen", region:"Zeeuws-Vlaanderen", waterGroup:"ZUID"},
+  {name:"Citax Tiel B.V. (Terneuzen)", phone:"0115728827", municipality:"Terneuzen", place:"Terneuzen", region:"Zeeuws-Vlaanderen", waterGroup:"ZUID"},
+  {name:"IBEA Taxi", phone:"0115690510", municipality:"Terneuzen", place:"Terneuzen", region:"Zeeuws-Vlaanderen", waterGroup:"ZUID"},
+  {name:"Regiotaxi Hulst Sluis Terneuzen", phone:"0115455000", municipality:"Terneuzen", place:"Terneuzen", region:"Zeeuws-Vlaanderen", waterGroup:"ZUID"},
+  {name:"Verenigde Bootlieden", phone:"0115617925", municipality:"Terneuzen", place:"Terneuzen", region:"Zeeuws-Vlaanderen", waterGroup:"ZUID"},
+  {name:"TaxiCom Zeeuws-Vlaanderen", phone:"0115675150", municipality:"Terneuzen", place:"Terneuzen", region:"Zeeuws-Vlaanderen", waterGroup:"ZUID"},
+  {name:"Concorde Taxi Hulst", phone:"0613311114", municipality:"Hulst", place:"Hulst", region:"Zeeuws-Vlaanderen", waterGroup:"ZUID"},
+  {name:"Taxi Boehlé", phone:"0114300000", municipality:"Hulst", place:"Hulst", region:"Zeeuws-Vlaanderen", waterGroup:"ZUID"},
+  {name:"Taxi Service Sluis", phone:"0614637719", municipality:"Sluis", place:"Sluis", region:"Zeeuws-Vlaanderen", waterGroup:"ZUID"},
+  {name:"Taxi DLS Oostburg", phone:"0614637719", municipality:"Sluis", place:"Oostburg", region:"Zeeuws-Vlaanderen", waterGroup:"ZUID"},
+  {name:"Taxi Marc Knokke", phone:"+32476602000", municipality:"Knokke-Heist (BE)", place:"Knokke-Heist", region:"Grens BE", waterGroup:"ZUID"},
+  {name:"STREET TAXI KNOKKE", phone:"+32489593682", municipality:"Knokke-Heist (BE)", place:"Knokke-Heist", region:"Grens BE", waterGroup:"ZUID"},
+  {name:"Taxi Runa Knokke", phone:"+32486407279", municipality:"Knokke-Heist (BE)", place:"Knokke-Heist", region:"Grens BE", waterGroup:"ZUID"},
+  {name:"Brugge Taxi", phone:"+32468410664", municipality:"Brugge (BE)", place:"Brugge", region:"Grens BE", waterGroup:"ZUID"},
+  {name:"Centraal Taxi Brugge", phone:"+32472645512", municipality:"Brugge (BE)", place:"Brugge", region:"Grens BE", waterGroup:"ZUID"},
+  {name:"Tholen Bus Hub", phone:"", municipality:"Tholen", place:"Tholen", region:"Tholen", waterGroup:"NOORD"},
+  {name:"Taxi de Vlieger", phone:"0111651212", municipality:"Schouwen-Duiveland", place:"Zierikzee", region:"Schouwen-Duiveland", waterGroup:"NOORD"},
+  {name:"Taxi De Westhoek", phone:"0111651212", municipality:"Schouwen-Duiveland", place:"Zierikzee", region:"Schouwen-Duiveland", waterGroup:"NOORD"},
+];
+const TAXI_MUNICIPALITIES = ["Middelburg","Vlissingen","Veere","Noord-Beveland","Goes","Kapelle","Borsele","Reimerswaal","Tholen","Schouwen-Duiveland","Terneuzen","Hulst","Sluis"];
 export default function App() {
   const mapRef = useRef<maplibregl.Map|null>(null)
   const divRef = useRef<HTMLDivElement|null>(null)
@@ -52,6 +106,8 @@ export default function App() {
   const [planDest, setPlanDest] = useState('')
   const [manualLoc, setManualLoc] = useState<{lat:number,lon:number}|null>(null)
   const [pickMode, setPickMode] = useState(false)
+  const [taxiQ, setTaxiQ] = useState('')
+  const [taxiMun, setTaxiMun] = useState<string | null>(null)
   const pickModeRef = useRef(false)
   useEffect(() => { pickModeRef.current = pickMode }, [pickMode])
 
@@ -59,6 +115,8 @@ export default function App() {
   const routeShapesRef = useRef<any | null>(null)
   const stopRoutesRef = useRef<any | null>(null)
   const trailsRef = useRef<Record<string, [number,number][]>>({})
+  const prevPosRef = useRef<Record<string, [number,number]>>({})
+  const animRef = useRef<number | null>(null)
   const vehiclesRef = useRef<Vehicle[]>([])
   const stopsReqRef = useRef(0)
   const t = (k:string) => I18N[lang][k] || I18N.nl[k] || k
@@ -275,7 +333,32 @@ export default function App() {
     const map = mapArg || mapRef.current; if (!map) return
     const src = map.getSource('vehicles') as GeoJSONSource | undefined; if (!src) return
     const filtered = getFiltered()
-    src.setData({ type:'FeatureCollection', features: filtered.map(v => ({ type:'Feature', geometry:{ type:'Point', coordinates:[v.longitude, v.latitude] }, properties:{ id:v.id, line:v.lineNumber||'?', selected:selected?.id===v.id, bearing:v.bearing??null, operator:v.operator||'OVapi-NL', vehicleType: detectVehicleType(v) } })) } as any)
+    const targets: Record<string, [number,number]> = {}
+    for (const v of filtered) targets[v.id] = [v.longitude, v.latitude]
+    const starts: Record<string, [number,number]> = {}
+    for (const v of filtered) starts[v.id] = prevPosRef.current[v.id] || [v.longitude, v.latitude]
+
+    if (animRef.current) { cancelAnimationFrame(animRef.current); animRef.current = null }
+    const duration = 1800
+    const t0 = performance.now()
+    const render = (now: number) => {
+      const p = Math.min(1, (now - t0) / duration)
+      const ease = p < 0.5 ? 2*p*p : 1 - Math.pow(-2*p+2,2)/2
+      const features = filtered.map(v => {
+        const s = starts[v.id] || [v.longitude, v.latitude]
+        const t = targets[v.id] || [v.longitude, v.latitude]
+        const lon = s[0] + (t[0]-s[0]) * ease
+        const lat = s[1] + (t[1]-s[1]) * ease
+        return { type:'Feature', geometry:{ type:'Point', coordinates:[lon, lat] }, properties:{ id:v.id, line:v.lineNumber||'?', selected:selected?.id===v.id, bearing:v.bearing??null, operator:v.operator||'OVapi-NL', vehicleType: detectVehicleType(v) } }
+      })
+      src.setData({ type:'FeatureCollection', features } as any)
+      if (p < 1) { animRef.current = requestAnimationFrame(render) } else {
+        prevPosRef.current = { ...prevPosRef.current, ...targets }
+        animRef.current = null
+      }
+    }
+    animRef.current = requestAnimationFrame(render)
+
     for (const v of filtered) {
       if (v.latitude == null || v.longitude == null) continue
       const arr = trailsRef.current[v.id] || (trailsRef.current[v.id] = [])
@@ -508,15 +591,63 @@ export default function App() {
           </div>
         </div>}
 
-        {menu==='taxis' && <div className="item" style={{marginTop:8, maxHeight:260, overflowY:'auto'}}>
-          <div><strong>Taxi's & Regiotaxi</strong></div>
-          <div style={{marginTop:8}}><strong>Zeeuwse Huub / Regiotaxi reserveren</strong></div>
-          <div className="muted" style={{marginTop:4}}>Telefonisch boeken, 7 dagen per week 07:00–23:00 (GV Zeeland).</div>
-          <div style={{marginTop:6}}><a href="tel:0881539777" style={{color:'#1de9b6'}}>📞 Bel 088 1539 777</a></div>
-          <div style={{marginTop:10}}><strong>Huub / buurtbus informatie</strong></div>
-          <div className="muted" style={{marginTop:4}}>Huub/De Lijn (Vlaanderen): bel 088 1539 777.</div>
-          <div className="muted" style={{marginTop:4}}>Buurtbus/Regiotaxi Zeeland: gebruik de reserveringsnummers of check de vervoerder in je regio.</div>
+        {menu==='taxis' && <div className="item" style={{marginTop:8, maxHeight:420, overflowY:'auto'}}>
+          <div style={{display:'flex',alignItems:'center',gap:10}}>
+            <img src="/icons/dda_logo.png" alt="DDA" style={{width:44,height:44,borderRadius:8}} />
+            <div><strong>Taxi's & Regiotaxi</strong></div>
+          </div>
+
+          <div style={{marginTop:10,padding:10,border:'1px solid rgba(255,255,255,.08)',borderRadius:10}}>
+            <div><strong>Zeeuwse Huub / Regiotaxi reserveren</strong></div>
+            <div className="muted" style={{marginTop:4}}>Telefonisch boeken, 7 dagen per week 07:00–23:00 (GV Zeeland).</div>
+            <div style={{marginTop:8,display:'grid',gap:6}}>
+              <div style={{display:'flex',justifyContent:'space-between',gap:8,alignItems:'center'}}><span>Regiotaxi Walcheren</span><a href="tel:0882358050" style={{color:'#1de9b6'}}>088 235 8050</a></div>
+              <div style={{display:'flex',justifyContent:'space-between',gap:8,alignItems:'center'}}><span>Regiotaxi Oosterschelde</span><a href="tel:0113745050" style={{color:'#1de9b6'}}>0113 74 50 50</a></div>
+              <div style={{display:'flex',justifyContent:'space-between',gap:8,alignItems:'center'}}><span>Regiotaxi Hulst/Sluis/Terneuzen</span><a href="tel:0882358010" style={{color:'#1de9b6'}}>088 235 8010</a></div>
+            </div>
+          </div>
+
+          <div style={{marginTop:10,padding:10,border:'1px solid rgba(255,255,255,.08)',borderRadius:10}}>
+            <div><strong>Huub / buurtbus informatie</strong></div>
+            <div className="muted" style={{marginTop:4}}>Huub/De Lijn (Vlaanderen): bel 088 1539 777.</div>
+            <div className="muted" style={{marginTop:4}}>Buurtbus/Regiotaxi Zeeland: gebruik de reserveringsnummers hierboven of check de vervoerder in je regio.</div>
+            <div className="muted" style={{marginTop:4}}>Huub/buurtbus ritten en haltes worden op de kaart getoond wanneer de laag is ingeschakeld in Instellingen.</div>
+          </div>
+
           <div className="muted" style={{marginTop:8}}>⚠️ Boven water kun je geen taxi bellen om onder water rond te rijden: Zeeuws-Vlaanderen en de rest van Zeeland blijven gescheiden.</div>
+
+          <div className="row" style={{marginTop:10}}>
+            <input value={taxiQ} onChange={e=>setTaxiQ(e.target.value)} placeholder="Zoek taxi, plaats of gemeente" />
+          </div>
+          <div style={{marginTop:8,display:'flex',flexWrap:'wrap',gap:6}}>
+            <button className={!taxiMun?'active':''} onClick={()=>setTaxiMun(null)}>Alle</button>
+            {TAXI_MUNICIPALITIES.map(m => <button key={m} className={taxiMun===m?'active':''} onClick={()=>setTaxiMun(m)}>{m}</button>)}
+          </div>
+
+          {(() => {
+            const needle = taxiQ.trim().toLowerCase()
+            const list: any[] = TAXI_DATA.filter((t:any) => (!taxiMun || t.municipality===taxiMun) && (!needle || t.name.toLowerCase().includes(needle) || t.place.toLowerCase().includes(needle) || t.municipality.toLowerCase().includes(needle)))
+            const grouped = Array.from(new Map(list.map((t:any) => [t.municipality, list.filter((x:any)=>x.municipality===t.municipality)])).entries())
+            return <div style={{marginTop:10}}>
+              <div className="muted">{list.length} taxi's</div>
+              {grouped.map(([mun, taxis]: any) => <div key={mun} style={{marginTop:10}}>
+                <div><strong>{mun}</strong></div>
+                {taxis.map((t:any,i:number) => <div key={mun+t.name+i} style={{marginTop:6,paddingTop:6,borderTop:'1px solid rgba(255,255,255,.08)'}}>
+                  <div>{t.name}</div>
+                  <div className="muted">{t.place} • {t.region}</div>
+                  {t.phone ? <a href={`tel:${t.phone.replace(/[^+\d]/g,'')}`} style={{color:'#1de9b6'}}>📞 Bel {t.phone}</a> : <div className="muted">Geen nummer bekend</div>}
+                </div>)}
+              </div>)}
+              {list.length===0 && <div className="muted" style={{marginTop:8}}>Geen taxi's gevonden. Probeer een andere gemeente of breid het gebied uit.</div>}
+            </div>
+          })()}
+
+          <div style={{marginTop:12,padding:10,border:'1px solid rgba(255,255,255,.08)',borderRadius:10}}>
+            <div><strong>Taxi aanmelden / verwijderen</strong></div>
+            <div className="muted" style={{marginTop:4}}>Wil je als taxi op de lijst komen, of wil je verwijderd worden? Stuur een e-mail met je gegevens (naam, bedrijf, telefoon, KvK/BTW, gemeente/werkgebied).</div>
+            <div style={{marginTop:8}}><a href="mailto:info@digitaldopeadvisors.com?subject=Taxi%20aanmelden%20of%20verwijderen%20-%20DDA%20Live%20Transit" style={{color:'#1de9b6'}}>Open e-mailverzoek</a></div>
+            <div className="muted" style={{marginTop:6}}>We controleren KvK/BTW voordat een taxi wordt toegevoegd. Verwijderverzoeken worden na controle verwerkt.</div>
+          </div>
         </div>}
 
         {menu==='nabij' && <div className="item" style={{marginTop:8}}>
