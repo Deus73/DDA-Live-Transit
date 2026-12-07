@@ -252,7 +252,7 @@ fun LiveMapScreen(
             modifier = Modifier
                 .align(Alignment.TopStart)
                 .padding(start = 8.dp, top = 8.dp)
-                .height(48.dp)
+                .height(40.dp)
                 .clickable { panelOpen = !panelOpen },
             contentScale = androidx.compose.ui.layout.ContentScale.Fit
         )
