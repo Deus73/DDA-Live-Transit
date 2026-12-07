@@ -1,6 +1,6 @@
 {
-  "version": "1.0.55",
-  "versionCode": 56,
-  "apkUrl": "https://transit.dda.network/app/dda-live-transit-v1.0.55.apk",
-  "releaseNotes": "Nieuw DDA-logo (transparant witte tekst), vloeiendere live bussen, taxi-pagina webapp gelijk aan Android."
+  "version": "1.0.58",
+  "versionCode": 59,
+  "apkUrl": "https://transit.dda.network/app/dda-live-transit-v1.0.58.apk",
+  "releaseNotes": "Menu sluit bij live volgen, kleiner DDA-logo, betere kleine-scherm web UI."
 }
