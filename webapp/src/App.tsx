@@ -112,6 +112,9 @@ export default function App() {
     const n = Number(localStorage.getItem('dda-ui-mode') || '1')
     return (n===2||n===3)?n:1
   })
+  const [lastUpdate, setLastUpdate] = useState<Date|null>(null)
+  const [modeFilter, setModeFilter] = useState<'all'|'bus'|'train'>('all')
+  const [copied, setCopied] = useState('')
   const pickModeRef = useRef(false)
   useEffect(() => { pickModeRef.current = pickMode }, [pickMode])
 
@@ -388,15 +391,20 @@ export default function App() {
 
   function getFiltered() {
     const q = filter.trim().toLowerCase()
-    if (!q) return vehicles
+    let base = vehicles
+    if (modeFilter !== 'all') {
+      base = base.filter(v => modeFilter === 'train' ? detectVehicleType(v) === 'TRAIN' : detectVehicleType(v) !== 'TRAIN')
+    }
+    if (!q) return base
     const looksLikeLine = q.length <= 6 && /\d/.test(q)
-    return vehicles.filter(v => {
+    return base.filter(v => {
       const ln = (v.lineNumber||'').toLowerCase().trim()
       const rid = (v.routeId||'').toLowerCase().trim()
       const op = (v.operator||'').toLowerCase()
-      const dest = '' // destination not in webapp Vehicle type; match line/operator
+      const dest = (v.destination||'').toLowerCase()
+      const stop = (v.nextStop||'').toLowerCase()
       if (looksLikeLine) return ln === q || ln.startsWith(q) || q.startsWith(ln) || rid === q
-      return ln.includes(q) || rid.includes(q) || op.includes(q) || dest.includes(q)
+      return ln.includes(q) || rid.includes(q) || op.includes(q) || dest.includes(q) || stop.includes(q)
     })
   }
 
@@ -406,8 +414,10 @@ export default function App() {
       const json = await res.json()
       const vs: Vehicle[] = (json.vehicles || []).filter((v:Vehicle)=>v.latitude && v.longitude)
       setVehicles(vs)
+      const now = new Date()
+      setLastUpdate(now)
       const srcs = json.sources ? Object.entries(json.sources).map(([k,v]:any)=>`${k}:${v.count}${v.stale?'~':''}`).join(' ') : ''
-      setStatus(`${vs.length} ${t('vehicles')} • ${new Date().toLocaleTimeString()} ${srcs}`)
+      setStatus(`${vs.length} ${t('vehicles')} • ${srcs}`)
     } catch (e:any) { setStatus(`${t('error')}: ${e?.message||e}`) }
   }
 
@@ -530,14 +540,24 @@ export default function App() {
 
 
   const filtered = getFiltered()
-  const appVersion = '1.0.45'
+  const appVersion = '1.0.59'
   const fmtDate = new Intl.DateTimeFormat(lang, { weekday:'short', day:'numeric', month:'short', year:'numeric' }).format(clock)
   const fmtTime = clock.toLocaleTimeString(lang, { hour:'2-digit', minute:'2-digit', second:'2-digit' })
+  const ageSec = lastUpdate ? Math.max(0, Math.floor((clock.getTime() - lastUpdate.getTime())/1000)) : null
+  const freshColor = ageSec == null ? '#9fb3c8' : ageSec < 25 ? '#1de9b6' : ageSec < 60 ? '#ffca28' : '#ff5252'
+  const freshLabel = ageSec == null ? '...' : ageSec < 60 ? `${ageSec}s` : `${Math.floor(ageSec/60)}m`
+  const busCount = vehicles.filter(v=>detectVehicleType(v)!=='TRAIN').length
+  const trainCount = vehicles.filter(v=>detectVehicleType(v)==='TRAIN').length
+  const copyText = async (text:string, label:string) => { try { await navigator.clipboard.writeText(text); setCopied(label); setTimeout(()=>setCopied(''),1500) } catch {} }
   return <div className={`app ui${uiMode}`}>
     <div ref={divRef} className="map" />
     <div className="topClock">
       <div className="clockTime">{fmtTime} <span className="liveBadge">LIVE</span></div>
       <div className="clockDate">{fmtDate}</div>
+      <div style={{fontSize:10,color:freshColor,marginTop:2,display:'flex',alignItems:'center',gap:6,justifyContent:'center'}}>
+        <span style={{width:7,height:7,borderRadius:99,background:freshColor,display:'inline-block'}}></span>
+        update {freshLabel}
+      </div>
     </div>
     <button className="uiModeBtn" onClick={()=>{ const next = uiMode===1?2:uiMode===2?3:1; setUiMode(next as 1|2|3); localStorage.setItem('dda-ui-mode', String(next)); }} title="Wissel interface">UI {uiMode}</button>
     <div className="rightNav">
@@ -569,6 +589,12 @@ export default function App() {
         <div className="row">
           <input value={filter} onChange={e=>setFilter(e.target.value)} placeholder={t('filter')} />
           <button onClick={load}>{t('refresh')}</button>
+        </div>
+        <div className="row" style={{marginTop:6,flexWrap:'wrap'}}>
+          <button className={modeFilter==='all'?'active':''} onClick={()=>setModeFilter('all')}>Alles ({vehicles.length})</button>
+          <button className={modeFilter==='bus'?'active':''} onClick={()=>setModeFilter('bus')}>🚌 Bus ({busCount})</button>
+          <button className={modeFilter==='train'?'active':''} onClick={()=>setModeFilter('train')}>🚆 Trein ({trainCount})</button>
+          {copied && <span className="muted" style={{fontSize:11}}>{copied}</span>}
         </div>
         <div className="row">
           <button className={sat?'active':''} onClick={()=>setSat(s=>!s)}>{t('sat')}</button>
@@ -706,21 +732,26 @@ export default function App() {
       {panelSize>=2 && <>
         <div className="muted" style={{marginTop:4}}>API: {API}</div>
         {selected && <div className="item" style={{marginTop:8}}>
-          <div><span className="badge">{selected.lineNumber||'?'}</span>{selected.operator}</div>
-          <div className="muted">{selected.destination?`→ ${selected.destination}`:''} {selected.nextStop?`• ${t('nextStop')}: ${selected.nextStop}`:''} {selected.bearing!=null?`• ${Math.round(selected.bearing)}°`:''}</div>
-          <div className="row" style={{marginTop:6}}>
+          <div style={{display:'flex',justifyContent:'space-between',gap:8,alignItems:'center'}}>
+            <div><span className="badge">{selected.lineNumber||'?'}</span><strong>{selected.destination||selected.operator}</strong></div>
+            <span className="muted" style={{fontSize:11}}>{detectVehicleType(selected)==='TRAIN'?'🚆':'🚌'} {selected.operator}</span>
+          </div>
+          <div className="muted" style={{marginTop:4}}>{selected.nextStop?`Volgende halte: ${selected.nextStop}`:'Live positie'} {selected.bearing!=null?`• ${Math.round(selected.bearing)}°`:''}</div>
+          <div className="row" style={{marginTop:6,flexWrap:'wrap'}}>
             <button className={followId===selected.id?'active':''} onClick={()=>setFollowId(f=>f===selected.id?null:selected.id)}>{followId===selected.id?t('stopFollow'):t('follow')}</button>
+            <button onClick={()=>copyText(`${location.origin}${location.pathname}?line=${encodeURIComponent(selected.lineNumber||'')}`, 'Lijnlink gekopieerd')}>Deel lijn</button>
             <button onClick={()=>{setSelected(null); setFollowId(null)}}>{t('close')}</button>
           </div>
         </div>}
         {nearbyResults.length > 0 && <div className="item" style={{marginTop:8, maxHeight:220, overflowY:'auto'}}>
           <div style={{display:'flex',justifyContent:'space-between',alignItems:'center'}}><strong>🚏 Haltes dichtbij</strong><button onClick={()=>setNearbyResults([])} style={{fontSize:11}}>Sluit</button></div>
+          <div className="muted" style={{fontSize:11,marginTop:4}}>Eerstvolgend vertrek per halte (zoals tobo/ovzoeker-stijl)</div>
           {nearbyResults.map((r:any, idx:number) => (
             <div key={r.stop?.stopId||idx} style={{marginTop:8, paddingTop:6, borderTop:'1px solid rgba(255,255,255,.08)'}}>
               <div><strong>{idx===0?'📍 ':''}{r.stop?.name}</strong> <span className="muted">{r.stop?.place||''}</span></div>
               {(r.deps||[]).length === 0 ? <div className="muted">{t('noDep')}</div> : (r.deps||[]).slice(0,4).map((d:any,i:number)=>(
-                <div key={i} className="muted" style={{display:'flex',gap:6,alignItems:'center',color:i>=(r.deps.length-2)?'#ff8a80':'#9fb3c8'}}>
-                  <span>{d.time}</span><span className="badge">{d.line||'?'}</span><span style={{flex:1}}>{d.destination||''}</span>
+                <div key={i} style={{display:'flex',gap:6,alignItems:'center',padding:'3px 0',borderTop:i?'1px solid rgba(255,255,255,.06)':'none',color:i===0?'#1de9b6':i>=(r.deps.length-2)?'#ff8a80':'#d7e3ef'}}>
+                  <strong style={{minWidth:42}}>{d.time||'--:--'}</strong><span className="badge">{d.line||'?'}</span><span style={{flex:1}}>{d.destination||''}</span>
                   <button onClick={()=>{setBusAlarm({line:String(d.line||'?'),dest:String(d.destination||''),time:String(d.time||''),stop:String(r.stop?.name||'')}); setAlarmRinging(false); setStatus(`⏰ Alarm gezet: lijn ${d.line} ${d.time}`)}} title="Alarm instellen" style={{fontSize:11,padding:'1px 6px'}}>⏰</button>
                 </div>
               ))}
@@ -728,10 +759,14 @@ export default function App() {
           ))}
         </div>}
         {selectedStop && nearbyResults.length === 0 && <div className="item" style={{marginTop:8}}>
-          <div><strong>🚏 {selectedStop.name}</strong> <span className="muted">{selectedStop.place||''}</span></div>
-          {stopDepartures.length === 0 ? <div className="muted">{t('noDep')}</div> : stopDepartures.slice(0,6).map((d:any,i:number)=>(
-            <div key={i} className="muted" style={{display:'flex',gap:6,alignItems:'center',color: i>=stopDepartures.length-2 ? '#ff8a80' : '#9fb3c8'}}>
-              <span>{d.time}</span><span className="badge">{d.line||'?'}</span><span style={{flex:1}}>{d.destination||''}</span>
+          <div style={{display:'flex',justifyContent:'space-between',gap:8,alignItems:'center'}}>
+            <div><strong>🚏 {selectedStop.name}</strong> <span className="muted">{selectedStop.place||''}</span></div>
+            <button onClick={()=>copyText(`${location.origin}${location.pathname}?stop=${encodeURIComponent(selectedStop.name||'')}`, 'Halte gekopieerd')} style={{fontSize:11}}>Deel</button>
+          </div>
+          <div className="muted" style={{marginTop:4,fontSize:11}}>Volgende vertrekken • <span style={{color:'#1de9b6'}}>eerstvolgend</span></div>
+          {stopDepartures.length === 0 ? <div className="muted">{t('noDep')}</div> : stopDepartures.slice(0,8).map((d:any,i:number)=>(
+            <div key={i} style={{display:'flex',gap:6,alignItems:'center',padding:'4px 0',borderTop:i? '1px solid rgba(255,255,255,.06)':'none',color: i===0 ? '#1de9b6' : i>=stopDepartures.length-2 ? '#ff8a80' : '#d7e3ef'}}>
+              <strong style={{minWidth:42}}>{d.time||'--:--'}</strong><span className="badge">{d.line||'?'}</span><span style={{flex:1}}>{d.destination||''}</span>
               <button onClick={()=>{setBusAlarm({line:String(d.line||'?'),dest:String(d.destination||''),time:String(d.time||''),stop:String(selectedStop?.name||'')}); setAlarmRinging(false); setStatus(`⏰ Alarm gezet: lijn ${d.line} ${d.time}`)}} title="Alarm instellen" style={{fontSize:11,padding:'1px 6px'}}>⏰</button>
             </div>
           ))}
