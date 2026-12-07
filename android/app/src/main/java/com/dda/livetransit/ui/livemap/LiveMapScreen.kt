@@ -192,6 +192,12 @@ fun LiveMapScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var panelOpen by remember { mutableStateOf(false) }
     var planOpen by remember { mutableStateOf(false) }
+    LaunchedEffect(state.followSelected, state.selectedVehicleId) {
+        if (state.followSelected && state.selectedVehicleId != null) {
+            panelOpen = false
+            planOpen = false
+        }
+    }
     var syncPromptDismissed by remember { mutableStateOf(false) }
     var localizeNonce by remember { mutableStateOf(0) }
     var nowClock by remember { mutableStateOf(java.time.ZonedDateTime.now()) }

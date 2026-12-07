@@ -476,6 +476,8 @@ export default function App() {
 
   useEffect(() => { load(); const timer=setInterval(load, 15000); return ()=>clearInterval(timer) }, [lang])
 
+  useEffect(() => { if (followId) setPanelSize(0) }, [followId])
+
   useEffect(() => {
     const map = mapRef.current; if (!map) return;
     const handler = (e:any) => {
