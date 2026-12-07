@@ -115,6 +115,8 @@ export default function App() {
   const [lastUpdate, setLastUpdate] = useState<Date|null>(null)
   const [modeFilter, setModeFilter] = useState<'all'|'bus'|'train'>('all')
   const [copied, setCopied] = useState('')
+  const [linesProvince, setLinesProvince] = useState<'Zeeland'|'West-Vlaanderen'|'Oost-Vlaanderen'|null>(null)
+  const [linesByProvince, setLinesByProvince] = useState<Record<string,string[]>|null>(null)
   const pickModeRef = useRef(false)
   useEffect(() => { pickModeRef.current = pickMode }, [pickMode])
 
@@ -493,6 +495,11 @@ export default function App() {
   useEffect(() => { if (followId) setPanelSize(0) }, [followId])
 
   useEffect(() => {
+    if (menu !== 'lijnen' || linesByProvince) return
+    fetch('/data/lines-by-province.json').then(r=>r.json()).then(setLinesByProvince).catch(()=>{})
+  }, [menu, linesByProvince])
+
+  useEffect(() => {
     const map = mapRef.current; if (!map) return;
     const handler = (e:any) => {
       if (!pickModeRef.current) return;
@@ -569,6 +576,25 @@ export default function App() {
       <button className={menu==='instellingen'?'active':''} onClick={()=>{setMenu('instellingen'); setPanelSize(p=>p<2?2:p);}}>Instellingen</button>
       <button onClick={locateMe} title="Locatie">📍 Locatie</button>
     </div>
+    {menu==='lijnen' && linesProvince && <div className="linesOverlay">
+      <div className="linesOverlayInner">
+        <div style={{display:'flex',justifyContent:'space-between',gap:8,alignItems:'center',marginBottom:8}}>
+          <div><strong>{linesProvince}</strong> <span className="muted">({(linesByProvince?.[linesProvince]||[]).length} lijnen)</span></div>
+          <div style={{display:'flex',gap:6}}>
+            <button onClick={()=>setLinesProvince(null)}>Andere provincie</button>
+            <button onClick={()=>setMenu('haltes')}>{t('close')}</button>
+          </div>
+        </div>
+        <div className="linesGrid">
+          {(linesByProvince?.[linesProvince]||[]).map(ln => (
+            <button key={ln} className="linePickBtn" onClick={() => { setFilter(String(ln)); setMenu('haltes'); setPanelSize(p=>p<2?2:p); }}>
+              {ln}
+            </button>
+          ))}
+          {(!linesByProvince || !(linesByProvince[linesProvince]||[]).length) && <div className="muted">Lijnen laden…</div>}
+        </div>
+      </div>
+    </div>}
     <div style={{position:'absolute',left:10,bottom:12,background:'rgba(11,31,51,.72)',color:'#9fb3c8',fontSize:11,padding:'6px 8px',borderRadius:8,zIndex:5,maxWidth:260}}>
       <div>v{appVersion}</div>
       <div style={{marginTop:4,color:'#d7e3ef'}}><strong>DDA Live Transit</strong></div>
@@ -703,7 +729,15 @@ export default function App() {
           {manualLoc && <div className="muted" style={{marginTop:6}}>Handmatige locatie: {manualLoc.lat.toFixed(5)}, {manualLoc.lon.toFixed(5)}</div>}
         </div>}
 
-        {menu==='lijnen' && <div className="muted" style={{marginTop:8}}>Gebruik het filterveld hierboven voor lijnnummer of bestemming. “Volg lijn” verschijnt bij een filter.</div>}
+        {menu==='lijnen' && <div className="item" style={{marginTop:8}}>
+          <div><strong>Lijnen per provincie</strong></div>
+          <div className="muted" style={{marginTop:4}}>Kies eerst een provincie.</div>
+          <div style={{display:'grid',gap:6,marginTop:8}}>
+            {(['Zeeland','West-Vlaanderen','Oost-Vlaanderen'] as const).map(p => (
+              <button key={p} className={linesProvince===p?'active':''} onClick={()=>setLinesProvince(p)}>{p}</button>
+            ))}
+          </div>
+        </div>}
         {menu==='haltes' && <div className="muted" style={{marginTop:8}}>Klik op een halte op de kaart of gebruik “Nabije Haltes”.</div>}
         <div className="muted">{status}</div>
         {busAlarm && <div className="item" style={{marginTop:6, background: alarmRinging ? 'rgba(255,82,82,.25)' : 'rgba(255,193,7,.12)', border:'1px solid rgba(255,193,7,.35)'}}>
