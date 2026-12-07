@@ -108,6 +108,10 @@ export default function App() {
   const [pickMode, setPickMode] = useState(false)
   const [taxiQ, setTaxiQ] = useState('')
   const [taxiMun, setTaxiMun] = useState<string | null>(null)
+  const [uiMode, setUiMode] = useState<1|2|3>(() => {
+    const n = Number(localStorage.getItem('dda-ui-mode') || '1')
+    return (n===2||n===3)?n:1
+  })
   const pickModeRef = useRef(false)
   useEffect(() => { pickModeRef.current = pickMode }, [pickMode])
 
@@ -529,12 +533,13 @@ export default function App() {
   const appVersion = '1.0.45'
   const fmtDate = new Intl.DateTimeFormat(lang, { weekday:'short', day:'numeric', month:'short', year:'numeric' }).format(clock)
   const fmtTime = clock.toLocaleTimeString(lang, { hour:'2-digit', minute:'2-digit', second:'2-digit' })
-  return <div className="app">
+  return <div className={`app ui${uiMode}`}>
     <div ref={divRef} className="map" />
     <div className="topClock">
       <div className="clockTime">{fmtTime} <span className="liveBadge">LIVE</span></div>
       <div className="clockDate">{fmtDate}</div>
     </div>
+    <button className="uiModeBtn" onClick={()=>{ const next = uiMode===1?2:uiMode===2?3:1; setUiMode(next as 1|2|3); localStorage.setItem('dda-ui-mode', String(next)); }} title="Wissel interface">UI {uiMode}</button>
     <div className="rightNav">
       <button className={menu==='haltes'?'active':''} onClick={()=>{setMenu('haltes'); setPanelSize(p=>p<2?2:p);}}>Haltes</button>
       <button className={menu==='lijnen'?'active':''} onClick={()=>{setMenu('lijnen'); setPanelSize(p=>p<2?2:p);}}>Lijnen</button>

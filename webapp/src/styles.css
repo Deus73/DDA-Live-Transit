@@ -39,3 +39,30 @@ button{cursor:pointer} button.active{background:#1de9b6;color:#082018;border-col
   .row input{min-width:0;width:100%}
 }
 
+
+.uiModeBtn{position:absolute;top:10px;right:120px;z-index:8;background:rgba(11,31,51,.9);color:#fff;border:1px solid rgba(255,255,255,.2);border-radius:10px;padding:6px 10px;font-size:12px;cursor:pointer}
+
+/* UI 2: Minimal / focus */
+.app.ui2 .panel{left:50%;transform:translateX(-50%);top:auto;bottom:72px;right:auto;max-width:min(760px,calc(100vw - 24px));width:min(760px,calc(100vw - 24px));min-width:0;max-height:38vh}
+.app.ui2 .panel.mini{width:auto;max-width:220px;left:10px;transform:none;bottom:72px}
+.app.ui2 .rightNav{top:auto;bottom:10px;left:10px;right:10px;flex-direction:row;flex-wrap:wrap;justify-content:center}
+.app.ui2 .rightNav button{min-width:0;padding:8px 10px}
+.app.ui2 .topClock{top:8px;left:10px;transform:none}
+.app.ui2 .uiModeBtn{right:10px}
+
+/* UI 3: Dashboard */
+.app.ui3 .panel{top:0;left:0;bottom:0;right:auto;width:min(420px,42vw);max-width:none;min-width:300px;border-radius:0 16px 16px 0;max-height:none;padding:14px}
+.app.ui3 .rightNav{top:10px;right:10px;left:auto;flex-direction:column}
+.app.ui3 .map{position:absolute;inset:0}
+.app.ui3 .topClock{left:calc(min(420px,42vw) + 20px);transform:none}
+.app.ui3 .uiModeBtn{right:130px}
+
+@media (max-width: 700px){
+  .uiModeBtn{top:52px;right:8px}
+  .app.ui2 .panel{left:8px;transform:none;right:8px;width:auto;bottom:96px;max-height:34vh}
+  .app.ui2 .topClock{left:8px}
+  .app.ui3 .panel{width:100vw;max-width:100vw;min-width:0;height:45vh;top:auto;bottom:0;border-radius:16px 16px 0 0}
+  .app.ui3 .topClock{left:8px;top:6px}
+  .app.ui3 .rightNav{top:auto;bottom:46vh;right:8px;flex-direction:row;flex-wrap:wrap;left:8px;justify-content:flex-end}
+  .app.ui3 .uiModeBtn{top:6px;right:8px}
+}
