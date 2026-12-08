@@ -492,7 +492,13 @@ export default function App() {
 
   useEffect(() => { load(); const timer=setInterval(load, 15000); return ()=>clearInterval(timer) }, [lang])
 
-  useEffect(() => { if (followId) setPanelSize(0) }, [followId])
+  useEffect(() => {
+    if (followId) {
+      setPanelSize(0)
+      setLinesProvince(null)
+      // keep menu state but UI hides nav when following
+    }
+  }, [followId])
 
   useEffect(() => {
     if (menu !== 'lijnen' || linesByProvince) return
@@ -566,16 +572,16 @@ export default function App() {
         update {freshLabel}
       </div>
     </div>
-    <button className="uiModeBtn" onClick={()=>{ const next = uiMode===1?2:uiMode===2?3:1; setUiMode(next as 1|2|3); localStorage.setItem('dda-ui-mode', String(next)); }} title="Wissel interface">UI {uiMode}</button>
-    <div className="rightNav">
-      <button className={menu==='haltes'?'active':''} onClick={()=>{setMenu('haltes'); setPanelSize(p=>p<2?2:p);}}>Haltes</button>
-      <button className={menu==='lijnen'?'active':''} onClick={()=>{setMenu('lijnen'); setPanelSize(p=>p<2?2:p);}}>Lijnen</button>
-      <button className={menu==='taxis'?'active':''} onClick={()=>{setMenu('taxis'); setPanelSize(p=>p<2?2:p);}}>Taxi's</button>
-      <button className={menu==='plan'?'active':''} onClick={()=>{setMenu('plan'); setPanelSize(p=>p<2?2:p);}}>Plan Bestemming</button>
-      <button className={menu==='nabij'?'active':''} onClick={()=>{setMenu('nabij'); setPanelSize(p=>p<2?2:p); loadNearby();}}>Nabije Haltes</button>
-      <button className={menu==='instellingen'?'active':''} onClick={()=>{setMenu('instellingen'); setPanelSize(p=>p<2?2:p);}}>Instellingen</button>
+    {!followId && <button className="uiModeBtn" onClick={()=>{ const next = uiMode===1?2:uiMode===2?3:1; setUiMode(next as 1|2|3); localStorage.setItem('dda-ui-mode', String(next)); }} title="Wissel interface">UI {uiMode}</button>}
+    {!followId && <div className="rightNav">
+      <button className={menu==='haltes' && panelSize>=2 ?'active':''} onClick={()=>{ if(menu==='haltes' && panelSize>=2){ setPanelSize(0); } else { setMenu('haltes'); setPanelSize(2);} }}>Haltes</button>
+      <button className={menu==='lijnen' && panelSize>=2 ?'active':''} onClick={()=>{ if(menu==='lijnen' && panelSize>=2){ setPanelSize(0); setLinesProvince(null);} else { setMenu('lijnen'); setPanelSize(2);} }}>Lijnen</button>
+      <button className={menu==='taxis' && panelSize>=2 ?'active':''} onClick={()=>{ if(menu==='taxis' && panelSize>=2){ setPanelSize(0); } else { setMenu('taxis'); setPanelSize(2);} }}>Taxi's</button>
+      <button className={menu==='plan' && panelSize>=2 ?'active':''} onClick={()=>{ if(menu==='plan' && panelSize>=2){ setPanelSize(0); } else { setMenu('plan'); setPanelSize(2);} }}>Plan Bestemming</button>
+      <button className={menu==='nabij' && panelSize>=2 ?'active':''} onClick={()=>{ if(menu==='nabij' && panelSize>=2){ setPanelSize(0); setNearbyResults([]);} else { setMenu('nabij'); setPanelSize(2); loadNearby(); } }}>Nabije Haltes</button>
+      <button className={menu==='instellingen' && panelSize>=2 ?'active':''} onClick={()=>{ if(menu==='instellingen' && panelSize>=2){ setPanelSize(0); } else { setMenu('instellingen'); setPanelSize(2);} }}>Instellingen</button>
       <button onClick={locateMe} title="Locatie">📍 Locatie</button>
-    </div>
+    </div>}
     {menu==='lijnen' && linesProvince && <div className="linesOverlay">
       <div className="linesOverlayInner">
         <div style={{display:'flex',justifyContent:'space-between',gap:8,alignItems:'center',marginBottom:8}}>
@@ -595,7 +601,7 @@ export default function App() {
         </div>
       </div>
     </div>}
-    <div style={{position:'absolute',left:10,bottom:12,background:'rgba(11,31,51,.72)',color:'#9fb3c8',fontSize:11,padding:'6px 8px',borderRadius:8,zIndex:5,maxWidth:260}}>
+    {!followId && <div style={{position:'absolute',left:10,bottom:12,background:'rgba(11,31,51,.72)',color:'#9fb3c8',fontSize:11,padding:'6px 8px',borderRadius:8,zIndex:5,maxWidth:260}}>
       <div>v{appVersion}</div>
       <div style={{marginTop:4,color:'#d7e3ef'}}><strong>DDA Live Transit</strong></div>
       <div className="muted">Live OV voor Zeeland & Vlaanderen</div>
@@ -605,7 +611,7 @@ export default function App() {
         <a href="https://transit.dda.network/" target="_blank" rel="noreferrer" style={{color:'#1de9b6'}}>transit.dda.network</a>
         <a href="https://github.com/Deus73/DDA-Live-Transit/blob/master/PRIVACY_POLICY.md" target="_blank" rel="noreferrer" style={{color:'#9fb3c8'}}>Privacy</a>
       </div>
-    </div>
+    </div>}
     <div className={`panel ${panelSize===0?'mini':panelSize===1?'small':''}`}>
       <div style={{display:'flex',gap:6,alignItems:'center'}}>
         <img src="/icons/dda_logo.png" alt="DDA" onClick={()=>setPanelSize(s => (s+1)%4)} title="Paneel openen/sluiten" style={{width:84,height:84,cursor:'pointer', background:'transparent'}} />

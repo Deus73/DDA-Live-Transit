@@ -196,6 +196,7 @@ fun LiveMapScreen(
         if (state.followSelected && state.selectedVehicleId != null) {
             panelOpen = false
             planOpen = false
+            viewModel.closeNearbyPanel()
         }
     }
     var syncPromptDismissed by remember { mutableStateOf(false) }
