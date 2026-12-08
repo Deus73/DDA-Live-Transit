@@ -118,6 +118,8 @@ export default function App() {
   const [copied, setCopied] = useState('')
   const [linesProvince, setLinesProvince] = useState<'Zeeland'|'West-Vlaanderen'|'Oost-Vlaanderen'|null>(null)
   const [linesByProvince, setLinesByProvince] = useState<Record<string,string[]>|null>(null)
+  const [favLines, setFavLines] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem('dda-fav-lines')||'[]') } catch { return [] } })
+  const [favStops, setFavStops] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem('dda-fav-stops')||'[]') } catch { return [] } })
   const pickModeRef = useRef(false)
   useEffect(() => { pickModeRef.current = pickMode }, [pickMode])
 
@@ -132,6 +134,8 @@ export default function App() {
   const t = (k:string) => I18N[lang][k] || I18N.nl[k] || k
 
   useEffect(() => { localStorage.setItem('dda-lang', lang); document.documentElement.lang = lang; document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr' }, [lang])
+  useEffect(() => { localStorage.setItem('dda-fav-lines', JSON.stringify(favLines)) }, [favLines])
+  useEffect(() => { localStorage.setItem('dda-fav-stops', JSON.stringify(favStops)) }, [favStops])
   useEffect(() => { const id = setInterval(() => setClock(new Date()), 1000); return () => clearInterval(id) }, [])
   useEffect(() => { setStatus(t('loading')) }, [lang])
 
@@ -758,8 +762,22 @@ export default function App() {
               <button key={p} className={linesProvince===p?'active':''} onClick={()=>setLinesProvince(p)}>{p}</button>
             ))}
           </div>
+          {favLines.length>0 && <div style={{marginTop:10}}>
+            <div className="muted" style={{marginBottom:4}}>★ Favoriete lijnen</div>
+            <div style={{display:'flex',flexWrap:'wrap',gap:6}}>
+              {favLines.map(ln => <button key={ln} className={filter.trim().toLowerCase()===ln.toLowerCase()?'active':''} onClick={()=>{ setFilter(ln); setPanelSize(2); }}>{ln}</button>)}
+            </div>
+          </div>}
         </div>}
-        {menu==='haltes' && <div className="muted" style={{marginTop:8}}>Klik op een halte op de kaart of gebruik “Nabije Haltes”.</div>}
+        {menu==='haltes' && <div style={{marginTop:8}}>
+          <div className="muted">Klik op een halte op de kaart of gebruik “Nabije Haltes”.</div>
+          {favStops.length>0 && <div style={{marginTop:8}}>
+            <div className="muted" style={{marginBottom:4}}>★ Favoriete haltes</div>
+            <div style={{display:'flex',flexWrap:'wrap',gap:6}}>
+              {favStops.map(s => <button key={s} onClick={()=>{ setFilter(s); setStatus(`Favoriete halte: ${s}`) }}>{s}</button>)}
+            </div>
+          </div>}
+        </div>}
         <div className="muted">{status}</div>
         {alerts.length > 0 && <div className="item" style={{marginTop:6,background:'rgba(255,152,0,.12)',border:'1px solid rgba(255,152,0,.25)'}}>
           <div><strong>⚠️ Storingen / meldingen</strong></div>
@@ -799,6 +817,7 @@ export default function App() {
           <div className="row" style={{marginTop:6,flexWrap:'wrap'}}>
             <button className={followId===selected.id?'active':''} onClick={()=>setFollowId(f=>f===selected.id?null:selected.id)}>{followId===selected.id?t('stopFollow'):t('follow')}</button>
             <button onClick={()=>copyText(`${location.origin}${location.pathname}?line=${encodeURIComponent(selected.lineNumber||'')}`, 'Lijnlink gekopieerd')}>Deel lijn</button>
+            <button onClick={()=>{ const ln=String(selected.lineNumber||'').trim(); if(!ln) return; setFavLines(f=>f.includes(ln)?f.filter(x=>x!==ln):[ln,...f].slice(0,20)); }}>★ Lijn</button>
             <button onClick={()=>{setSelected(null); setFollowId(null)}}>{t('close')}</button>
           </div>
         </div>}
@@ -822,7 +841,10 @@ export default function App() {
         {selectedStop && nearbyResults.length === 0 && <div className="item" style={{marginTop:8}}>
           <div style={{display:'flex',justifyContent:'space-between',gap:8,alignItems:'center'}}>
             <div><strong>🚏 {selectedStop.name}</strong> <span className="muted">{selectedStop.place||''}</span></div>
-            <button onClick={()=>copyText(`${location.origin}${location.pathname}?stop=${encodeURIComponent(selectedStop.name||'')}`, 'Halte gekopieerd')} style={{fontSize:11}}>Deel</button>
+            <div style={{display:'flex',gap:6}}>
+              <button onClick={()=>{ const name=String(selectedStop.name||'').trim(); if(!name) return; setFavStops(f=>f.includes(name)?f.filter(x=>x!==name):[name,...f].slice(0,20)); }} style={{fontSize:11}}>★</button>
+              <button onClick={()=>copyText(`${location.origin}${location.pathname}?stop=${encodeURIComponent(selectedStop.name||'')}`, 'Halte gekopieerd')} style={{fontSize:11}}>Deel</button>
+            </div>
           </div>
           <div className="muted" style={{marginTop:4,fontSize:11}}>Volgende vertrekken • <span style={{color:'#1de9b6'}}>eerstvolgend</span></div>
           {stopDepartures.length === 0 ? <div className="muted">{t('noDep')}</div> : stopDepartures.slice(0,8).map((d:any,i:number)=>{
