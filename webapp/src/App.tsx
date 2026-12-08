@@ -135,6 +135,14 @@ export default function App() {
   useEffect(() => { setStatus(t('loading')) }, [lang])
 
   useEffect(() => {
+    const p = new URLSearchParams(location.search)
+    const line = p.get('line')
+    const stop = p.get('stop')
+    if (line) { setFilter(line); setPanelSize(2); setMenu('lijnen') }
+    if (stop) { setFilter(stop); setPanelSize(2); setMenu('haltes') }
+  }, [])
+
+  useEffect(() => {
     if (!divRef.current || mapRef.current) return
     const map = new maplibregl.Map({ container: divRef.current, style: OSM, center: [3.55, 51.25], zoom: 10 })
     map.addControl(new maplibregl.NavigationControl({ showCompass: true }), 'top-right')
@@ -789,12 +797,14 @@ export default function App() {
           {nearbyResults.map((r:any, idx:number) => (
             <div key={r.stop?.stopId||idx} style={{marginTop:8, paddingTop:6, borderTop:'1px solid rgba(255,255,255,.08)'}}>
               <div><strong>{idx===0?'📍 ':''}{r.stop?.name}</strong> <span className="muted">{r.stop?.place||''}</span></div>
-              {(r.deps||[]).length === 0 ? <div className="muted">{t('noDep')}</div> : (r.deps||[]).slice(0,4).map((d:any,i:number)=>(
-                <div key={i} style={{display:'flex',gap:6,alignItems:'center',padding:'3px 0',borderTop:i?'1px solid rgba(255,255,255,.06)':'none',color:i===0?'#1de9b6':i>=(r.deps.length-2)?'#ff8a80':'#d7e3ef'}}>
-                  <strong style={{minWidth:42}}>{d.time||'--:--'}</strong><span className="badge">{d.line||'?'}</span><span style={{flex:1}}>{d.destination||''}</span>
+              {(r.deps||[]).length === 0 ? <div className="muted">{t('noDep')}</div> : (r.deps||[]).slice(0,4).map((d:any,i:number)=>{
+                const min = minutesUntil(String(d.time||''), clock)
+                const label = depLabel(String(d.time||''), clock)
+                return <div key={i} style={{display:'flex',gap:6,alignItems:'center',padding:'3px 0',borderTop:i?'1px solid rgba(255,255,255,.06)':'none',color:i===0?'#1de9b6':i>=(r.deps.length-2)?'#ff8a80':'#d7e3ef'}}>
+                  <strong style={{minWidth:42}}>{label}</strong>{min!=null && min>0 && min<60 && <span className="muted" style={{fontSize:10,minWidth:34}}>{d.time}</span>}<span className="badge">{d.line||'?'}</span><span style={{flex:1}}>{d.destination||''}</span>
                   <button onClick={()=>{setBusAlarm({line:String(d.line||'?'),dest:String(d.destination||''),time:String(d.time||''),stop:String(r.stop?.name||'')}); setAlarmRinging(false); setStatus(`⏰ Alarm gezet: lijn ${d.line} ${d.time}`)}} title="Alarm instellen" style={{fontSize:11,padding:'1px 6px'}}>⏰</button>
                 </div>
-              ))}
+              })}
             </div>
           ))}
         </div>}
@@ -804,12 +814,14 @@ export default function App() {
             <button onClick={()=>copyText(`${location.origin}${location.pathname}?stop=${encodeURIComponent(selectedStop.name||'')}`, 'Halte gekopieerd')} style={{fontSize:11}}>Deel</button>
           </div>
           <div className="muted" style={{marginTop:4,fontSize:11}}>Volgende vertrekken • <span style={{color:'#1de9b6'}}>eerstvolgend</span></div>
-          {stopDepartures.length === 0 ? <div className="muted">{t('noDep')}</div> : stopDepartures.slice(0,8).map((d:any,i:number)=>(
-            <div key={i} style={{display:'flex',gap:6,alignItems:'center',padding:'4px 0',borderTop:i? '1px solid rgba(255,255,255,.06)':'none',color: i===0 ? '#1de9b6' : i>=stopDepartures.length-2 ? '#ff8a80' : '#d7e3ef'}}>
-              <strong style={{minWidth:42}}>{d.time||'--:--'}</strong><span className="badge">{d.line||'?'}</span><span style={{flex:1}}>{d.destination||''}</span>
+          {stopDepartures.length === 0 ? <div className="muted">{t('noDep')}</div> : stopDepartures.slice(0,8).map((d:any,i:number)=>{
+            const min = minutesUntil(String(d.time||''), clock)
+            const label = depLabel(String(d.time||''), clock)
+            return <div key={i} style={{display:'flex',gap:6,alignItems:'center',padding:'4px 0',borderTop:i? '1px solid rgba(255,255,255,.06)':'none',color: i===0 ? '#1de9b6' : i>=stopDepartures.length-2 ? '#ff8a80' : '#d7e3ef'}}>
+              <strong style={{minWidth:42}}>{label}</strong>{min!=null && min>0 && min<60 && <span className="muted" style={{fontSize:10,minWidth:34}}>{d.time}</span>}<span className="badge">{d.line||'?'}</span><span style={{flex:1}}>{d.destination||''}</span>
               <button onClick={()=>{setBusAlarm({line:String(d.line||'?'),dest:String(d.destination||''),time:String(d.time||''),stop:String(selectedStop?.name||'')}); setAlarmRinging(false); setStatus(`⏰ Alarm gezet: lijn ${d.line} ${d.time}`)}} title="Alarm instellen" style={{fontSize:11,padding:'1px 6px'}}>⏰</button>
             </div>
-          ))}
+          })}
         </div>}
       </>}
       {panelSize>=3 && <>
@@ -835,3 +847,20 @@ function detectVehicleType(v: Vehicle): string {
   return 'BUS';
 }
 function empty(): any { return { type:'FeatureCollection', features: [] } }
+
+function minutesUntil(hhmm: string, now: Date): number | null {
+  const m = (hhmm||'').match(/(\d{1,2}):(\d{2})/)
+  if (!m) return null
+  const dep = new Date(now)
+  dep.setHours(parseInt(m[1],10), parseInt(m[2],10), 0, 0)
+  let diff = Math.round((dep.getTime() - now.getTime())/60000)
+  if (diff < -720) diff += 1440 // next day
+  return diff
+}
+function depLabel(hhmm: string, now: Date): string {
+  const min = minutesUntil(hhmm, now)
+  if (min == null) return hhmm || '--:--'
+  if (min <= 0) return 'nu'
+  if (min < 60) return `${min} min`
+  return hhmm
+}
