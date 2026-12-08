@@ -1,6 +1,6 @@
 {
-  "version": "1.0.58",
-  "versionCode": 59,
-  "apkUrl": "https://transit.dda.network/app/dda-live-transit-v1.0.58.apk",
-  "releaseNotes": "Menu sluit bij live volgen, kleiner DDA-logo, betere kleine-scherm web UI."
+  "version": "1.0.59",
+  "versionCode": 60,
+  "apkUrl": "https://transit.dda.network/app/dda-live-transit-v1.0.59.apk",
+  "releaseNotes": "Menu's sluiten bij live volgen; web menu-knoppen toggle; lijnen per provincie."
 }
