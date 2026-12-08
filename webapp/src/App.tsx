@@ -84,6 +84,7 @@ export default function App() {
   const mapRef = useRef<maplibregl.Map|null>(null)
   const divRef = useRef<HTMLDivElement|null>(null)
   const [vehicles, setVehicles] = useState<Vehicle[]>([])
+  const [alerts, setAlerts] = useState<any[]>([])
   const [filter, setFilter] = useState('')
   const [status, setStatus] = useState('')
   const [selected, setSelected] = useState<Vehicle|null>(null)
@@ -420,10 +421,16 @@ export default function App() {
 
   async function load() {
     try {
-      const res = await fetch(`${API}/api/v1/transit/vehicles`)
+      const [res, ar] = await Promise.all([
+        fetch(`${API}/api/v1/transit/vehicles`),
+        fetch(`${API}/api/v1/transit/alerts`).catch(()=>null as any),
+      ])
       const json = await res.json()
       const vs: Vehicle[] = (json.vehicles || []).filter((v:Vehicle)=>v.latitude && v.longitude)
       setVehicles(vs)
+      if (ar && (ar as Response).ok) {
+        try { const aj = await (ar as Response).json(); setAlerts((aj.alerts||[]).slice(0,6)) } catch {}
+      }
       const now = new Date()
       setLastUpdate(now)
       const srcs = json.sources ? Object.entries(json.sources).map(([k,v]:any)=>`${k}:${v.count}${v.stale?'~':''}`).join(' ') : ''
@@ -754,6 +761,10 @@ export default function App() {
         </div>}
         {menu==='haltes' && <div className="muted" style={{marginTop:8}}>Klik op een halte op de kaart of gebruik “Nabije Haltes”.</div>}
         <div className="muted">{status}</div>
+        {alerts.length > 0 && <div className="item" style={{marginTop:6,background:'rgba(255,152,0,.12)',border:'1px solid rgba(255,152,0,.25)'}}>
+          <div><strong>⚠️ Storingen / meldingen</strong></div>
+          {alerts.slice(0,3).map((a:any,i:number)=><div key={i} className="muted" style={{marginTop:4}}>{a.headerText || a.descriptionText || a.cause || 'Melding'}{a.routeId?` (lijn ${a.routeId})`:''}</div>)}
+        </div>}
         {busAlarm && <div className="item" style={{marginTop:6, background: alarmRinging ? 'rgba(255,82,82,.25)' : 'rgba(255,193,7,.12)', border:'1px solid rgba(255,193,7,.35)'}}>
           <div><strong>{alarmRinging?'🚨 ALARM':'⏰ Alarm'}</strong> lijn {busAlarm.line} → {busAlarm.dest}</div>
           <div className="muted">{busAlarm.stop} • {busAlarm.time}</div>
