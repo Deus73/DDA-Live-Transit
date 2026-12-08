@@ -120,6 +120,7 @@ export default function App() {
   const [linesByProvince, setLinesByProvince] = useState<Record<string,string[]>|null>(null)
   const [favLines, setFavLines] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem('dda-fav-lines')||'[]') } catch { return [] } })
   const [favStops, setFavStops] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem('dda-fav-stops')||'[]') } catch { return [] } })
+  const [stopBoardOpen, setStopBoardOpen] = useState(false)
   const pickModeRef = useRef(false)
   useEffect(() => { pickModeRef.current = pickMode }, [pickMode])
 
@@ -601,6 +602,27 @@ export default function App() {
       <button className={menu==='instellingen' && panelSize>=2 ?'active':''} onClick={()=>{ if(menu==='instellingen' && panelSize>=2){ setPanelSize(0); } else { setMenu('instellingen'); setPanelSize(2);} }}>Instellingen</button>
       <button onClick={locateMe} title="Locatie">📍 Locatie</button>
     </div>}
+    {stopBoardOpen && selectedStop && <div className="linesOverlay" onClick={()=>setStopBoardOpen(false)}>
+      <div className="linesOverlayInner" onClick={e=>e.stopPropagation()} style={{maxWidth:900}}>
+        <div style={{display:'flex',justifyContent:'space-between',gap:8,alignItems:'center',marginBottom:10}}>
+          <div>
+            <div style={{fontSize:22,fontWeight:800}}>🚏 {selectedStop.name}</div>
+            <div className="muted">Live vertrekbord • {fmtDate} {fmtTime}</div>
+          </div>
+          <button onClick={()=>setStopBoardOpen(false)}>{t('close')}</button>
+        </div>
+        {stopDepartures.length === 0 ? <div className="muted">{t('noDep')}</div> : stopDepartures.slice(0,12).map((d:any,i:number)=>{
+          const min = minutesUntil(String(d.time||''), clock)
+          const label = depLabel(String(d.time||''), clock)
+          return <div key={i} style={{display:'grid',gridTemplateColumns:'90px 70px 1fr 70px',gap:10,alignItems:'center',padding:'10px 0',borderTop:'1px solid rgba(255,255,255,.08)',color:i===0?'#1de9b6':'#d7e3ef'}}>
+            <div style={{fontSize:24,fontWeight:800}}>{label}</div>
+            <div className="badge" style={{fontSize:16}}>{d.line||'?'}</div>
+            <div style={{fontSize:16}}>{d.destination||''}</div>
+            <div className="muted">{min!=null && min>0 && min<60 ? d.time : ''}</div>
+          </div>
+        })}
+      </div>
+    </div>}
     {menu==='lijnen' && linesProvince && <div className="linesOverlay">
       <div className="linesOverlayInner">
         <div style={{display:'flex',justifyContent:'space-between',gap:8,alignItems:'center',marginBottom:8}}>
@@ -842,6 +864,7 @@ export default function App() {
           <div style={{display:'flex',justifyContent:'space-between',gap:8,alignItems:'center'}}>
             <div><strong>🚏 {selectedStop.name}</strong> <span className="muted">{selectedStop.place||''}</span></div>
             <div style={{display:'flex',gap:6}}>
+              <button onClick={()=>setStopBoardOpen(v=>!v)} style={{fontSize:11}}>Bord</button>
               <button onClick={()=>{ const name=String(selectedStop.name||'').trim(); if(!name) return; setFavStops(f=>f.includes(name)?f.filter(x=>x!==name):[name,...f].slice(0,20)); }} style={{fontSize:11}}>★</button>
               <button onClick={()=>copyText(`${location.origin}${location.pathname}?stop=${encodeURIComponent(selectedStop.name||'')}`, 'Halte gekopieerd')} style={{fontSize:11}}>Deel</button>
             </div>
