@@ -2,11 +2,11 @@
     <string name="app_name">DDA Live Transit</string>
     <string name="tab_live_map">Karte</string>
     <string name="tab_lines">Linien</string>
-    <string name="tab_stops">Haltestellen</string>
+    <string name="tab_stops">Halte</string>
     <string name="tab_favorites">Favs</string>
     <string name="tab_taxi">Taxis</string>
     <string name="tab_history">Hist.</string>
-    <string name="tab_settings">Einstellungen</string>
+    <string name="tab_settings">Einst.</string>
     <string name="search_hint">Haltestelle, Linie oder Ziel suchen</string>
     <string name="refresh">Aktualisieren</string>
     <string name="no_vehicles">Keine Fahrzeuge gefunden</string>

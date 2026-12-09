@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="tab_live_map">Карта</string>
-    <string name="tab_stops">Остановки</string>
+    <string name="tab_stops">Ост.</string>
     <string name="tab_lines">Линии</string>
     <string name="tab_taxi">Такси</string>
     <string name="tab_tickets">Билеты</string>
     <string name="tab_profile">Профиль</string>
-    <string name="tab_settings">Настройки</string>
+    <string name="tab_settings">Настр.</string>
     <string name="tab_nearby">Рядом</string>
     <string name="tab_favorites">Избранное</string>
     <string name="tab_history">История</string>

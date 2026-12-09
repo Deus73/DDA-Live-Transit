@@ -85,6 +85,7 @@ import org.maplibre.android.maps.Style
 import org.maplibre.android.style.expressions.Expression
 import org.maplibre.android.style.layers.CircleLayer
 import org.maplibre.android.style.layers.LineLayer
+import org.maplibre.android.style.layers.Property
 import org.maplibre.android.style.layers.PropertyFactory
 import org.maplibre.android.style.layers.SymbolLayer
 import org.maplibre.android.style.sources.GeoJsonOptions
@@ -981,11 +982,13 @@ private fun TransitMap(
         val map = mapLibreMap ?: return@LaunchedEffect
         if (!styleReady) return@LaunchedEffect
         val style = map.style ?: return@LaunchedEffect
-        fun vis(on: Boolean) = if (on) org.maplibre.android.style.layers.Property.VISIBLE else org.maplibre.android.style.layers.Property.NONE
-        style.getLayer("stops-layer")?.setProperties(PropertyFactory.visibility(vis(showBusStops)))
-        style.getLayer("stations-layer")?.setProperties(PropertyFactory.visibility(vis(showTrainStops)))
-        style.getLayer("routes-layer")?.setProperties(PropertyFactory.visibility(vis(showBusRoutes)))
-        style.getLayer("stop-routes-layer")?.setProperties(PropertyFactory.visibility(vis(showTrainRoutes || showBusRoutes)))
+        // Both branches are MapLibre's own visibility constants; inlining the choice at
+        // each call keeps the value visible to lint's WrongConstant check (it cannot
+        // resolve a helper call to a constant).
+        style.getLayer("stops-layer")?.setProperties(PropertyFactory.visibility(if (showBusStops) Property.VISIBLE else Property.NONE))
+        style.getLayer("stations-layer")?.setProperties(PropertyFactory.visibility(if (showTrainStops) Property.VISIBLE else Property.NONE))
+        style.getLayer("routes-layer")?.setProperties(PropertyFactory.visibility(if (showBusRoutes) Property.VISIBLE else Property.NONE))
+        style.getLayer("stop-routes-layer")?.setProperties(PropertyFactory.visibility(if (showTrainRoutes || showBusRoutes) Property.VISIBLE else Property.NONE))
     }
 
     LaunchedEffect(stopRouteShapes, styleReady, mapLibreMap) {

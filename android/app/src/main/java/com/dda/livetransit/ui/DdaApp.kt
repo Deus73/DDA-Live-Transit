@@ -14,7 +14,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -27,14 +26,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.sp
 import com.dda.livetransit.BuildConfig
 import com.dda.livetransit.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.net.URL
+import com.dda.livetransit.ui.components.FitText
 import com.dda.livetransit.ui.history.HistoryScreen
 import com.dda.livetransit.ui.livemap.LiveMapScreen
 import com.dda.livetransit.ui.profile.ProfileScreen
@@ -98,7 +96,7 @@ fun DdaApp() {
                         selected = selectedTab == index,
                         onClick = { selectedTab = index },
                         icon = { Icon(icons[index], contentDescription = label) },
-                        label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis, softWrap = false, style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp)) }
+                        label = { FitText(label) }
                     )
                 }
             }
