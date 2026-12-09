@@ -19,7 +19,7 @@ class GtfsStaticParserStreamingTest {
             add("calendar.txt", "service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date\nSV1,1,1,1,1,1,0,0,20260101,20261231\n")
         }
         val batches = mutableListOf<List<GtfsStopTime>>()
-        val data = GtfsStaticParser().parse(tmp, setOf("R1"), null) { batch -> batches.add(batch) }
+        val data = GtfsStaticParser().parse(tmp, setOf("R1"), null, onStopTimesBatch = { batch -> batches.add(batch) })
         assertTrue(data.stopTimes.isEmpty())
         assertEquals(1, batches.size)
         assertEquals(2, batches[0].size)

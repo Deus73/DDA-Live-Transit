@@ -5,16 +5,16 @@ type Vehicle = { id:string; operator:string; lineNumber?:string; latitude:number
 type Lang = 'nl'|'en'|'fr'|'de'|'es'|'pl'|'it'|'ro'|'ru'|'ar'
 
 const I18N: Record<Lang, Record<string,string>> = {
-  nl: { app:'DDA Live Transit', vehicles:'voertuigen', loading:'Laden...', error:'Fout', refresh:'Vernieuw', sat:'Sat', loc:'Locatie', fit:'Fit', stops:'Haltes', routes:'Routes', trails:'Trajecten', nearby:'Nabij', filter:'Filter lijn/operator...', noDep:'Geen vertrektijden', follow:'Volg live', stopFollow:'Stop volgen', close:'Sluit', nextStop:'halte', privacy:'Privacy', noNearby:'Geen nabijgelegen haltes gevonden', locDenied:'Locatie geweigerd', locNA:'Geolocatie niet beschikbaar' , followLine:'Volg live bus op lijn', noBusLine:'Geen bus nu actief op deze lijn'},
-  en: { app:'DDA Live Transit', vehicles:'vehicles', loading:'Loading...', error:'Error', refresh:'Refresh', sat:'Sat', loc:'Location', fit:'Fit', stops:'Stops', routes:'Routes', trails:'Trails', nearby:'Nearby', filter:'Filter line/operator...', noDep:'No departures', follow:'Follow live', stopFollow:'Stop following', close:'Close', nextStop:'stop', privacy:'Privacy', noNearby:'No nearby stops found', locDenied:'Location denied', locNA:'Geolocation unavailable' , followLine:'Follow live bus on line', noBusLine:'No active bus on this line right now'},
-  fr: { app:'DDA Live Transit', vehicles:'véhicules', loading:'Chargement...', error:'Erreur', refresh:'Actualiser', sat:'Sat', loc:'Position', fit:'Fit', stops:'Arrêts', routes:'Lignes', trails:'Trajets', nearby:'Proche', filter:'Filtrer ligne/opérateur...', noDep:'Aucun départ', follow:'Suivre', stopFollow:'Arrêter', close:'Fermer', nextStop:'arrêt', privacy:'Confidentialité', noNearby:'Aucun arrêt proche', locDenied:'Position refusée', locNA:'Géolocalisation indisponible' , followLine:'Suivre le bus en direct sur la ligne', noBusLine:'Aucun bus actif sur cette ligne'},
-  de: { app:'DDA Live Transit', vehicles:'Fahrzeuge', loading:'Laden...', error:'Fehler', refresh:'Aktualisieren', sat:'Sat', loc:'Standort', fit:'Fit', stops:'Haltestellen', routes:'Routen', trails:'Spuren', nearby:'Nah', filter:'Linie/Betreiber filtern...', noDep:'Keine Abfahrten', follow:'Live folgen', stopFollow:'Stoppen', close:'Schließen', nextStop:'Haltestelle', privacy:'Datenschutz', noNearby:'Keine Haltestellen in der Nähe', locDenied:'Standort verweigert', locNA:'Geolokalisierung nicht verfügbar' , followLine:'Bus live folgen auf Linie', noBusLine:'Kein aktiver Bus auf dieser Linie'},
-  es: { app:'DDA Live Transit', vehicles:'vehículos', loading:'Cargando...', error:'Error', refresh:'Actualizar', sat:'Sat', loc:'Ubicación', fit:'Ajustar', stops:'Paradas', routes:'Rutas', trails:'Trayectos', nearby:'Cerca', filter:'Filtrar línea/operador...', noDep:'Sin salidas', follow:'Seguir', stopFollow:'Dejar de seguir', close:'Cerrar', nextStop:'parada', privacy:'Privacidad', noNearby:'No hay paradas cercanas', locDenied:'Ubicación denegada', locNA:'Geolocalización no disponible' , followLine:'Seguir bus en vivo en línea', noBusLine:'Ningún bus activo en esta línea'},
-  pl: { app:'DDA Live Transit', vehicles:'pojazdy', loading:'Ładowanie...', error:'Błąd', refresh:'Odśwież', sat:'Sat', loc:'Lokalizacja', fit:'Dopasuj', stops:'Przystanki', routes:'Trasy', trails:'Ślady', nearby:'W pobliżu', filter:'Filtruj linię/operatora...', noDep:'Brak odjazdów', follow:'Śledź', stopFollow:'Zatrzymaj', close:'Zamknij', nextStop:'przystanek', privacy:'Prywatność', noNearby:'Brak przystanków w pobliżu', locDenied:'Lokalizacja odmówiona', locNA:'Geolokalizacja niedostępna' , followLine:'Śledź autobus na żywo na linii', noBusLine:'Brak aktywnego autobusu na tej linii'},
-  it: { app:'DDA Live Transit', vehicles:'veicoli', loading:'Caricamento...', error:'Errore', refresh:'Aggiorna', sat:'Sat', loc:'Posizione', fit:'Adatta', stops:'Fermate', routes:'Percorsi', trails:'Tracce', nearby:'Vicino', filter:'Filtra linea/operatore...', noDep:'Nessuna partenza', follow:'Segui live', stopFollow:'Smetti', close:'Chiudi', nextStop:'fermata', privacy:'Privacy', noNearby:'Nessuna fermata vicina', locDenied:'Posizione negata', locNA:'Geolocalizzazione non disponibile' , followLine:'Segui bus live sulla linea', noBusLine:'Nessun bus attivo su questa linea'},
-  ro: { app:'DDA Live Transit', vehicles:'vehicule', loading:'Se încarcă...', error:'Eroare', refresh:'Reîmprospătează', sat:'Sat', loc:'Locație', fit:'Potrivește', stops:'Stații', routes:'Rute', trails:'Urme', nearby:'Aproape', filter:'Filtrează linie/operator...', noDep:'Fără plecări', follow:'Urmărește', stopFollow:'Oprește', close:'Închide', nextStop:'stație', privacy:'Confidențialitate', noNearby:'Nicio stație în apropiere', locDenied:'Locație refuzată', locNA:'Geolocalizare indisponibilă' , followLine:'Urmărește autobuzul live pe linia', noBusLine:'Niciun autobuz activ pe această linie'},
-  ru: { app:'DDA Live Transit', vehicles:'транспорт', loading:'Загрузка...', error:'Ошибка', refresh:'Обновить', sat:'Спутник', loc:'Место', fit:'Вписать', stops:'Остановки', routes:'Маршруты', trails:'Следы', nearby:'Рядом', filter:'Фильтр линии/оператора...', noDep:'Нет отправлений', follow:'Следить', stopFollow:'Стоп', close:'Закрыть', nextStop:'остановка', privacy:'Конфиденциальность', noNearby:'Остановок рядом нет', locDenied:'Геолокация запрещена', locNA:'Геолокация недоступна' , followLine:'Следить за автобусом на линии', noBusLine:'Нет активного автобуса на этой линии'},
-  ar: { app:'DDA Live Transit', vehicles:'مركبات', loading:'جار التحميل...', error:'خطأ', refresh:'تحديث', sat:'قمر', loc:'الموقع', fit:'ملاءمة', stops:'محطات', routes:'مسارات', trails:'آثار', nearby:'قريب', filter:'تصفية الخط/المشغل...', noDep:'لا توجد مواعيد', follow:'تتبع مباشر', stopFollow:'إيقاف', close:'إغلاق', nextStop:'محطة', privacy:'الخصوصية', noNearby:'لا توجد محطات قريبة', locDenied:'تم رفض الموقع', locNA:'تحديد الموقع غير متاح' , followLine:'تتبع الحافلة مباشرة على الخط', noBusLine:'لا توجد حافلة نشطة على هذا الخط'},
+  nl: { app:'DDA Live Transit', vehicles:'voertuigen', loading:'Laden...', error:'Fout', refresh:'Vernieuw', sat:'Sat', loc:'Locatie', fit:'Fit', stops:'Haltes', routes:'Routes', trails:'Trajecten', nearby:'Nabij', filter:'Filter lijn/operator...', noDep:'Geen vertrektijden', noVehicles:'Geen voertuigen gevonden', follow:'Volg live', stopFollow:'Stop volgen', close:'Sluit', nextStop:'halte', privacy:'Privacy', noNearby:'Geen nabijgelegen haltes gevonden', locDenied:'Locatie geweigerd', locNA:'Geolocatie niet beschikbaar' , followLine:'Volg live bus op lijn', noBusLine:'Geen bus nu actief op deze lijn'},
+  en: { app:'DDA Live Transit', vehicles:'vehicles', loading:'Loading...', error:'Error', refresh:'Refresh', sat:'Sat', loc:'Location', fit:'Fit', stops:'Stops', routes:'Routes', trails:'Trails', nearby:'Nearby', filter:'Filter line/operator...', noDep:'No departures', noVehicles:'No vehicles found', follow:'Follow live', stopFollow:'Stop following', close:'Close', nextStop:'stop', privacy:'Privacy', noNearby:'No nearby stops found', locDenied:'Location denied', locNA:'Geolocation unavailable' , followLine:'Follow live bus on line', noBusLine:'No active bus on this line right now'},
+  fr: { app:'DDA Live Transit', vehicles:'véhicules', loading:'Chargement...', error:'Erreur', refresh:'Actualiser', sat:'Sat', loc:'Position', fit:'Fit', stops:'Arrêts', routes:'Lignes', trails:'Trajets', nearby:'Proche', filter:'Filtrer ligne/opérateur...', noDep:'Aucun départ', noVehicles:'Aucun véhicule trouvé', follow:'Suivre', stopFollow:'Arrêter', close:'Fermer', nextStop:'arrêt', privacy:'Confidentialité', noNearby:'Aucun arrêt proche', locDenied:'Position refusée', locNA:'Géolocalisation indisponible' , followLine:'Suivre le bus en direct sur la ligne', noBusLine:'Aucun bus actif sur cette ligne'},
+  de: { app:'DDA Live Transit', vehicles:'Fahrzeuge', loading:'Laden...', error:'Fehler', refresh:'Aktualisieren', sat:'Sat', loc:'Standort', fit:'Fit', stops:'Haltestellen', routes:'Routen', trails:'Spuren', nearby:'Nah', filter:'Linie/Betreiber filtern...', noDep:'Keine Abfahrten', noVehicles:'Keine Fahrzeuge gefunden', follow:'Live folgen', stopFollow:'Stoppen', close:'Schließen', nextStop:'Haltestelle', privacy:'Datenschutz', noNearby:'Keine Haltestellen in der Nähe', locDenied:'Standort verweigert', locNA:'Geolokalisierung nicht verfügbar' , followLine:'Bus live folgen auf Linie', noBusLine:'Kein aktiver Bus auf dieser Linie'},
+  es: { app:'DDA Live Transit', vehicles:'vehículos', loading:'Cargando...', error:'Error', refresh:'Actualizar', sat:'Sat', loc:'Ubicación', fit:'Ajustar', stops:'Paradas', routes:'Rutas', trails:'Trayectos', nearby:'Cerca', filter:'Filtrar línea/operador...', noDep:'Sin salidas', noVehicles:'No se encontraron vehículos', follow:'Seguir', stopFollow:'Dejar de seguir', close:'Cerrar', nextStop:'parada', privacy:'Privacidad', noNearby:'No hay paradas cercanas', locDenied:'Ubicación denegada', locNA:'Geolocalización no disponible' , followLine:'Seguir bus en vivo en línea', noBusLine:'Ningún bus activo en esta línea'},
+  pl: { app:'DDA Live Transit', vehicles:'pojazdy', loading:'Ładowanie...', error:'Błąd', refresh:'Odśwież', sat:'Sat', loc:'Lokalizacja', fit:'Dopasuj', stops:'Przystanki', routes:'Trasy', trails:'Ślady', nearby:'W pobliżu', filter:'Filtruj linię/operatora...', noDep:'Brak odjazdów', noVehicles:'Nie znaleziono pojazdów', follow:'Śledź', stopFollow:'Zatrzymaj', close:'Zamknij', nextStop:'przystanek', privacy:'Prywatność', noNearby:'Brak przystanków w pobliżu', locDenied:'Lokalizacja odmówiona', locNA:'Geolokalizacja niedostępna' , followLine:'Śledź autobus na żywo na linii', noBusLine:'Brak aktywnego autobusu na tej linii'},
+  it: { app:'DDA Live Transit', vehicles:'veicoli', loading:'Caricamento...', error:'Errore', refresh:'Aggiorna', sat:'Sat', loc:'Posizione', fit:'Adatta', stops:'Fermate', routes:'Percorsi', trails:'Tracce', nearby:'Vicino', filter:'Filtra linea/operatore...', noDep:'Nessuna partenza', noVehicles:'Nessun veicolo trovato', follow:'Segui live', stopFollow:'Smetti', close:'Chiudi', nextStop:'fermata', privacy:'Privacy', noNearby:'Nessuna fermata vicina', locDenied:'Posizione negata', locNA:'Geolocalizzazione non disponibile' , followLine:'Segui bus live sulla linea', noBusLine:'Nessun bus attivo su questa linea'},
+  ro: { app:'DDA Live Transit', vehicles:'vehicule', loading:'Se încarcă...', error:'Eroare', refresh:'Reîmprospătează', sat:'Sat', loc:'Locație', fit:'Potrivește', stops:'Stații', routes:'Rute', trails:'Urme', nearby:'Aproape', filter:'Filtrează linie/operator...', noDep:'Fără plecări', noVehicles:'Niciun vehicul găsit', follow:'Urmărește', stopFollow:'Oprește', close:'Închide', nextStop:'stație', privacy:'Confidențialitate', noNearby:'Nicio stație în apropiere', locDenied:'Locație refuzată', locNA:'Geolocalizare indisponibilă' , followLine:'Urmărește autobuzul live pe linia', noBusLine:'Niciun autobuz activ pe această linie'},
+  ru: { app:'DDA Live Transit', vehicles:'транспорт', loading:'Загрузка...', error:'Ошибка', refresh:'Обновить', sat:'Спутник', loc:'Место', fit:'Вписать', stops:'Остановки', routes:'Маршруты', trails:'Следы', nearby:'Рядом', filter:'Фильтр линии/оператора...', noDep:'Нет отправлений', noVehicles:'Транспорт не найден', follow:'Следить', stopFollow:'Стоп', close:'Закрыть', nextStop:'остановка', privacy:'Конфиденциальность', noNearby:'Остановок рядом нет', locDenied:'Геолокация запрещена', locNA:'Геолокация недоступна' , followLine:'Следить за автобусом на линии', noBusLine:'Нет активного автобуса на этой линии'},
+  ar: { app:'DDA Live Transit', vehicles:'مركبات', loading:'جار التحميل...', error:'خطأ', refresh:'تحديث', sat:'قمر', loc:'الموقع', fit:'ملاءمة', stops:'محطات', routes:'مسارات', trails:'آثار', nearby:'قريب', filter:'تصفية الخط/المشغل...', noDep:'لا توجد مواعيد', noVehicles:'لم يتم العثور على مركبات', follow:'تتبع مباشر', stopFollow:'إيقاف', close:'إغلاق', nextStop:'محطة', privacy:'الخصوصية', noNearby:'لا توجد محطات قريبة', locDenied:'تم رفض الموقع', locNA:'تحديد الموقع غير متاح' , followLine:'تتبع الحافلة مباشرة على الخط', noBusLine:'لا توجد حافلة نشطة على هذا الخط'},
 }
 
 const LANGS: {k:Lang,flag:string}[] = [
@@ -583,25 +583,25 @@ export default function App() {
   const trainCount = vehicles.filter(v=>detectVehicleType(v)==='TRAIN').length
   const copyText = async (text:string, label:string) => { try { await navigator.clipboard.writeText(text); setCopied(label); setTimeout(()=>setCopied(''),1500) } catch {} }
   return <div className={`app ui${uiMode}`}>
-    <div ref={divRef} className="map" />
+    <div ref={divRef} className="map" aria-label="Live kaart" role="application" />
     <div className="topClock">
       <div className="clockTime">{fmtTime} <span className="liveBadge">LIVE</span></div>
       <div className="clockDate">{fmtDate}</div>
       <div style={{fontSize:10,color:freshColor,marginTop:2,display:'flex',alignItems:'center',gap:6,justifyContent:'center'}}>
-        <span style={{width:7,height:7,borderRadius:99,background:freshColor,display:'inline-block'}}></span>
-        update {freshLabel}
+        <span style={{width:7,height:7,borderRadius:99,background:freshColor,display:'inline-block'}} aria-hidden="true"></span>
+        <span>update {freshLabel}</span>
       </div>
     </div>
-    {!followId && <button className="uiModeBtn" onClick={()=>{ const next = uiMode===1?2:uiMode===2?3:1; setUiMode(next as 1|2|3); localStorage.setItem('dda-ui-mode', String(next)); }} title="Wissel interface">UI {uiMode}</button>}
-    {!followId && <div className="rightNav">
-      <button className={menu==='haltes' && panelSize>=2 ?'active':''} onClick={()=>{ if(menu==='haltes' && panelSize>=2){ setPanelSize(0); } else { setMenu('haltes'); setPanelSize(2);} }}>Haltes</button>
-      <button className={menu==='lijnen' && panelSize>=2 ?'active':''} onClick={()=>{ if(menu==='lijnen' && panelSize>=2){ setPanelSize(0); setLinesProvince(null);} else { setMenu('lijnen'); setPanelSize(2);} }}>Lijnen</button>
-      <button className={menu==='taxis' && panelSize>=2 ?'active':''} onClick={()=>{ if(menu==='taxis' && panelSize>=2){ setPanelSize(0); } else { setMenu('taxis'); setPanelSize(2);} }}>Taxi's</button>
-      <button className={menu==='plan' && panelSize>=2 ?'active':''} onClick={()=>{ if(menu==='plan' && panelSize>=2){ setPanelSize(0); } else { setMenu('plan'); setPanelSize(2);} }}>Plan Bestemming</button>
-      <button className={menu==='nabij' && panelSize>=2 ?'active':''} onClick={()=>{ if(menu==='nabij' && panelSize>=2){ setPanelSize(0); setNearbyResults([]);} else { setMenu('nabij'); setPanelSize(2); loadNearby(); } }}>Nabije Haltes</button>
-      <button className={menu==='instellingen' && panelSize>=2 ?'active':''} onClick={()=>{ if(menu==='instellingen' && panelSize>=2){ setPanelSize(0); } else { setMenu('instellingen'); setPanelSize(2);} }}>Instellingen</button>
-      <button onClick={locateMe} title="Locatie">📍 Locatie</button>
-    </div>}
+    {!followId && <button type="button" className="uiModeBtn" onClick={()=>{ const next = uiMode===1?2:uiMode===2?3:1; setUiMode(next as 1|2|3); localStorage.setItem('dda-ui-mode', String(next)); }} title="Wissel interface" aria-label={`Wissel interface, huidige modus ${uiMode}`}>UI {uiMode}</button>}
+    {!followId && <nav className="rightNav" aria-label="Hoofdnavigatie">
+      <button type="button" className={menu==='haltes' && panelSize>=2 ?'active':''} aria-pressed={menu==='haltes' && panelSize>=2} onClick={()=>{ if(menu==='haltes' && panelSize>=2){ setPanelSize(0); } else { setMenu('haltes'); setPanelSize(2);} }}>Haltes</button>
+      <button type="button" className={menu==='lijnen' && panelSize>=2 ?'active':''} aria-pressed={menu==='lijnen' && panelSize>=2} onClick={()=>{ if(menu==='lijnen' && panelSize>=2){ setPanelSize(0); setLinesProvince(null);} else { setMenu('lijnen'); setPanelSize(2);} }}>Lijnen</button>
+      <button type="button" className={menu==='taxis' && panelSize>=2 ?'active':''} aria-pressed={menu==='taxis' && panelSize>=2} onClick={()=>{ if(menu==='taxis' && panelSize>=2){ setPanelSize(0); } else { setMenu('taxis'); setPanelSize(2);} }}>Taxi's</button>
+      <button type="button" className={menu==='plan' && panelSize>=2 ?'active':''} aria-pressed={menu==='plan' && panelSize>=2} onClick={()=>{ if(menu==='plan' && panelSize>=2){ setPanelSize(0); } else { setMenu('plan'); setPanelSize(2);} }}>Plan bestemming</button>
+      <button type="button" className={menu==='nabij' && panelSize>=2 ?'active':''} aria-pressed={menu==='nabij' && panelSize>=2} onClick={()=>{ if(menu==='nabij' && panelSize>=2){ setPanelSize(0); setNearbyResults([]);} else { setMenu('nabij'); setPanelSize(2); loadNearby(); } }}>Nabij</button>
+      <button type="button" className={menu==='instellingen' && panelSize>=2 ?'active':''} aria-pressed={menu==='instellingen' && panelSize>=2} onClick={()=>{ if(menu==='instellingen' && panelSize>=2){ setPanelSize(0); } else { setMenu('instellingen'); setPanelSize(2);} }}>Instellingen</button>
+      <button type="button" onClick={locateMe} title="Locatie" aria-label="Centreer op mijn locatie">📍 Locatie</button>
+    </nav>}
     {stopBoardOpen && selectedStop && <div className="linesOverlay" onClick={()=>setStopBoardOpen(false)}>
       <div className="linesOverlayInner" onClick={e=>e.stopPropagation()} style={{maxWidth:900}}>
         <div style={{display:'flex',justifyContent:'space-between',gap:8,alignItems:'center',marginBottom:10}}>
@@ -609,7 +609,7 @@ export default function App() {
             <div style={{fontSize:22,fontWeight:800}}>🚏 {selectedStop.name}</div>
             <div className="muted">Live vertrekbord • {fmtDate} {fmtTime}</div>
           </div>
-          <button onClick={()=>setStopBoardOpen(false)}>{t('close')}</button>
+          <button type="button" onClick={()=>setStopBoardOpen(false)}>{t('close')}</button>
         </div>
         {stopDepartures.length === 0 ? <div className="muted">{t('noDep')}</div> : stopDepartures.slice(0,12).map((d:any,i:number)=>{
           const min = minutesUntil(String(d.time||''), clock)
@@ -628,13 +628,13 @@ export default function App() {
         <div style={{display:'flex',justifyContent:'space-between',gap:8,alignItems:'center',marginBottom:8}}>
           <div><strong>{linesProvince}</strong> <span className="muted">({(linesByProvince?.[linesProvince]||[]).length} lijnen)</span></div>
           <div style={{display:'flex',gap:6}}>
-            <button onClick={()=>setLinesProvince(null)}>Andere provincie</button>
-            <button onClick={()=>setMenu('haltes')}>{t('close')}</button>
+            <button type="button" onClick={()=>setLinesProvince(null)}>Andere provincie</button>
+            <button type="button" onClick={()=>setMenu('haltes')}>{t('close')}</button>
           </div>
         </div>
         <div className="linesGrid">
           {(linesByProvince?.[linesProvince]||[]).map(ln => (
-            <button key={ln} className="linePickBtn" onClick={() => { setFilter(String(ln)); setMenu('haltes'); setPanelSize(p=>p<2?2:p); }}>
+            <button type="button" key={ln} className="linePickBtn" onClick={() => { setFilter(String(ln)); setMenu('haltes'); setPanelSize(p=>p<2?2:p); }}>
               {ln}
             </button>
           ))}
@@ -653,53 +653,53 @@ export default function App() {
         <a href="https://github.com/Deus73/DDA-Live-Transit/blob/master/PRIVACY_POLICY.md" target="_blank" rel="noreferrer" style={{color:'#9fb3c8'}}>Privacy</a>
       </div>
     </div>}
-    <div className={`panel ${panelSize===0?'mini':panelSize===1?'small':''}`}>
-      <div style={{display:'flex',gap:6,alignItems:'center'}}>
-        <img src="/icons/dda_logo.png" alt="DDA" onClick={()=>setPanelSize(s => (s+1)%4)} title="Paneel openen/sluiten" style={{width:84,height:84,cursor:'pointer', background:'transparent'}} />
-        <h1 style={{flex:1,cursor:'pointer'}} onClick={()=>setPanelSize(s => (s+1)%4)}>{panelSize===0 ? `🚍 ${filtered.length}` : t('app')}</h1>
-      </div>
+    <aside className={`panel ${panelSize===0?'mini':panelSize===1?'small':''}`} aria-label="Bedieningspaneel">
+      <button type="button" className="brandBtn" onClick={()=>setPanelSize(s => (s+1)%4)} aria-label={panelSize===0 ? 'Open bedieningspaneel' : 'Wijzig paneelgrootte'} title="Paneel openen/sluiten">
+        <img src="/icons/dda_logo.png" alt="" aria-hidden="true" style={{width:panelSize===0?52:72,height:panelSize===0?52:72, background:'transparent'}} />
+        <h1 style={{flex:1,margin:0,textAlign:'left'}}>{panelSize===0 ? `🚍 ${filtered.length}` : t('app')}</h1>
+      </button>
       {panelSize>=1 && <>
-        <div className="row">
-          <input value={filter} onChange={e=>setFilter(e.target.value)} placeholder={t('filter')} />
-          <button onClick={load}>{t('refresh')}</button>
+        <div className="row" style={{marginTop:10}}>
+          <input value={filter} onChange={e=>setFilter(e.target.value)} placeholder={t('filter')} aria-label="Filter op lijn, operator of bestemming" />
+          <button type="button" onClick={load}>{t('refresh')}</button>
         </div>
         <div className="row" style={{marginTop:6,flexWrap:'wrap'}}>
-          <button className={modeFilter==='all'?'active':''} onClick={()=>setModeFilter('all')}>Alles ({vehicles.length})</button>
-          <button className={modeFilter==='bus'?'active':''} onClick={()=>setModeFilter('bus')}>🚌 Bus ({busCount})</button>
-          <button className={modeFilter==='train'?'active':''} onClick={()=>setModeFilter('train')}>🚆 Trein ({trainCount})</button>
-          {copied && <span className="muted" style={{fontSize:11}}>{copied}</span>}
+          <button type="button" className={modeFilter==='all'?'active':''} aria-pressed={modeFilter==='all'} onClick={()=>setModeFilter('all')}>Alles ({vehicles.length})</button>
+          <button type="button" className={modeFilter==='bus'?'active':''} aria-pressed={modeFilter==='bus'} onClick={()=>setModeFilter('bus')}>🚌 Bus ({busCount})</button>
+          <button type="button" className={modeFilter==='train'?'active':''} aria-pressed={modeFilter==='train'} onClick={()=>setModeFilter('train')}>🚆 Trein ({trainCount})</button>
+          {copied && <span className="muted" style={{fontSize:11}} role="status" aria-live="polite">{copied}</span>}
         </div>
         <div className="row">
-          <button className={sat?'active':''} onClick={()=>setSat(s=>!s)}>{t('sat')}</button>
-          <button onClick={locateMe}>📍 {t('loc')}</button>
-          <button onClick={fitVehicles}>{t('fit')}</button>
-          <button className={autoFit?'active':''} onClick={()=>{setAutoFit(a=>!a); didFit.current=false}}>Auto-fit</button>
+          <button type="button" className={sat?'active':''} aria-pressed={sat} onClick={()=>setSat(s=>!s)}>{t('sat')}</button>
+          <button type="button" onClick={locateMe}>📍 {t('loc')}</button>
+          <button type="button" onClick={fitVehicles}>{t('fit')}</button>
+          <button type="button" className={autoFit?'active':''} aria-pressed={autoFit} onClick={()=>{setAutoFit(a=>!a); didFit.current=false}}>Auto-fit</button>
         </div>
 
         {menu==='instellingen' && <div className="item" style={{marginTop:8}}>
           <div><strong>Instellingen</strong></div>
           <div className="langRow" style={{marginTop:8}}>
-            {LANGS.map(l => <button key={l.k} className={`langBtn ${lang===l.k?'active':''}`} onClick={()=>setLang(l.k)}>{l.flag}</button>)}
+            {LANGS.map(l => <button type="button" key={l.k} className={`langBtn ${lang===l.k?'active':''}`} onClick={()=>setLang(l.k)}>{l.flag}</button>)}
           </div>
           <div className="row" style={{marginTop:8}}>
-            <button className={showStops?'active':''} onClick={()=>setShowStops(v=>!v)}>{t('stops')}</button>
-            <button className={showRoutes?'active':''} onClick={()=>setShowRoutes(v=>!v)}>{t('routes')}</button>
-            <button className={showTrails?'active':''} onClick={()=>setShowTrails(v=>!v)}>{t('trails')}</button>
+            <button type="button" className={showStops?'active':''} onClick={()=>setShowStops(v=>!v)}>{t('stops')}</button>
+            <button type="button" className={showRoutes?'active':''} onClick={()=>setShowRoutes(v=>!v)}>{t('routes')}</button>
+            <button type="button" className={showTrails?'active':''} onClick={()=>setShowTrails(v=>!v)}>{t('trails')}</button>
           </div>
         </div>}
 
         {menu==='plan' && <div className="item" style={{marginTop:8}}>
           <div><strong>Plan Bestemming</strong></div>
           <div className="row" style={{marginTop:8}}>
-            <input value={planDest} onChange={e=>setPlanDest(e.target.value)} placeholder="Bestemming (plaats/adres)" />
+            <input value={planDest} onChange={e=>setPlanDest(e.target.value)} placeholder="Bestemming (plaats/adres)" aria-label="Bestemming" />
           </div>
           <div className="row" style={{marginTop:8}}>
-            <button onClick={()=>{
+            <button type="button" onClick={()=>{
               if (!planDest.trim()) return;
               const q = encodeURIComponent(planDest.trim());
               window.open(`https://www.google.com/maps/dir/?api=1&destination=${q}&travelmode=transit`, '_blank');
             }}>Google Maps OV</button>
-            <button onClick={()=>{
+            <button type="button" onClick={()=>{
               if (!planDest.trim()) return;
               const q = encodeURIComponent(planDest.trim());
               window.open(`https://9292.nl/?naar=${q}`, '_blank');
@@ -733,11 +733,11 @@ export default function App() {
           <div className="muted" style={{marginTop:8}}>⚠️ Boven water kun je geen taxi bellen om onder water rond te rijden: Zeeuws-Vlaanderen en de rest van Zeeland blijven gescheiden.</div>
 
           <div className="row" style={{marginTop:10}}>
-            <input value={taxiQ} onChange={e=>setTaxiQ(e.target.value)} placeholder="Zoek taxi, plaats of gemeente" />
+            <input value={taxiQ} onChange={e=>setTaxiQ(e.target.value)} placeholder="Zoek taxi, plaats of gemeente" aria-label="Zoek taxi, plaats of gemeente" />
           </div>
           <div style={{marginTop:8,display:'flex',flexWrap:'wrap',gap:6}}>
-            <button className={!taxiMun?'active':''} onClick={()=>setTaxiMun(null)}>Alle</button>
-            {TAXI_MUNICIPALITIES.map(m => <button key={m} className={taxiMun===m?'active':''} onClick={()=>setTaxiMun(m)}>{m}</button>)}
+            <button type="button" className={!taxiMun?'active':''} onClick={()=>setTaxiMun(null)}>Alle</button>
+            {TAXI_MUNICIPALITIES.map(m => <button type="button" key={m} className={taxiMun===m?'active':''} onClick={()=>setTaxiMun(m)}>{m}</button>)}
           </div>
 
           {(() => {
@@ -767,11 +767,11 @@ export default function App() {
         </div>}
 
         {menu==='nabij' && <div className="item" style={{marginTop:8}}>
-          <div style={{display:'flex',justifyContent:'space-between',alignItems:'center'}}><strong>Nabije Haltes</strong><button onClick={loadNearby}>Zoek</button></div>
+          <div style={{display:'flex',justifyContent:'space-between',alignItems:'center'}}><strong>Nabije Haltes</strong><button type="button" onClick={loadNearby}>Zoek</button></div>
           <div className="muted" style={{marginTop:6}}>Gebruik locatie om haltes dichtbij te tonen.</div>
           <div className="row" style={{marginTop:8}}>
-            <button className={pickMode?'active':''} onClick={()=>setPickMode(v=>!v)}>{pickMode?'Klik nu op de kaart…':'Kies locatie op kaart'}</button>
-            {manualLoc && <button onClick={()=>setManualLoc(null)}>Wis locatie</button>}
+            <button type="button" className={pickMode?'active':''} onClick={()=>setPickMode(v=>!v)}>{pickMode?'Klik nu op de kaart…':'Kies locatie op kaart'}</button>
+            {manualLoc && <button type="button" onClick={()=>setManualLoc(null)}>Wis locatie</button>}
           </div>
           {manualLoc && <div className="muted" style={{marginTop:6}}>Handmatige locatie: {manualLoc.lat.toFixed(5)}, {manualLoc.lon.toFixed(5)}</div>}
         </div>}
@@ -781,13 +781,13 @@ export default function App() {
           <div className="muted" style={{marginTop:4}}>Kies eerst een provincie.</div>
           <div style={{display:'grid',gap:6,marginTop:8}}>
             {(['Zeeland','West-Vlaanderen','Oost-Vlaanderen'] as const).map(p => (
-              <button key={p} className={linesProvince===p?'active':''} onClick={()=>setLinesProvince(p)}>{p}</button>
+              <button type="button" key={p} className={linesProvince===p?'active':''} onClick={()=>setLinesProvince(p)}>{p}</button>
             ))}
           </div>
           {favLines.length>0 && <div style={{marginTop:10}}>
             <div className="muted" style={{marginBottom:4}}>★ Favoriete lijnen</div>
             <div style={{display:'flex',flexWrap:'wrap',gap:6}}>
-              {favLines.map(ln => <button key={ln} className={filter.trim().toLowerCase()===ln.toLowerCase()?'active':''} onClick={()=>{ setFilter(ln); setPanelSize(2); }}>{ln}</button>)}
+              {favLines.map(ln => <button type="button" key={ln} className={filter.trim().toLowerCase()===ln.toLowerCase()?'active':''} onClick={()=>{ setFilter(ln); setPanelSize(2); }}>{ln}</button>)}
             </div>
           </div>}
         </div>}
@@ -796,11 +796,11 @@ export default function App() {
           {favStops.length>0 && <div style={{marginTop:8}}>
             <div className="muted" style={{marginBottom:4}}>★ Favoriete haltes</div>
             <div style={{display:'flex',flexWrap:'wrap',gap:6}}>
-              {favStops.map(s => <button key={s} onClick={()=>{ setFilter(s); setStatus(`Favoriete halte: ${s}`) }}>{s}</button>)}
+              {favStops.map(s => <button type="button" key={s} onClick={()=>{ setFilter(s); setStatus(`Favoriete halte: ${s}`) }}>{s}</button>)}
             </div>
           </div>}
         </div>}
-        <div className="muted">{status}</div>
+        <div className={`statusLine ${status.toLowerCase().includes(t('error').toLowerCase()) ? 'error' : 'ok'}`} role="status" aria-live="polite">{status}</div>
         {alerts.length > 0 && <div className="item" style={{marginTop:6,background:'rgba(255,152,0,.12)',border:'1px solid rgba(255,152,0,.25)'}}>
           <div><strong>⚠️ Storingen / meldingen</strong></div>
           {alerts.slice(0,3).map((a:any,i:number)=><div key={i} className="muted" style={{marginTop:4}}>{a.headerText || a.descriptionText || a.cause || 'Melding'}{a.routeId?` (lijn ${a.routeId})`:''}</div>)}
@@ -809,12 +809,12 @@ export default function App() {
           <div><strong>{alarmRinging?'🚨 ALARM':'⏰ Alarm'}</strong> lijn {busAlarm.line} → {busAlarm.dest}</div>
           <div className="muted">{busAlarm.stop} • {busAlarm.time}</div>
           <div className="row" style={{marginTop:4}}>
-            {alarmRinging && <button className="active" onClick={()=>{setAlarmRinging(false)}}>Stop alarm</button>}
-            <button onClick={()=>{setBusAlarm(null); setAlarmRinging(false)}}>Verwijder</button>
+            {alarmRinging && <button type="button" className="active" onClick={()=>{setAlarmRinging(false)}}>Stop alarm</button>}
+            <button type="button" onClick={()=>{setBusAlarm(null); setAlarmRinging(false)}}>Verwijder</button>
           </div>
         </div>}
         {filter.trim() && filtered.length > 0 && (
-          <button className="active" style={{width:'100%',marginTop:6}} onClick={() => {
+          <button type="button" className="active" style={{width:'100%',marginTop:6}} onClick={() => {
             const needle = filter.trim().toLowerCase();
             const v = filtered.find(x => (x.lineNumber||'').toLowerCase() === needle)
               || filtered.find(x => (x.lineNumber||'').toLowerCase().startsWith(needle))
@@ -825,11 +825,11 @@ export default function App() {
           </button>
         )}
         {filter.trim() && filtered.length === 0 && (
-          <div className="muted" style={{marginTop:6}}>{t('noBusLine')}</div>
+          <div className="statusLine" style={{marginTop:6}} role="status">{t('noBusLine')}</div>
         )}
       </>}
       {panelSize>=2 && <>
-        <div className="muted" style={{marginTop:4}}>API: {API}</div>
+        <div className="muted" style={{marginTop:4, wordBreak:'break-word'}}>API: {API}</div>
         {selected && <div className="item" style={{marginTop:8}}>
           <div style={{display:'flex',justifyContent:'space-between',gap:8,alignItems:'center'}}>
             <div><span className="badge">{selected.lineNumber||'?'}</span><strong>{selected.destination||selected.operator}</strong></div>
@@ -837,14 +837,14 @@ export default function App() {
           </div>
           <div className="muted" style={{marginTop:4}}>{selected.nextStop?`Volgende halte: ${selected.nextStop}`:'Live positie'} {selected.bearing!=null?`• ${Math.round(selected.bearing)}°`:''}</div>
           <div className="row" style={{marginTop:6,flexWrap:'wrap'}}>
-            <button className={followId===selected.id?'active':''} onClick={()=>setFollowId(f=>f===selected.id?null:selected.id)}>{followId===selected.id?t('stopFollow'):t('follow')}</button>
-            <button onClick={()=>copyText(`${location.origin}${location.pathname}?line=${encodeURIComponent(selected.lineNumber||'')}`, 'Lijnlink gekopieerd')}>Deel lijn</button>
-            <button onClick={()=>{ const ln=String(selected.lineNumber||'').trim(); if(!ln) return; setFavLines(f=>f.includes(ln)?f.filter(x=>x!==ln):[ln,...f].slice(0,20)); }}>★ Lijn</button>
-            <button onClick={()=>{setSelected(null); setFollowId(null)}}>{t('close')}</button>
+            <button type="button" className={followId===selected.id?'active':''} onClick={()=>setFollowId(f=>f===selected.id?null:selected.id)}>{followId===selected.id?t('stopFollow'):t('follow')}</button>
+            <button type="button" onClick={()=>copyText(`${location.origin}${location.pathname}?line=${encodeURIComponent(selected.lineNumber||'')}`, 'Lijnlink gekopieerd')}>Deel lijn</button>
+            <button type="button" onClick={()=>{ const ln=String(selected.lineNumber||'').trim(); if(!ln) return; setFavLines(f=>f.includes(ln)?f.filter(x=>x!==ln):[ln,...f].slice(0,20)); }}>★ Lijn</button>
+            <button type="button" onClick={()=>{setSelected(null); setFollowId(null)}}>{t('close')}</button>
           </div>
         </div>}
         {nearbyResults.length > 0 && <div className="item" style={{marginTop:8, maxHeight:220, overflowY:'auto'}}>
-          <div style={{display:'flex',justifyContent:'space-between',alignItems:'center'}}><strong>🚏 Haltes dichtbij</strong><button onClick={()=>setNearbyResults([])} style={{fontSize:11}}>Sluit</button></div>
+          <div style={{display:'flex',justifyContent:'space-between',alignItems:'center'}}><strong>🚏 Haltes dichtbij</strong><button type="button" onClick={()=>setNearbyResults([])} style={{fontSize:11}}>Sluit</button></div>
           <div className="muted" style={{fontSize:11,marginTop:4}}>Eerstvolgend vertrek per halte (zoals tobo/ovzoeker-stijl)</div>
           {nearbyResults.map((r:any, idx:number) => (
             <div key={r.stop?.stopId||idx} style={{marginTop:8, paddingTop:6, borderTop:'1px solid rgba(255,255,255,.08)'}}>
@@ -854,7 +854,7 @@ export default function App() {
                 const label = depLabel(String(d.time||''), clock)
                 return <div key={i} style={{display:'flex',gap:6,alignItems:'center',padding:'3px 0',borderTop:i?'1px solid rgba(255,255,255,.06)':'none',color:i===0?'#1de9b6':i>=(r.deps.length-2)?'#ff8a80':'#d7e3ef'}}>
                   <strong style={{minWidth:42}}>{label}</strong>{min!=null && min>0 && min<60 && <span className="muted" style={{fontSize:10,minWidth:34}}>{d.time}</span>}<span className="badge">{d.line||'?'}</span><span style={{flex:1}}>{d.destination||''}</span>
-                  <button onClick={()=>{setBusAlarm({line:String(d.line||'?'),dest:String(d.destination||''),time:String(d.time||''),stop:String(r.stop?.name||'')}); setAlarmRinging(false); setStatus(`⏰ Alarm gezet: lijn ${d.line} ${d.time}`)}} title="Alarm instellen" style={{fontSize:11,padding:'1px 6px'}}>⏰</button>
+                  <button type="button" onClick={()=>{setBusAlarm({line:String(d.line||'?'),dest:String(d.destination||''),time:String(d.time||''),stop:String(r.stop?.name||'')}); setAlarmRinging(false); setStatus(`⏰ Alarm gezet: lijn ${d.line} ${d.time}`)}} title="Alarm instellen" style={{fontSize:11,padding:'1px 6px'}}>⏰</button>
                 </div>
               })}
             </div>
@@ -864,9 +864,9 @@ export default function App() {
           <div style={{display:'flex',justifyContent:'space-between',gap:8,alignItems:'center'}}>
             <div><strong>🚏 {selectedStop.name}</strong> <span className="muted">{selectedStop.place||''}</span></div>
             <div style={{display:'flex',gap:6}}>
-              <button onClick={()=>setStopBoardOpen(v=>!v)} style={{fontSize:11}}>Bord</button>
-              <button onClick={()=>{ const name=String(selectedStop.name||'').trim(); if(!name) return; setFavStops(f=>f.includes(name)?f.filter(x=>x!==name):[name,...f].slice(0,20)); }} style={{fontSize:11}}>★</button>
-              <button onClick={()=>copyText(`${location.origin}${location.pathname}?stop=${encodeURIComponent(selectedStop.name||'')}`, 'Halte gekopieerd')} style={{fontSize:11}}>Deel</button>
+              <button type="button" onClick={()=>setStopBoardOpen(v=>!v)} style={{fontSize:11}}>Bord</button>
+              <button type="button" onClick={()=>{ const name=String(selectedStop.name||'').trim(); if(!name) return; setFavStops(f=>f.includes(name)?f.filter(x=>x!==name):[name,...f].slice(0,20)); }} style={{fontSize:11}}>★</button>
+              <button type="button" onClick={()=>copyText(`${location.origin}${location.pathname}?stop=${encodeURIComponent(selectedStop.name||'')}`, 'Halte gekopieerd')} style={{fontSize:11}}>Deel</button>
             </div>
           </div>
           <div className="muted" style={{marginTop:4,fontSize:11}}>Volgende vertrekken • <span style={{color:'#1de9b6'}}>eerstvolgend</span></div>
@@ -875,20 +875,21 @@ export default function App() {
             const label = depLabel(String(d.time||''), clock)
             return <div key={i} style={{display:'flex',gap:6,alignItems:'center',padding:'4px 0',borderTop:i? '1px solid rgba(255,255,255,.06)':'none',color: i===0 ? '#1de9b6' : i>=stopDepartures.length-2 ? '#ff8a80' : '#d7e3ef'}}>
               <strong style={{minWidth:42}}>{label}</strong>{min!=null && min>0 && min<60 && <span className="muted" style={{fontSize:10,minWidth:34}}>{d.time}</span>}<span className="badge">{d.line||'?'}</span><span style={{flex:1}}>{d.destination||''}</span>
-              <button onClick={()=>{setBusAlarm({line:String(d.line||'?'),dest:String(d.destination||''),time:String(d.time||''),stop:String(selectedStop?.name||'')}); setAlarmRinging(false); setStatus(`⏰ Alarm gezet: lijn ${d.line} ${d.time}`)}} title="Alarm instellen" style={{fontSize:11,padding:'1px 6px'}}>⏰</button>
+              <button type="button" onClick={()=>{setBusAlarm({line:String(d.line||'?'),dest:String(d.destination||''),time:String(d.time||''),stop:String(selectedStop?.name||'')}); setAlarmRinging(false); setStatus(`⏰ Alarm gezet: lijn ${d.line} ${d.time}`)}} title="Alarm instellen" style={{fontSize:11,padding:'1px 6px'}}>⏰</button>
             </div>
           })}
         </div>}
       </>}
       {panelSize>=3 && <>
-        <div className="list" style={{marginTop:8}}>
-          {filtered.slice(0,40).map(v => <div key={v.id} className="item" onClick={()=>{ setSelected(v); setFollowId(v.id) }} style={{cursor:'pointer',background:selected?.id===v.id?'rgba(29,233,182,.12)':'transparent'}}>
+        <div className="list" style={{marginTop:8}} aria-label="Voertuigenlijst">
+          {filtered.slice(0,40).map(v => <button type="button" key={v.id} className="item itemButton" onClick={()=>{ setSelected(v); setFollowId(v.id) }} aria-pressed={selected?.id===v.id} style={{background:selected?.id===v.id?'rgba(29,233,182,.12)':'transparent'}}>
             <span className="badge">{v.lineNumber||'?'}</span>{v.operator} <span className="muted">{v.positionType||''} {v.bearing!=null?`${Math.round(v.bearing)}°`:''}</span>
-          </div>)}
+          </button>)}
+          {filtered.length === 0 && <div className="muted" style={{padding:'8px 0'}}>{t('noDep')}</div>}
         </div>
         <div className="muted" style={{marginTop:8}}><a href="https://github.com/Deus73/DDA-Live-Transit/blob/master/PRIVACY_POLICY.md" target="_blank" rel="noreferrer" style={{color:'#9fb3c8'}}>{t('privacy')}</a></div>
       </>}
-    </div>
+    </aside>
   </div>
 }
 function detectVehicleType(v: Vehicle): string {
