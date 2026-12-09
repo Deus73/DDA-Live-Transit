@@ -182,8 +182,66 @@ a{color:var(--link)}
 .linesGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:8px}
 .linePickBtn{background:var(--chip);color:var(--text);border:1px solid var(--line-soft);border-radius:10px;padding:10px 6px;font-weight:700;cursor:pointer}
 .linePickBtn:hover{background:var(--accent);color:var(--on-accent)}
+/* Bus-front line cards */
+.linesGrid:has(.linePickBus){grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:12px}
+.linePickBus{display:flex;flex-direction:column;align-items:stretch;gap:6px;padding:10px 8px 8px;background:var(--panel-2);border:1px solid var(--line-soft);border-radius:14px;cursor:pointer;transition:transform .12s ease, box-shadow .12s ease, border-color .12s ease}
+.linePickBus:hover{transform:translateY(-2px);border-color:var(--accent);box-shadow:0 6px 18px rgba(0,0,0,.25);background:var(--panel-2);color:var(--text)}
+.linePickBus.live{border-color:rgba(29,233,182,.55);box-shadow:0 0 0 1px rgba(29,233,182,.25), 0 8px 20px rgba(0,0,0,.25)}
+.linePickBusArt{width:100%;max-width:140px;margin:0 auto;aspect-ratio:3/4}
+.linePickBusArt svg{display:block;width:100%;height:100%}
+.busFront{position:relative;width:100%;height:100%;border-radius:10px;overflow:hidden;background:#101820;border:1px solid #44566d}
+.busFront.live{border-color:#1de9b6;box-shadow:0 0 0 1px rgba(29,233,182,.25)}
+.busFrontPhoto{width:100%;height:100%;object-fit:cover;object-position:center 35%;display:block;filter:saturate(.9) contrast(1.02) brightness(.92)}
+.busFrontShade{position:absolute;inset:0;background:linear-gradient(to bottom,rgba(0,0,0,.55) 0%,rgba(0,0,0,.05) 28%,rgba(0,0,0,.05) 55%,rgba(0,0,0,.72) 100%);pointer-events:none}
+.busFrontDest{position:absolute;top:6px;left:6px;right:6px;text-align:center;font-size:10px;font-weight:700;color:#f3f7fb;text-shadow:0 1px 4px rgba(0,0,0,.9);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:.2px}
+.busFrontNum{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);min-width:52px;padding:4px 10px;background:rgba(10,16,10,.82);color:#7CFF6B;border:1px solid #3a5a3a;border-radius:6px;font-weight:800;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;text-align:center;line-height:1;box-shadow:0 2px 8px rgba(0,0,0,.5)}
+.busFront.live .busFrontNum{color:#9dff90;border-color:#4f8a57}
+.busFrontSpecific{background:transparent;border-color:var(--line-soft)}
+.busFrontPhotoSpecific{width:100%;height:100%;object-fit:contain;object-position:center;display:block;background:#0f1720}
+.busFrontLiveTag{position:absolute;top:8px;right:8px;background:#1de9b6;color:#062a22;font-size:10px;font-weight:800;padding:3px 7px;border-radius:999px;letter-spacing:.3px;box-shadow:0 2px 8px rgba(0,0,0,.35)}
+.linePickBusMeta{display:flex;align-items:center;gap:6px;min-height:18px;font-size:11px;color:var(--muted)}
+.linePickLiveDot{width:8px;height:8px;border-radius:50%;background:#5f6f82;flex:0 0 auto}
+.linePickLiveDot.on{background:#1de9b6;box-shadow:0 0 0 3px rgba(29,233,182,.15)}
+.linePickBusDest{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+
+/* clickable line badge */
+.badgeBtn{cursor:pointer;border:none}
+.badgeBtn:hover{filter:brightness(1.15);transform:translateY(-1px)}
+.badgeBtn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* taxi overlay */
+.taxiOverlayInner{width:min(1180px,calc(100vw - 32px));max-height:min(86vh,980px)}
+.taxiTopGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:12px}
+.taxiCard{background:var(--panel-2);border:1px solid var(--line-soft);border-radius:14px;padding:14px}
+.taxiCardTitle{font-weight:700;display:flex;align-items:center;gap:8px}
+.taxiPhoneRow{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:10px 12px;border-radius:10px;background:var(--chip);border:1px solid var(--line-soft);color:var(--text);text-decoration:none}
+.taxiPhoneRow:hover{border-color:var(--accent);background:var(--chip-hover)}
+.taxiPhoneRow strong{color:var(--accent-ink);font-size:16px;white-space:nowrap}
+.taxiSearchRow{display:flex;gap:12px;align-items:center;margin:10px 0 8px}
+.taxiSearchRow input{flex:1}
+.taxiMunRow{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.taxiGroups{display:grid;gap:14px}
+.taxiGroup{background:transparent}
+.taxiGroupHead{display:flex;align-items:center;gap:10px;margin:0 0 8px;font-size:16px}
+.taxiCards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
+.taxiCompanyCard{background:var(--panel-2);border:1px solid var(--line-soft);border-radius:12px;padding:12px;min-width:0}
+.taxiCompanyName{font-weight:700;margin-bottom:4px}
+.taxiCallBtn{display:inline-flex;align-items:center;gap:8px;margin-top:10px;padding:9px 12px;border-radius:10px;background:rgba(29,233,182,.12);border:1px solid rgba(29,233,182,.28);color:var(--accent-ink);text-decoration:none;font-weight:700}
+.taxiCallBtn:hover{background:rgba(29,233,182,.18)}
+.taxiCallBtnSecondary{background:var(--chip);border-color:var(--line-soft);color:var(--text)}
+.mapModeRow{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.mapModeBtn{padding:6px 10px;border-radius:999px;font-size:12px;line-height:1}
+.mapModeBtn.active{box-shadow:0 0 0 1px rgba(29,233,182,.25)}
+@media (max-width: 800px){
+  .taxiTopGrid{grid-template-columns:1fr}
+  .taxiOverlayInner{width:calc(100vw - 16px);max-height:84vh;padding:12px}
+  .taxiCards{grid-template-columns:1fr}
+  .taxiPhoneRow{flex-direction:column;align-items:flex-start}
+}
 @media (max-width: 700px){
   .linesOverlayInner{width:calc(100vw - 16px);max-height:62vh;padding:10px}
   .linesGrid{grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:6px}
   .linePickBtn{padding:9px 4px;font-size:13px}
+  .linesGrid:has(.linePickBus){grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+  .linePickBus{padding:8px 6px 6px}
 }

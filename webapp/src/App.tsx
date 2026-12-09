@@ -24,8 +24,20 @@ const LANGS: {k:Lang,code:string}[] = [
 ]
 
 const API = import.meta.env.VITE_API_BASE || (typeof window !== 'undefined' && window.location.hostname === 'transit.dda.network' ? 'https://api.transit.dda.network' : 'http://localhost:3000')
-const OSM: any = { version: 8, glyphs: 'https://fonts.openmaptiles.org/{fontstack}/{range}.pbf', sources: { osm: { type: 'raster', tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], tileSize: 256, attribution: '© OpenStreetMap' } }, layers: [{ id:'osm', type:'raster', source:'osm' }] }
-const SAT: any = { version: 8, glyphs: 'https://fonts.openmaptiles.org/{fontstack}/{range}.pbf', sources: { sat: { type: 'raster', tiles: ['https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], tileSize: 256, attribution: 'Tiles © Esri' } }, layers: [{ id:'sat', type:'raster', source:'sat' }] }
+type MapMode = 'osm' | 'sat' | 'sat3d' | 'dark' | 'night'
+function makeMapStyle(mode: MapMode): any {
+  const glyphs = 'https://fonts.openmaptiles.org/{fontstack}/{range}.pbf'
+  if (mode === 'sat' || mode === 'sat3d') {
+    return { version: 8, glyphs, sources: { sat: { type: 'raster', tiles: ['https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], tileSize: 256, attribution: 'Tiles © Esri' } }, layers: [{ id:'sat', type:'raster', source:'sat' }] }
+  }
+  if (mode === 'dark') {
+    return { version: 8, glyphs, sources: { dark: { type: 'raster', tiles: ['https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png','https://b.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png','https://c.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png','https://d.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'], tileSize: 256, attribution: '© OpenStreetMap © CARTO' } }, layers: [{ id:'dark', type:'raster', source:'dark' }] }
+  }
+  if (mode === 'night') {
+    return { version: 8, glyphs, sources: { dark: { type: 'raster', tiles: ['https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png','https://b.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png','https://c.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'], tileSize: 256, attribution: '© OpenStreetMap © CARTO' } }, layers: [{ id:'dark', type:'raster', source:'dark', paint: { 'raster-brightness-min': 0.02, 'raster-brightness-max': 0.65, 'raster-saturation': -0.4, 'raster-contrast': 0.15 } }] }
+  }
+  return { version: 8, glyphs, sources: { osm: { type: 'raster', tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], tileSize: 256, attribution: '© OpenStreetMap' } }, layers: [{ id:'osm', type:'raster', source:'osm' }] }
+}
 
 
 const TAXI_DATA = [
@@ -81,6 +93,85 @@ const TAXI_DATA = [
   {name:"Taxi De Westhoek", phone:"0111651212", municipality:"Schouwen-Duiveland", place:"Zierikzee", region:"Schouwen-Duiveland", waterGroup:"NOORD"},
 ];
 const TAXI_MUNICIPALITIES = ["Middelburg","Vlissingen","Veere","Noord-Beveland","Goes","Kapelle","Borsele","Reimerswaal","Tholen","Schouwen-Duiveland","Terneuzen","Hulst","Sluis"];
+
+function busArtForProvince(province: string): string {
+  if (province === 'Zeeland') return '/bus-art/zeeland-front.png'
+  // De Lijn (West/Oost-Vlaanderen)
+  return '/bus-art/delijn-front.png'
+}
+
+// Per-line artwork (from ov-route-iconen-512 / buscollectie). Prefer these: they already
+// show the correct bus front with line number and destination.
+const LINE_ART: Record<string, string> = {
+  'zeeland|20': '/bus-art/lines/bus-zeeland-20-goes.png',
+  'zeeland|50': '/bus-art/lines/bus-zeeland-50-middelburg.png',
+  'zeeland|104': '/bus-art/lines/bus-zeeland-104-vlissingen.png',
+  'delijn|2': '/bus-art/lines/bus-delijn-2-oostende.png',
+  'delijn|3': '/bus-art/lines/bus-delijn-3-brugge.png',
+  'delijn|20': '/bus-art/lines/bus-delijn-20-tielt.png',
+  'delijn|42|brugge': '/bus-art/lines/bus-delijn-42-brugge.png',
+  'delijn|42|breskens': '/bus-art/lines/bus-delijn-42-breskens.png',
+}
+
+function lineArtFor(line: string, province: string, dest?: string): string | null {
+  const ln = String(line || '').trim().toLowerCase()
+  const provKey = province === 'Zeeland' ? 'zeeland' : 'delijn'
+  const d = (dest || '').toLowerCase()
+  // Line 42 has two De Lijn variants (Brugge / Breskens) — only pick when destination proves it.
+  if (provKey === 'delijn' && ln === '42') {
+    if (d.includes('brugge')) return LINE_ART['delijn|42|brugge']
+    if (d.includes('breskens') || d.includes('sluis') || d.includes('cadzand')) return LINE_ART['delijn|42|breskens']
+    return null
+  }
+  return LINE_ART[`${provKey}|${ln}`] || null
+}
+
+function BusFront({ line, dest, active, province }: { line: string; dest?: string; active?: boolean; province: string }) {
+  const label = String(line || '?')
+  const specific = lineArtFor(label, province, dest)
+  const destText = dest ? (dest.length > 18 ? dest.slice(0, 18) + '…' : dest) : (active ? 'LIVE' : 'lijn ' + label)
+  const numSize = label.length <= 2 ? 28 : label.length <= 3 ? 22 : 17
+  // Specific artwork already contains line+destination -> show it clean (no overlay text).
+  if (specific) {
+    return (
+      <div className={`busFront busFrontSpecific ${active ? 'live' : ''}`} aria-label={`Bus lijn ${label}${dest ? ' richting ' + dest : ''}`}>
+        <img className="busFrontPhotoSpecific" src={specific} alt={`Bus lijn ${label}`} loading="lazy" draggable={false} />
+        {active && <div className="busFrontLiveTag">LIVE</div>}
+      </div>
+    )
+  }
+  return (
+    <div className={`busFront ${active ? 'live' : ''}`} aria-label={`Bus lijn ${label}`}>
+      <img className="busFrontPhoto" src={busArtForProvince(province)} alt="" loading="lazy" draggable={false} />
+      <div className="busFrontShade" aria-hidden="true" />
+      <div className="busFrontDest" title={dest || ''}>{destText}</div>
+      <div className="busFrontNum" style={{ fontSize: numSize }}>{label}</div>
+    </div>
+  )
+}
+
+function provinceForVehicle(v: Vehicle): 'Zeeland' | 'West-Vlaanderen' | 'Oost-Vlaanderen' | 'unknown' {
+  const op = (v.operator || '').toLowerCase()
+  const lat = v.latitude ?? 0
+  const lon = v.longitude ?? 0
+  if (op.includes('delijn') || op.includes('de lijn')) {
+    return lon >= 3.75 ? 'Oost-Vlaanderen' : 'West-Vlaanderen'
+  }
+  if (op.includes('ovapi') || op.includes('connexxion') || op.includes('ebs') || op.includes('keolis')) return 'Zeeland'
+  if (lat > 51.15 && lon < 4.25) return 'Zeeland'
+  if (lat <= 51.45 && lon >= 2.5 && lon < 4.35) return lon >= 3.75 ? 'Oost-Vlaanderen' : 'West-Vlaanderen'
+  return 'unknown'
+}
+
+function destinationForLine(list: Vehicle[], line: string, province?: string): string | undefined {
+  const needle = line.trim().toLowerCase()
+  const pool = province ? list.filter(v => provinceForVehicle(v) === province) : list
+  const v = pool.find(x => (x.lineNumber||'').trim().toLowerCase() === needle && x.destination)
+    || pool.find(x => (x.lineNumber||'').trim().toLowerCase().startsWith(needle) && x.destination)
+    || list.find(x => (x.lineNumber||'').trim().toLowerCase() === needle && x.destination)
+  return v?.destination
+}
+
 export default function App() {
   const mapRef = useRef<maplibregl.Map|null>(null)
   const divRef = useRef<HTMLDivElement|null>(null)
@@ -90,7 +181,11 @@ export default function App() {
   const [status, setStatus] = useState('')
   const [selected, setSelected] = useState<Vehicle|null>(null)
   const [followId, setFollowId] = useState<string|null>(null)
-  const [sat, setSat] = useState(false)
+  const [mapMode, setMapMode] = useState<MapMode>(() => {
+    const v = localStorage.getItem('dda-map-mode') as MapMode | null
+    return (v === 'osm' || v === 'sat' || v === 'sat3d' || v === 'dark' || v === 'night') ? v : 'osm'
+  })
+  useEffect(() => { localStorage.setItem('dda-map-mode', mapMode) }, [mapMode])
   const [autoFit, setAutoFit] = useState(true)
   const [panelSize, setPanelSize] = useState(0)
   const [showStops, setShowStops] = useState(true)
@@ -144,8 +239,17 @@ export default function App() {
   const trailsRef = useRef<Record<string, [number,number][]>>({})
   const prevPosRef = useRef<Record<string, [number,number]>>({})
   const animRef = useRef<number | null>(null)
+  const nearbyGeoRef = useRef<any>(empty())
+  const walkRouteGeoRef = useRef<any>(empty())
   const vehiclesRef = useRef<Vehicle[]>([])
   const stopsReqRef = useRef(0)
+  const filterRef = useRef(filter)
+  const modeFilterRef = useRef(modeFilter)
+  const selectedRef = useRef<Vehicle|null>(selected)
+  const mapModeInitRef = useRef(true)
+  useEffect(() => { filterRef.current = filter }, [filter])
+  useEffect(() => { modeFilterRef.current = modeFilter }, [modeFilter])
+  useEffect(() => { selectedRef.current = selected }, [selected])
   const t = (k:string) => I18N[lang][k] || I18N.nl[k] || k
 
   useEffect(() => { localStorage.setItem('dda-lang', lang); document.documentElement.lang = lang; document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr' }, [lang])
@@ -164,8 +268,10 @@ export default function App() {
 
   useEffect(() => {
     if (!divRef.current || mapRef.current) return
-    const map = new maplibregl.Map({ container: divRef.current, style: OSM, center: [3.55, 51.25], zoom: 10 })
-    map.addControl(new maplibregl.NavigationControl({ showCompass: true }), 'top-right')
+    const initialMode = ((localStorage.getItem('dda-map-mode') as MapMode | null) || 'osm')
+    const safeMode: MapMode = (initialMode === 'osm' || initialMode === 'sat' || initialMode === 'sat3d' || initialMode === 'dark' || initialMode === 'night') ? initialMode : 'osm'
+    const map = new maplibregl.Map({ container: divRef.current, style: makeMapStyle(safeMode), center: [3.55, 51.25], zoom: 10, maxPitch: 72 })
+    map.addControl(new maplibregl.NavigationControl({ showCompass: true, visualizePitch: true }), 'top-right')
     map.on('load', async () => {
       await loadIcons(map)
       addVehicleLayers(map)
@@ -194,14 +300,44 @@ export default function App() {
 
   useEffect(() => {
     const map = mapRef.current; if (!map) return
-    const center = map.getCenter(); const zoom = map.getZoom()
-    map.setStyle(sat ? SAT : OSM)
+    // Skip the initial mount: the map is already created with the saved style.
+    if (mapModeInitRef.current) { mapModeInitRef.current = false; return }
+    const center = map.getCenter(); const zoom = map.getZoom(); const bearing = map.getBearing(); const pitch = map.getPitch()
+    const style = makeMapStyle(mapMode)
+    const targetPitch = mapMode === 'sat3d' ? Math.max(pitch, 52) : (mapMode === 'sat' ? Math.min(pitch, 30) : (mapMode === 'night' || mapMode === 'dark') ? Math.min(pitch, 45) : 0)
+    let cancelled = false
+    map.setStyle(style)
     map.once('style.load', async () => {
+      if (cancelled) return
       await loadIcons(map)
       addVehicleLayers(map); syncData(map); loadStops()
+      // Re-apply dynamic sources lost by setStyle
+      try { void refreshRouteShapes(filterRef.current) } catch {}
+      try {
+        const ns = map.getSource('nearby-stops') as GeoJSONSource | undefined
+        if (ns && nearbyGeoRef.current) ns.setData(nearbyGeoRef.current as any)
+        const wr = map.getSource('walk-route') as GeoJSONSource | undefined
+        if (wr && walkRouteGeoRef.current) wr.setData(walkRouteGeoRef.current as any)
+      } catch {}
+      // Re-apply visibility toggles lost by setStyle
+      try {
+        const vis = (on:boolean) => on ? 'visible' : 'none'
+        ;['clusters','cluster-count','unclustered'].forEach(id => { if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', vis(showRoutes || showStops)) })
+        ;['stops-circle','stations-icon','nearby-stops-circle','nearby-stops-label','walk-route-line'].forEach(id => { if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', vis(showStops)) })
+        ;['route-shapes-line'].forEach(id => { if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', vis(showRoutes)) })
+        ;['trails-line'].forEach(id => { if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', vis(showTrails)) })
+      } catch {}
+      // 3D view (pitched camera over satellite). No terrain DEM to avoid extra deps/failure.
+      try { if (map.getLayer('sky')) map.removeLayer('sky' as any) } catch {}
+      if (mapMode === 'sat3d') {
+        try { map.addLayer({ id: 'sky', type: 'sky', paint: { 'sky-type': 'atmosphere', 'sky-atmosphere-sun': [0.0, 70.0], 'sky-atmosphere-sun-intensity': 15 } } as any) } catch {}
+        map.easeTo({ center, zoom, bearing, pitch: targetPitch, duration: 600 })
+      } else {
+        map.easeTo({ center, zoom, bearing, pitch: targetPitch, duration: 400 })
+      }
     })
-    map.jumpTo({ center, zoom })
-  }, [sat])
+    return () => { cancelled = true }
+  }, [mapMode])
 
   function addVehicleLayers(map: maplibregl.Map) {
     if (map.getSource('vehicles')) return
@@ -349,27 +485,43 @@ export default function App() {
     } catch { return [] }
   }
 
-  useEffect(() => {
+  async function refreshRouteShapes(lineRaw: string) {
     const map = mapRef.current; if (!map) return
     const src = map.getSource('route-shapes') as GeoJSONSource | undefined; if (!src) return
-    const line = filter.trim()
+    const line = lineRaw.trim()
     if (!line) { src.setData(empty()); return }
-    let cancelled = false
-    ;(async () => {
-      try {
-        const shapes = await getRouteShapesForLine(line)
-        if (cancelled) return
-        const feats = shapes.map((s:any) => ({ type:'Feature', geometry:{ type:'LineString', coordinates:s.coords }, properties:{ name:s.name||'' } }))
-        src.setData({ type:'FeatureCollection', features: feats } as any)
-      } catch { src.setData(empty()) }
-    })()
-    return () => { cancelled = true }
-  }, [filter])
+    try {
+      const shapes = await getRouteShapesForLine(line)
+      if (filterRef.current.trim() !== line) return
+      const feats = shapes.map((s:any) => ({ type:'Feature', geometry:{ type:'LineString', coordinates:s.coords }, properties:{ name:s.name||'' } }))
+      src.setData({ type:'FeatureCollection', features: feats } as any)
+    } catch { try { src.setData(empty()) } catch {} }
+  }
+
+  useEffect(() => { void refreshRouteShapes(filter) }, [filter])
+
+  function getFilteredNow(f = filterRef.current, mf = modeFilterRef.current, list = vehiclesRef.current) {
+    const q = f.trim().toLowerCase()
+    let base = list
+    if (mf !== 'all') base = base.filter(v => mf === 'train' ? detectVehicleType(v) === 'TRAIN' : detectVehicleType(v) !== 'TRAIN')
+    if (!q) return base
+    const looksLikeLine = q.length <= 6 && /\d/.test(q)
+    return base.filter(v => {
+      const ln = (v.lineNumber||'').toLowerCase().trim()
+      const rid = (v.routeId||'').toLowerCase().trim()
+      const op = (v.operator||'').toLowerCase()
+      const dest = (v.destination||'').toLowerCase()
+      const stop = (v.nextStop||'').toLowerCase()
+      if (looksLikeLine) return ln === q || ln.startsWith(q) || q.startsWith(ln) || rid === q
+      return ln.includes(q) || rid.includes(q) || op.includes(q) || dest.includes(q) || stop.includes(q)
+    })
+  }
 
   function syncData(mapArg?: maplibregl.Map) {
     const map = mapArg || mapRef.current; if (!map) return
     const src = map.getSource('vehicles') as GeoJSONSource | undefined; if (!src) return
-    const filtered = getFiltered()
+    const filtered = getFilteredNow()
+    const selId = selectedRef.current?.id
     const targets: Record<string, [number,number]> = {}
     for (const v of filtered) targets[v.id] = [v.longitude, v.latitude]
     const starts: Record<string, [number,number]> = {}
@@ -386,7 +538,7 @@ export default function App() {
         const t = targets[v.id] || [v.longitude, v.latitude]
         const lon = s[0] + (t[0]-s[0]) * ease
         const lat = s[1] + (t[1]-s[1]) * ease
-        return { type:'Feature', geometry:{ type:'Point', coordinates:[lon, lat] }, properties:{ id:v.id, line:v.lineNumber||'?', selected:selected?.id===v.id, bearing:v.bearing??null, operator:v.operator||'OVapi-NL', vehicleType: detectVehicleType(v) } }
+        return { type:'Feature', geometry:{ type:'Point', coordinates:[lon, lat] }, properties:{ id:v.id, line:v.lineNumber||'?', selected:selId===v.id, bearing:v.bearing??null, operator:v.operator||'OVapi-NL', vehicleType: detectVehicleType(v) } }
       })
       src.setData({ type:'FeatureCollection', features } as any)
       if (p < 1) { animRef.current = requestAnimationFrame(render) } else {
@@ -492,7 +644,9 @@ export default function App() {
             type:'Feature', geometry:{ type:'Point', coordinates: [s.lon,s.lat] }, properties:{ name:s.name||'Halte', nearest: idx===0 }
           }))
           const ns = map.getSource('nearby-stops') as GeoJSONSource | undefined
-          ns?.setData({ type:'FeatureCollection', features: feats } as any)
+          const geo = { type:'FeatureCollection', features: feats } as any
+          nearbyGeoRef.current = geo
+          ns?.setData(geo)
         }
         const results = await Promise.all(stops.map(async (s:any) => {
           try {
@@ -510,7 +664,9 @@ export default function App() {
             const rj = await rr.json()
             const coords = rj?.routes?.[0]?.geometry?.coordinates || []
             const wr = map.getSource('walk-route') as GeoJSONSource | undefined
-            wr?.setData({ type:'FeatureCollection', features: coords.length>=2 ? [{ type:'Feature', geometry:{ type:'LineString', coordinates: coords }, properties:{} }] : [] } as any)
+            const wgeo = { type:'FeatureCollection', features: coords.length>=2 ? [{ type:'Feature', geometry:{ type:'LineString', coordinates: coords }, properties:{} }] : [] } as any
+            walkRouteGeoRef.current = wgeo
+            wr?.setData(wgeo)
             if (coords.length>=2) { const b=new maplibregl.LngLatBounds(); coords.forEach((c:any)=>b.extend(c)); map.fitBounds(b,{padding:80,maxZoom:16,duration:500}) }
           } catch {}
         }
@@ -584,6 +740,41 @@ export default function App() {
     }, () => { setStatus(t('locDenied') + ' — kies locatie op kaart.'); setMenu('nabij'); }, { enableHighAccuracy: true, timeout: 8000 })
   }
 
+  function followLineLive(line: string, province?: 'Zeeland'|'West-Vlaanderen'|'Oost-Vlaanderen') {
+    const needle = line.trim().toLowerCase()
+    if (!needle) return
+    setFilter(line.trim())
+    // pick the best active vehicle for this line (exact match first), scoped to province when known
+    const poolAll = vehiclesRef.current.length ? vehiclesRef.current : vehicles
+    const pool = province ? poolAll.filter(x => provinceForVehicle(x) === province) : poolAll
+    const pick = (arr: Vehicle[]) =>
+      arr.find(x => (x.lineNumber || '').trim().toLowerCase() === needle)
+      || arr.find(x => (x.lineNumber || '').trim().toLowerCase().startsWith(needle))
+      || arr.find(x => needle.startsWith((x.lineNumber || '').trim().toLowerCase()) && (x.lineNumber || '').trim())
+    const v = pick(pool) || (province ? pick(poolAll) : undefined)
+    // close all menus/panels regardless
+    setLinesProvince(null)
+    setMenu('haltes')
+    setPanelSize(0)
+    setStopBoardOpen(false)
+    setNearbyResults([])
+    if (v) {
+      setSelected(v)
+      setFollowId(v.id)
+      const map = mapRef.current
+      if (map && v.longitude != null && v.latitude != null) {
+        try { map.flyTo({ center: [v.longitude, v.latitude], zoom: Math.max(map.getZoom(), 14), duration: 700 }) } catch {}
+      }
+      setStatus(`Live volgen: lijn ${v.lineNumber || line}${v.destination ? ' → ' + v.destination : ''}`)
+    } else {
+      setFollowId(null)
+      setSelected(null)
+      // keep the line filter + route shapes visible so the user still sees the route
+      setPanelSize(0)
+      setStatus(t('noBusLine') + (province ? ` (${province})` : ''))
+    }
+  }
+
 
 
   const filtered = getFiltered()
@@ -610,7 +801,7 @@ export default function App() {
     {!followId && <nav className="rightNav" aria-label="Hoofdnavigatie">
       <button type="button" className={menu==='haltes' && panelSize>=2 ?'active':''} aria-pressed={menu==='haltes' && panelSize>=2} onClick={()=>{ if(menu==='haltes' && panelSize>=2){ setPanelSize(0); } else { setMenu('haltes'); setPanelSize(2);} }}>Haltes</button>
       <button type="button" className={menu==='lijnen' && panelSize>=2 ?'active':''} aria-pressed={menu==='lijnen' && panelSize>=2} onClick={()=>{ if(menu==='lijnen' && panelSize>=2){ setPanelSize(0); setLinesProvince(null);} else { setMenu('lijnen'); setPanelSize(2);} }}>Lijnen</button>
-      <button type="button" className={menu==='taxis' && panelSize>=2 ?'active':''} aria-pressed={menu==='taxis' && panelSize>=2} onClick={()=>{ if(menu==='taxis' && panelSize>=2){ setPanelSize(0); } else { setMenu('taxis'); setPanelSize(2);} }}>Taxi's</button>
+      <button type="button" className={menu==='taxis' && panelSize>=2 ?'active':''} aria-pressed={menu==='taxis' && panelSize>=2} onClick={()=>{ if(menu==='taxis' && panelSize>=2){ setPanelSize(0); setMenu('haltes'); } else { setMenu('taxis'); setPanelSize(0); setLinesProvince(null); } }}>Taxi's</button>
       <button type="button" className={menu==='plan' && panelSize>=2 ?'active':''} aria-pressed={menu==='plan' && panelSize>=2} onClick={()=>{ if(menu==='plan' && panelSize>=2){ setPanelSize(0); } else { setMenu('plan'); setPanelSize(2);} }}>Plan bestemming</button>
       <button type="button" className={menu==='nabij' && panelSize>=2 ?'active':''} aria-pressed={menu==='nabij' && panelSize>=2} onClick={()=>{ if(menu==='nabij' && panelSize>=2){ setPanelSize(0); setNearbyResults([]);} else { setMenu('nabij'); setPanelSize(2); loadNearby(); } }}>Nabij</button>
       <button type="button" className={menu==='instellingen' && panelSize>=2 ?'active':''} aria-pressed={menu==='instellingen' && panelSize>=2} onClick={()=>{ if(menu==='instellingen' && panelSize>=2){ setPanelSize(0); } else { setMenu('instellingen'); setPanelSize(2);} }}>Instellingen</button>
@@ -643,15 +834,25 @@ export default function App() {
           <div><strong>{linesProvince}</strong> <span className="muted">({(linesByProvince?.[linesProvince]||[]).length} lijnen)</span></div>
           <div style={{display:'flex',gap:6}}>
             <button type="button" onClick={()=>setLinesProvince(null)}>Andere provincie</button>
-            <button type="button" onClick={()=>setMenu('haltes')}>{t('close')}</button>
+            <button type="button" onClick={()=>{ setLinesProvince(null); setMenu('haltes'); setPanelSize(0); }}>{t('close')}</button>
           </div>
         </div>
+        <div className="muted" style={{marginBottom:10}}>Klik op een lijn: menus sluiten en de bus wordt live gevolgd. De bestemming komt van de live feed.</div>
         <div className="linesGrid">
-          {(linesByProvince?.[linesProvince]||[]).map(ln => (
-            <button type="button" key={ln} className="linePickBtn" onClick={() => { setFilter(String(ln)); setMenu('haltes'); setPanelSize(p=>p<2?2:p); }}>
-              {ln}
-            </button>
-          ))}
+          {(linesByProvince?.[linesProvince]||[]).map(ln => {
+            const inProvince = vehicles.filter(v => provinceForVehicle(v) === linesProvince)
+            const active = inProvince.some(v => (v.lineNumber||'').trim().toLowerCase() === String(ln).trim().toLowerCase())
+            const dest = active ? destinationForLine(vehicles, String(ln), linesProvince) : undefined
+            return (
+              <button type="button" key={ln} className={`linePickBtn linePickBus${active?' live':''}`} onClick={() => followLineLive(String(ln), linesProvince)} title={active ? `Volg lijn ${ln} live` : `Toon lijn ${ln}`} aria-label={`Lijn ${ln}${dest ? ', richting '+dest : ''}${active ? ', nu live' : ''}`}>
+                <div className="linePickBusArt"><BusFront line={String(ln)} dest={dest} active={active} province={linesProvince} /></div>
+                <div className="linePickBusMeta">
+                  <span className={`linePickLiveDot ${active?'on':'off'}`} aria-hidden="true"></span>
+                  <span className="linePickBusDest">{dest ? dest : (active ? 'live' : '—')}</span>
+                </div>
+              </button>
+            )
+          })}
           {(!linesByProvince || !(linesByProvince[linesProvince]||[]).length) && <div className="muted">Lijnen laden…</div>}
         </div>
       </div>
@@ -684,10 +885,14 @@ export default function App() {
           {copied && <span className="muted" style={{fontSize:11}} role="status" aria-live="polite">{copied}</span>}
         </div>
         <div className="row">
-          <button type="button" className={sat?'active':''} aria-pressed={sat} onClick={()=>setSat(s=>!s)}>{t('sat')}</button>
           <button type="button" onClick={locateMe}><Ico name="pin" size={13}/> {t('loc')}</button>
           <button type="button" onClick={fitVehicles}>{t('fit')}</button>
           <button type="button" className={autoFit?'active':''} aria-pressed={autoFit} onClick={()=>{setAutoFit(a=>!a); didFit.current=false}}>Auto-fit</button>
+        </div>
+        <div className="mapModeRow" role="group" aria-label="Kaartweergave">
+          {([['osm','Kaart'],['sat','Sat'],['sat3d','Sat 3D'],['dark','Donker'],['night','Nacht']] as [MapMode,string][]).map(([k,label]) => (
+            <button type="button" key={k} className={`mapModeBtn ${mapMode===k?'active':''}`} aria-pressed={mapMode===k} onClick={()=>setMapMode(k)}>{label}</button>
+          ))}
         </div>
 
         {menu==='instellingen' && <div className="item" style={{marginTop:8}}>
@@ -726,64 +931,75 @@ export default function App() {
           </div>
         </div>}
 
-        {menu==='taxis' && <div className="item" style={{marginTop:8, maxHeight:420, overflowY:'auto'}}>
-          <div style={{display:'flex',alignItems:'center',gap:10}}>
-            <img src="/icons/dda_logo.png" alt="DDA" style={{width:44,height:44,borderRadius:8}} />
-            <div><strong>Taxi's & Regiotaxi</strong></div>
+        {menu==='taxis' && <div className="linesOverlay taxiOverlay" onClick={()=>{ setMenu('haltes'); setPanelSize(0); }}>
+      <div className="linesOverlayInner taxiOverlayInner" onClick={e=>e.stopPropagation()}>
+        <div style={{display:'flex',justifyContent:'space-between',gap:12,alignItems:'flex-start',marginBottom:12,flexWrap:'wrap'}}>
+          <div style={{display:'flex',alignItems:'center',gap:12}}>
+            <img src="/icons/dda_logo.png" alt="DDA" style={{width:52,height:52,borderRadius:10}} />
+            <div>
+              <div style={{fontSize:24,fontWeight:800}}>Taxi's & Regiotaxi</div>
+              <div className="muted">Zeeland & grensregio — tik op een nummer om te bellen.</div>
+            </div>
           </div>
+          <button type="button" onClick={()=>{ setMenu('haltes'); setPanelSize(0); }}>{t('close')}</button>
+        </div>
 
-          <div style={{marginTop:10,padding:10,border:'1px solid var(--line-soft, rgba(255,255,255,.08))',borderRadius:10}}>
-            <div><strong>Zeeuwse Huub / Regiotaxi reserveren</strong></div>
+        <div className="taxiTopGrid">
+          <div className="taxiCard">
+            <div className="taxiCardTitle"><Ico name="phone" size={14}/> Zeeuwse Huub / Regiotaxi reserveren</div>
             <div className="muted" style={{marginTop:4}}>Telefonisch boeken, 7 dagen per week 07:00–23:00 (GV Zeeland).</div>
-            <div style={{marginTop:8,display:'grid',gap:6}}>
-              <div style={{display:'flex',justifyContent:'space-between',gap:8,alignItems:'center'}}><span>Regiotaxi Walcheren</span><a href="tel:0882358050" style={{color:'var(--accent-ink, #1de9b6)'}}>088 235 8050</a></div>
-              <div style={{display:'flex',justifyContent:'space-between',gap:8,alignItems:'center'}}><span>Regiotaxi Oosterschelde</span><a href="tel:0113745050" style={{color:'var(--accent-ink, #1de9b6)'}}>0113 74 50 50</a></div>
-              <div style={{display:'flex',justifyContent:'space-between',gap:8,alignItems:'center'}}><span>Regiotaxi Hulst/Sluis/Terneuzen</span><a href="tel:0882358010" style={{color:'var(--accent-ink, #1de9b6)'}}>088 235 8010</a></div>
+            <div style={{marginTop:10,display:'grid',gap:8}}>
+              <a className="taxiPhoneRow" href="tel:0882358050"><span>Regiotaxi Walcheren</span><strong>088 235 8050</strong></a>
+              <a className="taxiPhoneRow" href="tel:0113745050"><span>Regiotaxi Oosterschelde</span><strong>0113 74 50 50</strong></a>
+              <a className="taxiPhoneRow" href="tel:0882358010"><span>Regiotaxi Hulst / Sluis / Terneuzen</span><strong>088 235 8010</strong></a>
             </div>
           </div>
-
-          <div style={{marginTop:10,padding:10,border:'1px solid var(--line-soft, rgba(255,255,255,.08))',borderRadius:10}}>
-            <div><strong>Huub / buurtbus informatie</strong></div>
-            <div className="muted" style={{marginTop:4}}>Huub/De Lijn (Vlaanderen): bel 088 1539 777.</div>
-            <div className="muted" style={{marginTop:4}}>Buurtbus/Regiotaxi Zeeland: gebruik de reserveringsnummers hierboven of check de vervoerder in je regio.</div>
-            <div className="muted" style={{marginTop:4}}>Huub/buurtbus ritten en haltes worden op de kaart getoond wanneer de laag is ingeschakeld in Instellingen.</div>
+          <div className="taxiCard">
+            <div className="taxiCardTitle"><Ico name="bus" size={14}/> Huub / buurtbus</div>
+            <div className="muted" style={{marginTop:4}}>Huub/De Lijn (Vlaanderen): <a href="tel:0881539777" style={{color:'var(--accent-ink)'}}>088 1539 777</a>.</div>
+            <div className="muted" style={{marginTop:6}}>Buurtbus/Regiotaxi Zeeland: gebruik de reserveringsnummers of de vervoerder in je regio.</div>
+            <div className="muted" style={{marginTop:8, fontSize:12}}>⚠️ Boven water kun je geen taxi bellen om onder water rond te rijden: Zeeuws-Vlaanderen en de rest van Zeeland blijven gescheiden.</div>
           </div>
+        </div>
 
-          <div className="muted" style={{marginTop:8}}>⚠️ Boven water kun je geen taxi bellen om onder water rond te rijden: Zeeuws-Vlaanderen en de rest van Zeeland blijven gescheiden.</div>
+        <div className="taxiSearchRow">
+          <input value={taxiQ} onChange={e=>setTaxiQ(e.target.value)} placeholder="Zoek taxi, plaats of gemeente" aria-label="Zoek taxi, plaats of gemeente" />
+          <div className="muted" style={{whiteSpace:'nowrap'}}>{(() => { const needle=taxiQ.trim().toLowerCase(); return TAXI_DATA.filter((t:any)=>(!taxiMun||t.municipality===taxiMun)&&(!needle||t.name.toLowerCase().includes(needle)||t.place.toLowerCase().includes(needle)||t.municipality.toLowerCase().includes(needle))).length; })()} taxi's</div>
+        </div>
+        <div className="taxiMunRow">
+          <button type="button" className={!taxiMun?'active':''} onClick={()=>setTaxiMun(null)}>Alle</button>
+          {TAXI_MUNICIPALITIES.map(m => <button type="button" key={m} className={taxiMun===m?'active':''} onClick={()=>setTaxiMun(m)}>{m}</button>)}
+        </div>
 
-          <div className="row" style={{marginTop:10}}>
-            <input value={taxiQ} onChange={e=>setTaxiQ(e.target.value)} placeholder="Zoek taxi, plaats of gemeente" aria-label="Zoek taxi, plaats of gemeente" />
-          </div>
-          <div style={{marginTop:8,display:'flex',flexWrap:'wrap',gap:6}}>
-            <button type="button" className={!taxiMun?'active':''} onClick={()=>setTaxiMun(null)}>Alle</button>
-            {TAXI_MUNICIPALITIES.map(m => <button type="button" key={m} className={taxiMun===m?'active':''} onClick={()=>setTaxiMun(m)}>{m}</button>)}
-          </div>
-
-          {(() => {
-            const needle = taxiQ.trim().toLowerCase()
-            const list: any[] = TAXI_DATA.filter((t:any) => (!taxiMun || t.municipality===taxiMun) && (!needle || t.name.toLowerCase().includes(needle) || t.place.toLowerCase().includes(needle) || t.municipality.toLowerCase().includes(needle)))
-            const grouped = Array.from(new Map(list.map((t:any) => [t.municipality, list.filter((x:any)=>x.municipality===t.municipality)])).entries())
-            return <div style={{marginTop:10}}>
-              <div className="muted">{list.length} taxi's</div>
-              {grouped.map(([mun, taxis]: any) => <div key={mun} style={{marginTop:10}}>
-                <div><strong>{mun}</strong></div>
-                {taxis.map((t:any,i:number) => <div key={mun+t.name+i} style={{marginTop:6,paddingTop:6,borderTop:'1px solid var(--line-soft, rgba(255,255,255,.08))'}}>
-                  <div>{t.name}</div>
+        {(() => {
+          const needle = taxiQ.trim().toLowerCase()
+          const list: any[] = TAXI_DATA.filter((t:any) => (!taxiMun || t.municipality===taxiMun) && (!needle || t.name.toLowerCase().includes(needle) || t.place.toLowerCase().includes(needle) || t.municipality.toLowerCase().includes(needle)))
+          const grouped = Array.from(new Map(list.map((t:any) => [t.municipality, list.filter((x:any)=>x.municipality===t.municipality)])).entries())
+          return <div className="taxiGroups">
+            {grouped.map(([mun, taxis]: any) => <div key={mun} className="taxiGroup">
+              <div className="taxiGroupHead"><strong>{mun}</strong><span className="muted">{taxis.length}</span></div>
+              <div className="taxiCards">
+                {taxis.map((t:any,i:number) => <div key={mun+t.name+i} className="taxiCompanyCard">
+                  <div className="taxiCompanyName">{t.name}</div>
                   <div className="muted">{t.place} • {t.region}</div>
-                  {t.phone ? <a href={`tel:${t.phone.replace(/[^+\d]/g,'')}`} style={{color:'var(--accent-ink, #1de9b6)'}}><Ico name="phone" size={13}/> Bel {t.phone}</a> : <div className="muted">Geen nummer bekend</div>}
+                  {t.phone
+                    ? <a className="taxiCallBtn" href={`tel:${t.phone.replace(/[^+\d]/g,'')}`}><Ico name="phone" size={13}/> Bel {t.phone}</a>
+                    : <div className="muted" style={{marginTop:8}}>Geen nummer bekend</div>}
                 </div>)}
-              </div>)}
-              {list.length===0 && <div className="muted" style={{marginTop:8}}>Geen taxi's gevonden. Probeer een andere gemeente of breid het gebied uit.</div>}
-            </div>
-          })()}
-
-          <div style={{marginTop:12,padding:10,border:'1px solid var(--line-soft, rgba(255,255,255,.08))',borderRadius:10}}>
-            <div><strong>Taxi aanmelden / verwijderen</strong></div>
-            <div className="muted" style={{marginTop:4}}>Wil je als taxi op de lijst komen, of wil je verwijderd worden? Stuur een e-mail met je gegevens (naam, bedrijf, telefoon, KvK/BTW, gemeente/werkgebied).</div>
-            <div style={{marginTop:8}}><a href="mailto:info@digitaldopeadvisors.com?subject=Taxi%20aanmelden%20of%20verwijderen%20-%20DDA%20Live%20Transit" style={{color:'var(--accent-ink, #1de9b6)'}}>Open e-mailverzoek</a></div>
-            <div className="muted" style={{marginTop:6}}>We controleren KvK/BTW voordat een taxi wordt toegevoegd. Verwijderverzoeken worden na controle verwerkt.</div>
+              </div>
+            </div>)}
+            {list.length===0 && <div className="muted" style={{marginTop:8}}>Geen taxi's gevonden. Probeer een andere gemeente of breid het gebied uit.</div>}
           </div>
-        </div>}
+        })()}
+
+        <div className="taxiCard" style={{marginTop:14}}>
+          <div className="taxiCardTitle">Taxi aanmelden / verwijderen</div>
+          <div className="muted" style={{marginTop:4}}>Wil je als taxi op de lijst komen, of wil je verwijderd worden? Stuur een e-mail met je gegevens (naam, bedrijf, telefoon, KvK/BTW, gemeente/werkgebied).</div>
+          <div style={{marginTop:10}}><a className="taxiCallBtn taxiCallBtnSecondary" href="mailto:info@digitaldopeadvisors.com?subject=Taxi%20aanmelden%20of%20verwijderen%20-%20DDA%20Live%20Transit">Open e-mailverzoek</a></div>
+          <div className="muted" style={{marginTop:8, fontSize:12}}>We controleren KvK/BTW voordat een taxi wordt toegevoegd. Verwijderverzoeken worden na controle verwerkt.</div>
+        </div>
+      </div>
+    </div>}
 
         {menu==='nabij' && <div className="item" style={{marginTop:8}}>
           <div style={{display:'flex',justifyContent:'space-between',alignItems:'center'}}><strong>Nabije Haltes</strong><button type="button" onClick={loadNearby}>Zoek</button></div>
@@ -797,7 +1013,7 @@ export default function App() {
 
         {menu==='lijnen' && <div className="item" style={{marginTop:8}}>
           <div><strong>Lijnen per provincie</strong></div>
-          <div className="muted" style={{marginTop:4}}>Kies eerst een provincie.</div>
+          <div className="muted" style={{marginTop:4}}>Kies een provincie, tik op een lijnnummer om die bus live te volgen.</div>
           <div style={{display:'grid',gap:6,marginTop:8}}>
             {(['Zeeland','West-Vlaanderen','Oost-Vlaanderen'] as const).map(p => (
               <button type="button" key={p} className={linesProvince===p?'active':''} onClick={()=>setLinesProvince(p)}>{p}</button>
@@ -806,7 +1022,7 @@ export default function App() {
           {favLines.length>0 && <div style={{marginTop:10}}>
             <div className="muted" style={{marginBottom:4}}>★ Favoriete lijnen</div>
             <div style={{display:'flex',flexWrap:'wrap',gap:6}}>
-              {favLines.map(ln => <button type="button" key={ln} className={filter.trim().toLowerCase()===ln.toLowerCase()?'active':''} onClick={()=>{ setFilter(ln); setPanelSize(2); }}>{ln}</button>)}
+              {favLines.map(ln => <button type="button" key={ln} className={filter.trim().toLowerCase()===ln.toLowerCase()?'active':''} onClick={()=>{ followLineLive(ln); }}>{ln}</button>)}
             </div>
           </div>}
         </div>}
@@ -833,13 +1049,7 @@ export default function App() {
           </div>
         </div>}
         {filter.trim() && filtered.length > 0 && (
-          <button type="button" className="active" style={{width:'100%',marginTop:6}} onClick={() => {
-            const needle = filter.trim().toLowerCase();
-            const v = filtered.find(x => (x.lineNumber||'').toLowerCase() === needle)
-              || filtered.find(x => (x.lineNumber||'').toLowerCase().startsWith(needle))
-              || filtered[0];
-            if (v) { setSelected(v); setFollowId(v.id); }
-          }}>
+          <button type="button" className="active" style={{width:'100%',marginTop:6}} onClick={() => followLineLive(filter)}>
             <Ico name="bus" size={14}/> {t('followLine')} {filter.trim()}
           </button>
         )}
@@ -862,17 +1072,19 @@ export default function App() {
             <button type="button" onClick={()=>{setSelected(null); setFollowId(null)}}>{t('close')}</button>
           </div>
         </div>}
-        {nearbyResults.length > 0 && <div className="item" style={{marginTop:8, maxHeight:220, overflowY:'auto'}}>
+        {nearbyResults.length > 0 && <div className="item" style={{marginTop:8, maxHeight:280, overflowY:'auto'}}>
           <div style={{display:'flex',justifyContent:'space-between',alignItems:'center'}}><strong style={{display:'flex',alignItems:'center',gap:6}}><Ico name="pin" size={14}/> Haltes dichtbij</strong><button type="button" onClick={()=>setNearbyResults([])} style={{fontSize:11}}>Sluit</button></div>
-          <div className="muted" style={{fontSize:11,marginTop:4}}>Eerstvolgend vertrek per halte (zoals tobo/ovzoeker-stijl)</div>
+          <div className="muted" style={{fontSize:11,marginTop:4}}>Tik op een lijn om die bus live te volgen (menus sluiten).</div>
           {nearbyResults.map((r:any, idx:number) => (
             <div key={r.stop?.stopId||idx} style={{marginTop:8, paddingTop:6, borderTop:'1px solid var(--line-soft, rgba(255,255,255,.08))'}}>
               <div><strong style={{display:'inline-flex',alignItems:'center',gap:4}}>{idx===0 && <Ico name="pin" size={13}/>}{r.stop?.name}</strong> <span className="muted">{r.stop?.place||''}</span></div>
-              {(r.deps||[]).length === 0 ? <div className="muted">{t('noDep')}</div> : (r.deps||[]).slice(0,4).map((d:any,i:number)=>{
+              {(r.deps||[]).length === 0 ? <div className="muted">{t('noDep')}</div> : (r.deps||[]).slice(0,5).map((d:any,i:number)=>{
                 const min = minutesUntil(String(d.time||''), clock)
                 const label = depLabel(String(d.time||''), clock)
-                return <div key={i} style={{display:'flex',gap:6,alignItems:'center',padding:'3px 0',borderTop:i?'1px solid var(--line-soft, rgba(255,255,255,.06))':'none',color:i===0?'var(--accent-ink, #1de9b6)':i>=(r.deps.length-2)?'var(--danger, #ff8a80)':'var(--text-2, #d7e3ef)'}}>
-                  <strong style={{minWidth:42}}>{label}</strong>{min!=null && min>0 && min<60 && <span className="muted" style={{fontSize:10,minWidth:34}}>{d.time}</span>}<span className="badge">{d.line||'?'}</span><span style={{flex:1}}>{d.destination||''}</span>
+                return <div key={i} style={{display:'flex',gap:6,alignItems:'center',padding:'4px 0',borderTop:i?'1px solid var(--line-soft, rgba(255,255,255,.06))':'none',color:i===0?'var(--accent-ink, #1de9b6)':i>=(r.deps.length-2)?'var(--danger, #ff8a80)':'var(--text-2, #d7e3ef)'}}>
+                  <strong style={{minWidth:42}}>{label}</strong>{min!=null && min>0 && min<60 && <span className="muted" style={{fontSize:10,minWidth:34}}>{d.time}</span>}
+                  <button type="button" className="badge badgeBtn" onClick={()=>followLineLive(String(d.line||''))} title={`Volg lijn ${d.line||'?'} live`} aria-label={`Volg lijn ${d.line||'?'} live`}>{d.line||'?'}</button>
+                  <span style={{flex:1, minWidth:0, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap'}}>{d.destination||''}</span>
                   <button type="button" onClick={()=>{setBusAlarm({line:String(d.line||'?'),dest:String(d.destination||''),time:String(d.time||''),stop:String(r.stop?.name||'')}); setAlarmRinging(false); setStatus(`Alarm gezet: lijn ${d.line} ${d.time}`)}} title="Alarm instellen" aria-label={`Alarm instellen voor lijn ${d.line} om ${d.time}`} style={{fontSize:11,padding:'1px 6px'}}><Ico name="bell" size={12}/></button>
                 </div>
               })}
@@ -888,13 +1100,15 @@ export default function App() {
               <button type="button" onClick={()=>copyText(`${location.origin}${location.pathname}?stop=${encodeURIComponent(selectedStop.name||'')}`, 'Halte gekopieerd')} style={{fontSize:11}}>Deel</button>
             </div>
           </div>
-          <div className="muted" style={{marginTop:4,fontSize:11}}>Volgende vertrekken • <span style={{color:'var(--accent-ink, #1de9b6)'}}>eerstvolgend</span></div>
+          <div className="muted" style={{marginTop:4,fontSize:11}}>Tik op een lijn om live te volgen • <span style={{color:'var(--accent-ink, #1de9b6)'}}>eerstvolgend</span></div>
           {stopDepartures.length === 0 ? <div className="muted">{t('noDep')}</div> : stopDepartures.slice(0,8).map((d:any,i:number)=>{
             const min = minutesUntil(String(d.time||''), clock)
             const label = depLabel(String(d.time||''), clock)
             return <div key={i} style={{display:'flex',gap:6,alignItems:'center',padding:'4px 0',borderTop:i? '1px solid var(--line-soft, rgba(255,255,255,.06))':'none',color: i===0 ? 'var(--accent-ink, #1de9b6)' : i>=stopDepartures.length-2 ? 'var(--danger, #ff8a80)' : 'var(--text-2, #d7e3ef)'}}>
-              <strong style={{minWidth:42}}>{label}</strong>{min!=null && min>0 && min<60 && <span className="muted" style={{fontSize:10,minWidth:34}}>{d.time}</span>}<span className="badge">{d.line||'?'}</span><span style={{flex:1}}>{d.destination||''}</span>
-              <button type="button" onClick={()=>{setBusAlarm({line:String(d.line||'?'),dest:String(d.destination||''),time:String(d.time||''),stop:String(selectedStop?.name||'')}); setAlarmRinging(false); setStatus(`⏰ Alarm gezet: lijn ${d.line} ${d.time}`)}} title="Alarm instellen" style={{fontSize:11,padding:'1px 6px'}}>⏰</button>
+              <strong style={{minWidth:42}}>{label}</strong>{min!=null && min>0 && min<60 && <span className="muted" style={{fontSize:10,minWidth:34}}>{d.time}</span>}
+              <button type="button" className="badge badgeBtn" onClick={()=>followLineLive(String(d.line||''))} title={`Volg lijn ${d.line||'?'} live`} aria-label={`Volg lijn ${d.line||'?'} live`}>{d.line||'?'}</button>
+              <span style={{flex:1,minWidth:0,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{d.destination||''}</span>
+              <button type="button" onClick={()=>{setBusAlarm({line:String(d.line||'?'),dest:String(d.destination||''),time:String(d.time||''),stop:String(selectedStop?.name||'')}); setAlarmRinging(false); setStatus(`Alarm gezet: lijn ${d.line} ${d.time}`)}} title="Alarm instellen" style={{fontSize:11,padding:'1px 6px'}}><Ico name="bell" size={12}/></button>
             </div>
           })}
         </div>}
