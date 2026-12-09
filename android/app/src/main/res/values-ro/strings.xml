@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="tab_live_map">Hartă live</string>
+    <string name="tab_live_map">Hartă</string>
     <string name="tab_stops">Stații</string>
     <string name="tab_lines">Linii</string>
     <string name="tab_taxi">Taxi</string>
@@ -25,7 +25,7 @@
     <string name="clear">Șterge</string>
     <string name="no_stops_sync">Nicio stație găsită. Sincronizează GTFS în Setări.</string>
     <string name="no_bus_active_line">Niciun autobuz activ pe această linie acum. Următoarea cursă mai jos.</string>
-    <string name="follow_live_line">🚌 Urmărește live autobuz linia %1$s</string>
+    <string name="follow_live_line">Urmărește live autobuz linia %1$s</string>
     <string name="nav">Nav</string>
     <string name="my_area">Zona mea</string>
     <string name="whole_area">Toată zona</string>
@@ -55,7 +55,7 @@
     <string name="check_updates">Verifică actualizări</string>
     <string name="dda_app_store">DDA App Store</string>
     <string name="sound">Sunet</string>
-    <string name="boarding_beep">🔔 Beep îmbarcare</string>
+    <string name="boarding_beep">Beep îmbarcare</string>
     <string name="profile_title">Profilul meu</string>
     <string name="save_profile">Salvează profil</string>
     <string name="contact_info">Date contact</string>
@@ -92,7 +92,7 @@
     <string name="explanation">Explicație</string>
     <string name="taxi_verify_note">Verificăm KvK/TVA înainte de a adăuga un taxi. Cererile de eliminare sunt procesate după verificare.</string>
     <string name="no_number_known">Număr necunoscut</string>
-    <string name="call_number">📞 Sună %1$s</string>
+    <string name="call_number">Sună %1$s</string>
     <string name="tap_to_rotate">Atinge pentru rotire</string>
     <string name="tap_to_enlarge_rotate">Atinge un card pentru mărire și rotire</string>
     <string name="all">Toate</string>
@@ -102,8 +102,8 @@
     <string name="terrain">Teren</string>
     <string name="routes">Rute</string>
     <string name="departures">%1$d plecări</string>
-    <string name="follow_live_bus">🚌 Urmărește bus live</string>
-    <string name="first_next">🚏 Următorul</string>
+    <string name="follow_live_bus">Urmărește bus live</string>
+    <string name="first_next">Următorul</string>
     <string name="tap_bus_follow">Atinge imaginea busului pentru urmărire live</string>
     <string name="searching">Căutare...</string>
     <string name="no_departure_times">Fără ore de plecare</string>
@@ -180,12 +180,12 @@
     <string name="feed_status_err">%1$s: ✗</string>
     <string name="no_bus_active">Niciun bus activ pe linia %1$s. Următorul: %2$s din %3$s%4$s</string>
     <string name="no_bus_no_schedule">Niciun bus activ găsit pentru linia %1$s. Nicio cursă programată în datele statice.</string>
-    <string name="next_trip_title">🚌 Următoarea cursă</string>
+    <string name="next_trip_title">Următoarea cursă</string>
     <string name="departs_at">Pleacă: %1$s</string>
     <string name="from_stop">Din: %1$s</string>
     <string name="direction_to">Direcție: %1$s</string>
     <string name="line_label">Linia: %1$s</string>
-    <string name="stop_timetable_title">🚏 %1$s</string>
+    <string name="stop_timetable_title">%1$s</string>
     <string name="no_upcoming_departures">Nicio plecare viitoare găsită în datele statice.</string>
     <string name="upcoming_departures">Plecări viitoare</string>
     <string name="departure_row">%1$s  %2$s%3$s</string>

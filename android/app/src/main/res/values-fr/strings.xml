@@ -1,12 +1,12 @@
 <resources>
     <string name="app_name">DDA Live Transit</string>
-    <string name="tab_live_map">Carte live</string>
+    <string name="tab_live_map">Carte</string>
     <string name="tab_lines">Lignes</string>
     <string name="tab_stops">Arrêts</string>
     <string name="tab_favorites">Favos</string>
     <string name="tab_taxi">Taxis</string>
     <string name="tab_history">Hist.</string>
-    <string name="tab_settings">Settings</string>
+    <string name="tab_settings">Réglages</string>
     <string name="search_hint">Rechercher arrêt, ligne ou destination</string>
     <string name="refresh">Actualiser</string>
     <string name="no_vehicles">Aucun véhicule trouvé</string>
@@ -80,12 +80,12 @@
     <string name="feed_status_err">%1$s : ✗</string>
     <string name="no_bus_active">Aucun bus actif sur la ligne %1$s. Prochain : %2$s depuis %3$s%4$s</string>
     <string name="no_bus_no_schedule">Aucun bus actif trouvé pour la ligne %1$s. Aucun trajet planifié dans les données statiques.</string>
-    <string name="next_trip_title">🚌 Prochain trajet</string>
+    <string name="next_trip_title">Prochain trajet</string>
     <string name="departs_at">Départ : %1$s</string>
     <string name="from_stop">Depuis : %1$s</string>
     <string name="direction_to">Direction : %1$s</string>
     <string name="line_label">Ligne : %1$s</string>
-    <string name="stop_timetable_title">🚏 %1$s</string>
+    <string name="stop_timetable_title">%1$s</string>
     <string name="no_upcoming_departures">Aucun départ à venir trouvé dans les données statiques.</string>
     <string name="upcoming_departures">Départs à venir</string>
     <string name="departure_row">%1$s  %2$s%3$s</string>
@@ -111,7 +111,7 @@
     <string name="check_updates">Vérifier les mises à jour</string>
     <string name="dda_app_store">DDA App Store</string>
     <string name="sound">Son</string>
-    <string name="boarding_beep">🔔 Bip de montée</string>
+    <string name="boarding_beep">Bip de montée</string>
     <string name="profile_title">Mon profil</string>
     <string name="profile_local_note">Local sur cet appareil. Rien n’est envoyé. Pas une identification officielle.</string>
     <string name="profile_name">Nom</string>
@@ -148,7 +148,7 @@
     <string name="clear">Effacer</string>
     <string name="search_line_dest">Chercher ligne, destination ou ID</string>
     <string name="no_live_bus_line">Aucun bus actif sur cette ligne. Prochain trajet ci-dessous.</string>
-    <string name="follow_live_line">🚌 Suivre le bus en direct ligne %1$s</string>
+    <string name="follow_live_line">Suivre le bus en direct ligne %1$s</string>
     <string name="sync_needed_text">Au premier usage, synchronisez les données GTFS dans Paramètres, sinon pas d’arrêts/trajets.</string>
     <string name="go_to_settings">Vers Paramètres</string>
     <string name="nav">Nav</string>
@@ -197,7 +197,7 @@
     <string name="explanation">Explication</string>
     <string name="taxi_verify_note">Nous vérifions KvK/TVA avant d’ajouter un taxi. Les demandes de retrait sont traitées après contrôle.</string>
     <string name="no_number_known">Numéro inconnu</string>
-    <string name="call_number">📞 Appeler %1$s</string>
+    <string name="call_number">Appeler %1$s</string>
     <string name="tap_to_rotate">Touchez pour pivoter</string>
     <string name="tap_to_enlarge_rotate">Touchez une carte pour agrandir et pivoter</string>
     <string name="map">Carte</string>
@@ -205,8 +205,8 @@
     <string name="night">Nuit</string>
     <string name="terrain">Terrain</string>
     <string name="routes">Trajets</string>
-    <string name="follow_live_bus">🚌 Suivre bus en direct</string>
-    <string name="first_next">🚏 Prochain</string>
+    <string name="follow_live_bus">Suivre bus en direct</string>
+    <string name="first_next">Prochain</string>
     <string name="tap_bus_follow">Touchez l’image du bus pour suivre en direct</string>
     <string name="searching">Recherche...</string>
     <string name="no_departure_times">Pas d’horaires</string>

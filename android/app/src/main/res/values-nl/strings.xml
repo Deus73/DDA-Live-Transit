@@ -1,12 +1,12 @@
 <resources>
     <string name="app_name">DDA Live Transit</string>
-    <string name="tab_live_map">Live kaart</string>
+    <string name="tab_live_map">Kaart</string>
     <string name="tab_lines">Lijnen</string>
     <string name="tab_stops">Haltes</string>
     <string name="tab_favorites">Favo’s</string>
     <string name="tab_taxi">Taxi’s</string>
     <string name="tab_history">Hist.</string>
-    <string name="tab_settings">Settings</string>
+    <string name="tab_settings">Inst.</string>
     <string name="search_hint">Zoek halte, lijn of bestemming</string>
     <string name="refresh">Vernieuwen</string>
     <string name="no_vehicles">Geen voertuigen gevonden</string>
@@ -80,12 +80,12 @@
     <string name="feed_status_err">%1$s: ✗</string>
     <string name="no_bus_active">Geen bus actief op lijn %1$s. Eerstvolgende: %2$s vanaf %3$s%4$s</string>
     <string name="no_bus_no_schedule">Geen actieve bussen gevonden voor lijn %1$s. Geen geplande rit gevonden in statische data.</string>
-    <string name="next_trip_title">🚌 Eerstvolgende rit</string>
+    <string name="next_trip_title">Eerstvolgende rit</string>
     <string name="departs_at">Vertrekt: %1$s</string>
     <string name="from_stop">Vanaf: %1$s</string>
     <string name="direction_to">Richting: %1$s</string>
     <string name="line_label">Lijn: %1$s</string>
-    <string name="stop_timetable_title">🚏 %1$s</string>
+    <string name="stop_timetable_title">%1$s</string>
     <string name="no_upcoming_departures">Geen komende vertrekken gevonden in statische data.</string>
     <string name="upcoming_departures">Komende vertrekken</string>
     <string name="departure_row">%1$s  %2$s%3$s</string>
@@ -111,7 +111,7 @@
     <string name="check_updates">Controleer updates</string>
     <string name="dda_app_store">DDA App Store</string>
     <string name="sound">Geluid</string>
-    <string name="boarding_beep">🔔 Instap-piepje</string>
+    <string name="boarding_beep">Instap-piepje</string>
     <string name="profile_title">Mijn profiel</string>
     <string name="profile_local_note">Lokaal op dit toestel. Niets wordt geüpload. Geen officiële identificatie.</string>
     <string name="profile_name">Naam</string>
@@ -162,7 +162,7 @@
     <string name="clear">Wis</string>
     <string name="search_line_dest">Zoek lijn, bestemming of ID</string>
     <string name="no_live_bus_line">Geen bus nu actief op deze lijn. Volgende rit zie je onderaan.</string>
-    <string name="follow_live_line">🚌 Volg live bus op lijn %1$s</string>
+    <string name="follow_live_line">Volg live bus op lijn %1$s</string>
     <string name="sync_needed_text">Bij eerste gebruik moet je de GTFS-data synchroniseren in Instellingen, anders zie je geen haltes/routes.</string>
     <string name="go_to_settings">Naar Instellingen</string>
     <string name="nav">Nav</string>
@@ -198,7 +198,7 @@
     <string name="explanation">Toelichting</string>
     <string name="taxi_verify_note">We controleren KvK/BTW voordat een taxi wordt toegevoegd. Verwijderverzoeken worden na controle verwerkt.</string>
     <string name="no_number_known">Geen nummer bekend</string>
-    <string name="call_number">📞 Bel %1$s</string>
+    <string name="call_number">Bel %1$s</string>
     <string name="tap_to_rotate">Tik om te draaien</string>
     <string name="tap_to_enlarge_rotate">Tik op een kaart om te vergroten en te draaien</string>
     <string name="map">Kaart</string>
@@ -206,8 +206,8 @@
     <string name="night">Nacht</string>
     <string name="terrain">Terrein</string>
     <string name="routes">Routes</string>
-    <string name="follow_live_bus">🚌 Volg live bus</string>
-    <string name="first_next">🚏 Eerstvolgende</string>
+    <string name="follow_live_bus">Volg live bus</string>
+    <string name="first_next">Eerstvolgende</string>
     <string name="tap_bus_follow">Tik busafbeelding om live te volgen</string>
     <string name="searching">Zoeken...</string>
     <string name="no_departure_times">Geen vertrektijden</string>

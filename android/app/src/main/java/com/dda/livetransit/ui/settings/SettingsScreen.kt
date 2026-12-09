@@ -6,10 +6,16 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.BrightnessAuto
+import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -22,6 +28,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
@@ -31,6 +38,7 @@ import androidx.core.content.ContextCompat
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
 import com.dda.livetransit.R
+import com.dda.livetransit.ui.components.SelectedLabel
 import com.dda.livetransit.ui.favorites.FavoritesScreen
 import com.dda.livetransit.ui.history.HistoryScreen
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -85,28 +93,37 @@ fun SettingsScreen(
                 Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.headlineMedium)
                 Text("v${com.dda.livetransit.BuildConfig.VERSION_NAME} (${com.dda.livetransit.BuildConfig.VERSION_CODE}) • dda.network", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            val themeLabel = when (settings.themeMode) { "light" -> "☀️ Licht"; "dark" -> "🌙 Donker"; else -> "🅰️ Auto" }
+            val themeLabel = when (settings.themeMode) { "light" -> "Licht"; "dark" -> "Donker"; else -> "Auto" }
+            val themeIcon = when (settings.themeMode) { "light" -> Icons.Default.LightMode; "dark" -> Icons.Default.DarkMode; else -> Icons.Default.BrightnessAuto }
             AssistChip(
                 onClick = {
                     val next = when (settings.themeMode) { "system" -> "light"; "light" -> "dark"; else -> "system" }
                     viewModel.setThemeMode(next)
                 },
-                label = { Text(themeLabel) }
+                label = {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(themeIcon, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Text(themeLabel)
+                    }
+                }
             )
         }
 
         SectionCard("Taal & weergave") {
             val currentLang = AppCompatDelegate.getApplicationLocales().toLanguageTags().ifBlank { java.util.Locale.getDefault().language }
             val langRows = listOf(
-                listOf("nl" to "🇳🇱", "en" to "🇬🇧", "fr" to "🇫🇷", "de" to "🇩🇪", "es" to "🇪🇸"),
-                listOf("pl" to "🇵🇱", "it" to "🇮🇹", "ro" to "🇷🇴", "ru" to "🇷🇺", "ar" to "🇸🇦")
+                listOf("nl" to "NL", "en" to "EN", "fr" to "FR", "de" to "DE", "es" to "ES"),
+                listOf("pl" to "PL", "it" to "IT", "ro" to "RO", "ru" to "RU", "ar" to "AR")
             )
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 langRows.forEach { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        row.forEach { (tag, flag) ->
+                        row.forEach { (tag, code) ->
                             val selected = currentLang.startsWith(tag)
-                            AssistChip(onClick = { AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(tag)) }, label = { Text(if (selected) "$flag ✓" else flag) })
+                            AssistChip(onClick = { AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(tag)) }, label = { SelectedLabel(selected, code) })
                         }
                     }
                 }
@@ -114,13 +131,13 @@ fun SettingsScreen(
             Text(stringResource(R.string.refresh_interval), style = MaterialTheme.typography.labelMedium)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf(5, 10, 15, 30, 60).forEach { sec ->
-                    AssistChip(onClick = { viewModel.setRefreshSeconds(sec) }, label = { Text("${sec}s${if (settings.refreshSeconds == sec) " ✓" else ""}") })
+                    AssistChip(onClick = { viewModel.setRefreshSeconds(sec) }, label = { SelectedLabel(settings.refreshSeconds == sec, "${sec}s") })
                 }
             }
             Text(stringResource(R.string.history_retention), style = MaterialTheme.typography.labelMedium)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf(1, 6, 12, 24).forEach { h ->
-                    AssistChip(onClick = { viewModel.setHistoryRetentionHours(h) }, label = { Text("${stringResource(R.string.hours_short, h)}${if (settings.historyRetentionHours == h) " ✓" else ""}") })
+                    AssistChip(onClick = { viewModel.setHistoryRetentionHours(h) }, label = { SelectedLabel(settings.historyRetentionHours == h, stringResource(R.string.hours_short, h)) })
                 }
             }
         }
@@ -201,7 +218,7 @@ fun SettingsScreen(
                         rowBeeps.forEach { beep ->
                             val idx = com.dda.livetransit.ui.BeepPlayer.beeps.indexOf(beep)
                             val selected = settings.beepSoundIndex == idx
-                            AssistChip(onClick = { viewModel.setBeepSoundIndex(idx); com.dda.livetransit.ui.BeepPlayer.play(context, idx, settings.beepVolume) }, label = { Text(if (selected) "✓ ${beep.name}" else beep.name) })
+                            AssistChip(onClick = { viewModel.setBeepSoundIndex(idx); com.dda.livetransit.ui.BeepPlayer.play(context, idx, settings.beepVolume) }, label = { SelectedLabel(selected, beep.name) })
                         }
                     }
                 }

@@ -8,12 +8,16 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Place
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -24,9 +28,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.dda.livetransit.R
+import com.dda.livetransit.ui.components.SelectedLabel
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -108,7 +114,7 @@ fun TaxiScreen(modifier: Modifier = Modifier, vm: TaxiViewModel = hiltViewModel(
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         row.forEach { m ->
                             val selected = state.selectedMunicipality == m
-                            AssistChip(onClick = { vm.selectMunicipality(m) }, label = { Text(if (selected) "$m ✓" else m) })
+                            AssistChip(onClick = { vm.selectMunicipality(m) }, label = { SelectedLabel(selected, m) })
                         }
                     }
                 }
@@ -118,12 +124,23 @@ fun TaxiScreen(modifier: Modifier = Modifier, vm: TaxiViewModel = hiltViewModel(
         val grouped = filteredTaxis.groupBy { it.municipality }
         grouped.forEach { (mun, taxis) ->
             item {
-                Text(
-                    "📍 $mun",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.primary,
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.padding(top = 6.dp, bottom = 2.dp)
-                )
+                ) {
+                    Icon(
+                        Icons.Default.Place,
+                        contentDescription = null,
+                        modifier = Modifier.size(15.dp),
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        mun,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
             }
             items(taxis, key = { it.name + it.phone + it.place + it.municipality }) { taxi ->
                 Card(Modifier.fillMaxWidth()) {
@@ -152,8 +169,8 @@ fun TaxiScreen(modifier: Modifier = Modifier, vm: TaxiViewModel = hiltViewModel(
                     Text(stringResource(R.string.taxi_apply_remove), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
                     Text(stringResource(R.string.taxi_apply_text), style = MaterialTheme.typography.bodySmall)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        AssistChip(onClick = { contactType = "aanmelden" }, label = { Text(if (contactType == "aanmelden") "✓ Aanmelden" else "Aanmelden") })
-                        AssistChip(onClick = { contactType = "verwijderen" }, label = { Text(if (contactType == "verwijderen") "✓ Verwijderen" else "Verwijderen") })
+                        AssistChip(onClick = { contactType = "aanmelden" }, label = { SelectedLabel(contactType == "aanmelden", "Aanmelden") })
+                        AssistChip(onClick = { contactType = "verwijderen" }, label = { SelectedLabel(contactType == "verwijderen", "Verwijderen") })
                     }
                     OutlinedTextField(contactName, { contactName = it }, label = { Text(stringResource(R.string.name)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(contactCompany, { contactCompany = it }, label = { Text(stringResource(R.string.company_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth())

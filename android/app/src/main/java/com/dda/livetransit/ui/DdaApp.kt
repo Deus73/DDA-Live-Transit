@@ -27,6 +27,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
 import com.dda.livetransit.BuildConfig
 import com.dda.livetransit.R
 import kotlinx.coroutines.Dispatchers
@@ -96,7 +98,7 @@ fun DdaApp() {
                         selected = selectedTab == index,
                         onClick = { selectedTab = index },
                         icon = { Icon(icons[index], contentDescription = label) },
-                        label = { Text(label, maxLines = 1, style = MaterialTheme.typography.labelSmall, softWrap = false) }
+                        label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis, softWrap = false, style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp)) }
                     )
                 }
             }

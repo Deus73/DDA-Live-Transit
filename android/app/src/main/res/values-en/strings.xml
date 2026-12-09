@@ -80,12 +80,12 @@
     <string name="feed_status_err">%1$s: ✗</string>
     <string name="no_bus_active">No active bus on line %1$s. Next: %2$s from %3$s%4$s</string>
     <string name="no_bus_no_schedule">No active buses found for line %1$s. No scheduled trip found in static data.</string>
-    <string name="next_trip_title">🚌 Next trip</string>
+    <string name="next_trip_title">Next trip</string>
     <string name="departs_at">Departs: %1$s</string>
     <string name="from_stop">From: %1$s</string>
     <string name="direction_to">Direction: %1$s</string>
     <string name="line_label">Line: %1$s</string>
-    <string name="stop_timetable_title">🚏 %1$s</string>
+    <string name="stop_timetable_title">%1$s</string>
     <string name="no_upcoming_departures">No upcoming departures found in static data.</string>
     <string name="upcoming_departures">Upcoming departures</string>
     <string name="departure_row">%1$s  %2$s%3$s</string>
@@ -111,7 +111,7 @@
     <string name="check_updates">Check updates</string>
     <string name="dda_app_store">DDA App Store</string>
     <string name="sound">Sound</string>
-    <string name="boarding_beep">🔔 Boarding beep</string>
+    <string name="boarding_beep">Boarding beep</string>
     <string name="profile_title">My profile</string>
     <string name="profile_local_note">Local on this device. Nothing uploaded. Not official identification.</string>
     <string name="profile_name">Name</string>
@@ -148,7 +148,7 @@
     <string name="clear">Clear</string>
     <string name="search_line_dest">Search line, destination or ID</string>
     <string name="no_live_bus_line">No bus active on this line now. Next trip shown below.</string>
-    <string name="follow_live_line">🚌 Follow live bus on line %1$s</string>
+    <string name="follow_live_line">Follow live bus on line %1$s</string>
     <string name="sync_needed_text">On first use, sync GTFS data in Settings, otherwise you will not see stops/routes.</string>
     <string name="go_to_settings">Go to Settings</string>
     <string name="nav">Nav</string>
@@ -197,7 +197,7 @@
     <string name="explanation">Notes</string>
     <string name="taxi_verify_note">We verify KvK/VAT before adding a taxi. Removal requests are processed after review.</string>
     <string name="no_number_known">No number known</string>
-    <string name="call_number">📞 Call %1$s</string>
+    <string name="call_number">Call %1$s</string>
     <string name="tap_to_rotate">Tap to rotate</string>
     <string name="tap_to_enlarge_rotate">Tap a card to enlarge and rotate</string>
     <string name="map">Map</string>
@@ -205,8 +205,8 @@
     <string name="night">Night</string>
     <string name="terrain">Terrain</string>
     <string name="routes">Routes</string>
-    <string name="follow_live_bus">🚌 Follow live bus</string>
-    <string name="first_next">🚏 Next up</string>
+    <string name="follow_live_bus">Follow live bus</string>
+    <string name="first_next">Next up</string>
     <string name="tap_bus_follow">Tap bus image to follow live</string>
     <string name="searching">Searching...</string>
     <string name="no_departure_times">No departure times</string>

@@ -25,7 +25,7 @@
     <string name="clear">Очистить</string>
     <string name="no_stops_sync">Остановки не найдены. Синхронизируйте GTFS в Настройках.</string>
     <string name="no_bus_active_line">Сейчас на этой линии нет автобуса. Следующий рейс ниже.</string>
-    <string name="follow_live_line">🚌 Следить за автобусом линии %1$s</string>
+    <string name="follow_live_line">Следить за автобусом линии %1$s</string>
     <string name="nav">Маршрут</string>
     <string name="my_area">Мой район</string>
     <string name="whole_area">Весь район</string>
@@ -55,7 +55,7 @@
     <string name="check_updates">Проверить обновления</string>
     <string name="dda_app_store">DDA App Store</string>
     <string name="sound">Звук</string>
-    <string name="boarding_beep">🔔 Сигнал посадки</string>
+    <string name="boarding_beep">Сигнал посадки</string>
     <string name="profile_title">Мой профиль</string>
     <string name="save_profile">Сохранить профиль</string>
     <string name="contact_info">Контактная информация</string>
@@ -92,7 +92,7 @@
     <string name="explanation">Пояснение</string>
     <string name="taxi_verify_note">Мы проверяем KvK/НДС перед добавлением такси. Запросы на удаление обрабатываются после проверки.</string>
     <string name="no_number_known">Номер неизвестен</string>
-    <string name="call_number">📞 Позвонить %1$s</string>
+    <string name="call_number">Позвонить %1$s</string>
     <string name="tap_to_rotate">Нажмите для поворота</string>
     <string name="tap_to_enlarge_rotate">Нажмите на карту, чтобы увеличить и повернуть</string>
     <string name="all">Все</string>
@@ -102,8 +102,8 @@
     <string name="terrain">Рельеф</string>
     <string name="routes">Маршруты</string>
     <string name="departures">%1$d отправлений</string>
-    <string name="follow_live_bus">🚌 Следить за автобусом</string>
-    <string name="first_next">🚏 Ближайший</string>
+    <string name="follow_live_bus">Следить за автобусом</string>
+    <string name="first_next">Ближайший</string>
     <string name="tap_bus_follow">Нажмите на автобус для отслеживания</string>
     <string name="searching">Поиск...</string>
     <string name="no_departure_times">Нет времени отправления</string>
@@ -180,12 +180,12 @@
     <string name="feed_status_err">%1$s: ✗</string>
     <string name="no_bus_active">Нет активного автобуса на линии %1$s. Следующий: %2$s от %3$s%4$s</string>
     <string name="no_bus_no_schedule">Активных автобусов на линии %1$s не найдено. В статических данных нет расписания.</string>
-    <string name="next_trip_title">🚌 Следующий рейс</string>
+    <string name="next_trip_title">Следующий рейс</string>
     <string name="departs_at">Отправление: %1$s</string>
     <string name="from_stop">От: %1$s</string>
     <string name="direction_to">Направление: %1$s</string>
     <string name="line_label">Линия: %1$s</string>
-    <string name="stop_timetable_title">🚏 %1$s</string>
+    <string name="stop_timetable_title">%1$s</string>
     <string name="no_upcoming_departures">В статических данных нет ближайших отправлений.</string>
     <string name="upcoming_departures">Ближайшие отправления</string>
     <string name="departure_row">%1$s  %2$s%3$s</string>

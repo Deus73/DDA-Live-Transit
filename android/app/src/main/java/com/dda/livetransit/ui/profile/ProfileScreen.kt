@@ -60,6 +60,9 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.FileProvider
 import com.dda.livetransit.R
+import com.dda.livetransit.ui.theme.DdaDarkAlt
+import com.dda.livetransit.ui.theme.DdaDarkDeep
+import com.dda.livetransit.ui.theme.DdaMutedText
 import java.io.File
 
 private enum class DocSlot { FACE, ID_FRONT, ID_BACK }
@@ -136,7 +139,7 @@ fun ProfileScreen(modifier: Modifier = Modifier) {
             val cfg = LocalConfiguration.current
             val sw = cfg.screenWidthDp.dp
             val sh = cfg.screenHeightDp.dp
-            Box(Modifier.fillMaxSize().background(Color(0xFF0B1117)), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxSize().background(DdaDarkDeep), contentAlignment = Alignment.Center) {
                 Box(
                     Modifier
                         .size(width = sh, height = sw)
@@ -155,10 +158,10 @@ fun ProfileScreen(modifier: Modifier = Modifier) {
                         Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                             Box(Modifier.graphicsLayer { rotationY = if (rotation <= 90f) rotation else rotation - 180f; cameraDistance = 12f * density }) {
                                 if (bmp != null) Image(bmp, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
-                                else Text(stringResource(R.string.profile_no_photo), color = Color(0xFF9FB3C8))
+                                else Text(stringResource(R.string.profile_no_photo), color = DdaMutedText)
                             }
                         }
-                        Text(stringResource(R.string.tap_to_rotate), color = Color(0xFF9FB3C8), style = MaterialTheme.typography.labelSmall)
+                        Text(stringResource(R.string.tap_to_rotate), color = DdaMutedText, style = MaterialTheme.typography.labelSmall)
                     }
                 }
             }
@@ -254,11 +257,11 @@ private fun IdCard(title: String, slot: DocSlot, dir: File, refresh: Int, onClic
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)), modifier = Modifier.fillMaxWidth().clickable { onClick() }) {
         Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-            Box(Modifier.fillMaxWidth().height(140.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF10263A)), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxWidth().height(140.dp).clip(RoundedCornerShape(10.dp)).background(DdaDarkAlt), contentAlignment = Alignment.Center) {
                 if (bmp != null) Image(bmp, title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                 else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.Default.CreditCard, null, tint = Color(0xFF9FB3C8))
-                    Text(stringResource(R.string.profile_no_photo), style = MaterialTheme.typography.bodySmall, color = Color(0xFF9FB3C8))
+                    Icon(Icons.Default.CreditCard, null, tint = DdaMutedText)
+                    Text(stringResource(R.string.profile_no_photo), style = MaterialTheme.typography.bodySmall, color = DdaMutedText)
                 }
             }
         }

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="tab_live_map">خريطة مباشرة</string>
+    <string name="tab_live_map">خريطة</string>
     <string name="tab_stops">محطات</string>
     <string name="tab_lines">خطوط</string>
     <string name="tab_taxi">تكسي</string>
@@ -25,7 +25,7 @@
     <string name="clear">مسح</string>
     <string name="no_stops_sync">لم يتم العثور على محطات. زامن بيانات GTFS في الإعدادات.</string>
     <string name="no_bus_active_line">لا توجد حافلة نشطة على هذا الخط الآن. الرحلة التالية أدناه.</string>
-    <string name="follow_live_line">🚌 تتبع الحافلة مباشرة على الخط %1$s</string>
+    <string name="follow_live_line">تتبع الحافلة مباشرة على الخط %1$s</string>
     <string name="nav">تنقل</string>
     <string name="my_area">منطقتي</string>
     <string name="whole_area">كل المنطقة</string>
@@ -55,7 +55,7 @@
     <string name="check_updates">التحقق من التحديثات</string>
     <string name="dda_app_store">DDA App Store</string>
     <string name="sound">الصوت</string>
-    <string name="boarding_beep">🔔 صوت الصعود</string>
+    <string name="boarding_beep">صوت الصعود</string>
     <string name="profile_title">ملفي الشخصي</string>
     <string name="save_profile">حفظ الملف</string>
     <string name="contact_info">معلومات الاتصال</string>
@@ -92,7 +92,7 @@
     <string name="explanation">توضيح</string>
     <string name="taxi_verify_note">نتحقق من KvK/الضريبة قبل إضافة التاكسي. تتم معالجة طلبات الإزالة بعد المراجعة.</string>
     <string name="no_number_known">لا يوجد رقم معروف</string>
-    <string name="call_number">📞 اتصل %1$s</string>
+    <string name="call_number">اتصل %1$s</string>
     <string name="tap_to_rotate">اضغط للتدوير</string>
     <string name="tap_to_enlarge_rotate">اضغط على البطاقة للتكبير والتدوير</string>
     <string name="all">الكل</string>
@@ -102,8 +102,8 @@
     <string name="terrain">تضاريس</string>
     <string name="routes">مسارات</string>
     <string name="departures">%1$d مغادرة</string>
-    <string name="follow_live_bus">🚌 تتبع الحافلة مباشرة</string>
-    <string name="first_next">🚏 التالي</string>
+    <string name="follow_live_bus">تتبع الحافلة مباشرة</string>
+    <string name="first_next">التالي</string>
     <string name="tap_bus_follow">اضغط على صورة الحافلة للتتبع المباشر</string>
     <string name="searching">جارٍ البحث...</string>
     <string name="no_departure_times">لا توجد أوقات مغادرة</string>
@@ -180,12 +180,12 @@
     <string name="feed_status_err">%1$s: ✗</string>
     <string name="no_bus_active">لا توجد حافلة نشطة على الخط %1$s. التالي: %2$s من %3$s%4$s</string>
     <string name="no_bus_no_schedule">لم يتم العثور على حافلات نشطة للخط %1$s. لا توجد رحلة مجدولة في البيانات الثابتة.</string>
-    <string name="next_trip_title">🚌 الرحلة التالية</string>
+    <string name="next_trip_title">الرحلة التالية</string>
     <string name="departs_at">المغادرة: %1$s</string>
     <string name="from_stop">من: %1$s</string>
     <string name="direction_to">الاتجاه: %1$s</string>
     <string name="line_label">الخط: %1$s</string>
-    <string name="stop_timetable_title">🚏 %1$s</string>
+    <string name="stop_timetable_title">%1$s</string>
     <string name="no_upcoming_departures">لم يتم العثور على مغادرات قادمة في البيانات الثابتة.</string>
     <string name="upcoming_departures">المغادرات القادمة</string>
     <string name="departure_row">%1$s  %2$s%3$s</string>

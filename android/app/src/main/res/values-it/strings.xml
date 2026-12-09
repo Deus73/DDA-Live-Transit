@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="tab_live_map">Mappa live</string>
+    <string name="tab_live_map">Mappa</string>
     <string name="tab_stops">Fermate</string>
     <string name="tab_lines">Linee</string>
     <string name="tab_taxi">Taxi</string>
@@ -25,7 +25,7 @@
     <string name="clear">Cancella</string>
     <string name="no_stops_sync">Nessuna fermata trovata. Sincronizza GTFS in Impostazioni.</string>
     <string name="no_bus_active_line">Nessun bus attivo su questa linea ora. Prossima corsa sotto.</string>
-    <string name="follow_live_line">🚌 Segui bus live linea %1$s</string>
+    <string name="follow_live_line">Segui bus live linea %1$s</string>
     <string name="nav">Nav</string>
     <string name="my_area">La mia zona</string>
     <string name="whole_area">Tutta la zona</string>
@@ -55,7 +55,7 @@
     <string name="check_updates">Controlla aggiornamenti</string>
     <string name="dda_app_store">DDA App Store</string>
     <string name="sound">Suono</string>
-    <string name="boarding_beep">🔔 Beep salita</string>
+    <string name="boarding_beep">Beep salita</string>
     <string name="profile_title">Il mio profilo</string>
     <string name="save_profile">Salva profilo</string>
     <string name="contact_info">Info contatto</string>
@@ -92,7 +92,7 @@
     <string name="explanation">Note</string>
     <string name="taxi_verify_note">Verifichiamo KvK/IVA prima di aggiungere un taxi. Le richieste di rimozione vengono elaborate dopo controllo.</string>
     <string name="no_number_known">Numero sconosciuto</string>
-    <string name="call_number">📞 Chiama %1$s</string>
+    <string name="call_number">Chiama %1$s</string>
     <string name="tap_to_rotate">Tocca per ruotare</string>
     <string name="tap_to_enlarge_rotate">Tocca una carta per ingrandire e ruotare</string>
     <string name="all">Tutti</string>
@@ -102,8 +102,8 @@
     <string name="terrain">Terreno</string>
     <string name="routes">Percorsi</string>
     <string name="departures">%1$d partenze</string>
-    <string name="follow_live_bus">🚌 Segui bus live</string>
-    <string name="first_next">🚏 Prossimo</string>
+    <string name="follow_live_bus">Segui bus live</string>
+    <string name="first_next">Prossimo</string>
     <string name="tap_bus_follow">Tocca l’immagine del bus per seguire live</string>
     <string name="searching">Ricerca...</string>
     <string name="no_departure_times">Nessun orario</string>
@@ -180,12 +180,12 @@
     <string name="feed_status_err">%1$s: ✗</string>
     <string name="no_bus_active">Nessun bus attivo sulla linea %1$s. Prossimo: %2$s da %3$s%4$s</string>
     <string name="no_bus_no_schedule">Nessun bus attivo trovato per la linea %1$s. Nessuna corsa programmata nei dati statici.</string>
-    <string name="next_trip_title">🚌 Prossima corsa</string>
+    <string name="next_trip_title">Prossima corsa</string>
     <string name="departs_at">Parte: %1$s</string>
     <string name="from_stop">Da: %1$s</string>
     <string name="direction_to">Direzione: %1$s</string>
     <string name="line_label">Linea: %1$s</string>
-    <string name="stop_timetable_title">🚏 %1$s</string>
+    <string name="stop_timetable_title">%1$s</string>
     <string name="no_upcoming_departures">Nessuna partenza in arrivo nei dati statici.</string>
     <string name="upcoming_departures">Prossime partenze</string>
     <string name="departure_row">%1$s  %2$s%3$s</string>

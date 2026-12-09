@@ -22,10 +22,18 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Directions
+import androidx.compose.material.icons.filled.DirectionsBus
+import androidx.compose.material.icons.filled.DirectionsWalk
+import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.MyLocation
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Wallet
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Button
@@ -55,6 +63,10 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.dda.livetransit.R
+import com.dda.livetransit.ui.theme.DdaError
+import com.dda.livetransit.ui.theme.DdaFlexPurple
+import com.dda.livetransit.ui.theme.DdaGreen
+import com.dda.livetransit.ui.theme.DdaLiveBadge
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -273,7 +285,7 @@ fun LiveMapScreen(
             Column(Modifier.padding(horizontal = 14.dp, vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(nowClock.format(fmtTime), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-                    androidx.compose.material3.Surface(color = androidx.compose.ui.graphics.Color(0xFF1B5E20), shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp)) {
+                    androidx.compose.material3.Surface(color = DdaLiveBadge, shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp)) {
                         Text("LIVE", modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp), style = MaterialTheme.typography.labelSmall, color = androidx.compose.ui.graphics.Color.White)
                     }
                 }
@@ -317,11 +329,35 @@ fun LiveMapScreen(
                         val proximity = when {
                             !state.locationEnabled -> "Locatie uit"
                             dist == null -> "Afstand…"
-                            dist <= 120.0 -> "📍 ${dist.toInt()}m"
-                            dist <= 500.0 -> "📍 dichtbij ${dist.toInt()}m"
-                            else -> "📍 ${"%.1f".format(dist / 1000.0)} km"
+                            dist <= 120.0 -> "${dist.toInt()} m"
+                            dist <= 500.0 -> "dichtbij ${dist.toInt()} m"
+                            else -> "%.1f km".format(dist / 1000.0)
                         }
-                        Text("${state.vehicles.size} 🚍 • $proximity", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, maxLines = 1)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.DirectionsBus,
+                                contentDescription = null,
+                                modifier = Modifier.size(14.dp),
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                "${state.vehicles.size} • $proximity",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                maxLines = 1
+                            )
+                            if (state.locationEnabled && dist != null) {
+                                Icon(
+                                    Icons.Default.Place,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(14.dp),
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
                         if (state.vehicles.isNotEmpty()) {
                             androidx.compose.material3.Button(onClick = { viewModel.followBusForRoute(state.lineFilter) }, modifier = Modifier.fillMaxWidth()) {
                                 Text(stringResource(R.string.follow_live_line, state.lineFilter ?: ""))
@@ -352,8 +388,8 @@ fun LiveMapScreen(
                     val loc = if (fine || coarse) listOf(android.location.LocationManager.GPS_PROVIDER, android.location.LocationManager.NETWORK_PROVIDER, android.location.LocationManager.FUSED_PROVIDER).firstNotNullOfOrNull { p -> runCatching { lm.getLastKnownLocation(p) }.getOrNull() } else null
                     if (loc != null) viewModel.openNearbyStops(loc.latitude, loc.longitude)
                 },
-                modifier = Modifier.border(3.dp, androidx.compose.ui.graphics.Color(0xFF00E676).copy(alpha = nearbyBorderAlpha), CircleShape)
-            ) { Text("🚏", style = MaterialTheme.typography.titleMedium) }
+                modifier = Modifier.border(3.dp, DdaGreen.copy(alpha = nearbyBorderAlpha), CircleShape)
+            ) { Icon(Icons.Default.DirectionsBus, contentDescription = stringResource(R.string.nearby_stops), modifier = Modifier.size(22.dp)) }
         }
 
         SmallFloatingActionButton(onClick = {
@@ -367,12 +403,12 @@ fun LiveMapScreen(
             val intent = intents.firstOrNull { it != null }
             if (intent != null) runCatching { context.startActivity(intent) }
             else runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://wallet.google/"))) }
-        }, modifier = Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = 12.dp)) { Text("💳", style = MaterialTheme.typography.titleMedium) }
+        }, modifier = Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = 12.dp)) { Icon(Icons.Default.Wallet, contentDescription = stringResource(R.string.open_wallet), modifier = Modifier.size(22.dp)) }
 
         SmallFloatingActionButton(
             onClick = { com.dda.livetransit.ui.BeepPlayer.play(context, state.beepSoundIndex, state.beepVolume) },
             modifier = Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 132.dp)
-        ) { Text("🔔") }
+        ) { Icon(Icons.Default.Notifications, contentDescription = stringResource(R.string.boarding_beep), modifier = Modifier.size(22.dp)) }
 
         val ndSel = selectedNextDeparture
         val stopSel = state.selectedStop
@@ -458,8 +494,8 @@ fun LiveMapScreen(
                                 stringResource(R.string.departure_row, d.departureTime, line, head) + rt + last + tagTxt,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = when {
-                                    d.isLastOfDay -> androidx.compose.ui.graphics.Color(0xFFD32F2F)
-                                    tag != null -> androidx.compose.ui.graphics.Color(0xFF6A1B9A)
+                                    d.isLastOfDay -> DdaError
+                                    tag != null -> DdaFlexPurple
                                     d.realtime -> MaterialTheme.colorScheme.primary
                                     else -> MaterialTheme.colorScheme.onSurface
                                 },
@@ -474,7 +510,7 @@ fun LiveMapScreen(
                         }
                         val flexTag = state.stopDepartures.firstNotNullOfOrNull { flexServiceTag(it.routeShortName, it.routeLongName, it.headsign) }
                         if (flexTag != null) {
-                            Text(flexContactInfo(flexTag), style = MaterialTheme.typography.labelSmall, color = androidx.compose.ui.graphics.Color(0xFF6A1B9A))
+                            Text(flexContactInfo(flexTag), style = MaterialTheme.typography.labelSmall, color = DdaFlexPurple)
                         }
                     }
                 }
@@ -486,7 +522,19 @@ fun LiveMapScreen(
             ) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("🚏 ${stringResource(R.string.nearby_stops)}", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.DirectionsBus,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                            Text(stringResource(R.string.nearby_stops), style = MaterialTheme.typography.titleSmall)
+                        }
                         AssistChip(onClick = { viewModel.closeNearbyPanel() }, label = { Text(stringResource(R.string.close)) })
                     }
                     if (state.nearbyLoading) {
@@ -495,17 +543,33 @@ fun LiveMapScreen(
                         Text(stringResource(R.string.no_stops_sync), style = MaterialTheme.typography.bodySmall)
                     } else {
                         state.nearbyStops.take(4).forEachIndexed { idx, ns ->
-                            val walk = "🚶 ${ns.walkMinutes} min (${ns.distanceMeters.toInt()} m)"
+                            val walk = "${ns.walkMinutes} min (${ns.distanceMeters.toInt()} m)"
                             Card(
                                 colors = CardDefaults.cardColors(containerColor = if (idx == 0) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)),
                                 modifier = Modifier.fillMaxWidth().clickable { viewModel.selectStop(ns.stop) }
                             ) {
                                 Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        Text(if (idx == 0) "📍" else "🚩", style = MaterialTheme.typography.titleSmall)
+                                        Icon(
+                                            if (idx == 0) Icons.Default.Place else Icons.Default.Flag,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp),
+                                            tint = if (idx == 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary
+                                        )
                                         Column(Modifier.weight(1f)) {
                                             Text(ns.stop.name, style = MaterialTheme.typography.bodyMedium)
-                                            Text(walk, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                            ) {
+                                                Icon(
+                                                    Icons.Default.DirectionsWalk,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(13.dp),
+                                                    tint = MaterialTheme.colorScheme.primary
+                                                )
+                                                Text(walk, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                                            }
                                         }
                                         if (idx == 0) {
                                             AssistChip(onClick = {
@@ -537,8 +601,8 @@ fun LiveMapScreen(
                                                 label,
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = when {
-                                                    d.isLastOfDay -> androidx.compose.ui.graphics.Color(0xFFD32F2F)
-                                                    tag != null -> androidx.compose.ui.graphics.Color(0xFF6A1B9A)
+                                                    d.isLastOfDay -> DdaError
+                                                    tag != null -> DdaFlexPurple
                                                     d.realtime -> MaterialTheme.colorScheme.primary
                                                     else -> MaterialTheme.colorScheme.onSurface
                                                 }
@@ -546,7 +610,7 @@ fun LiveMapScreen(
                                         }
                                         val flexTag = ns.departures.firstNotNullOfOrNull { flexServiceTag(it.routeShortName, it.routeLongName, it.headsign) }
                                         if (flexTag != null) {
-                                            Text(flexContactInfo(flexTag), style = MaterialTheme.typography.labelSmall, color = androidx.compose.ui.graphics.Color(0xFF6A1B9A))
+                                            Text(flexContactInfo(flexTag), style = MaterialTheme.typography.labelSmall, color = DdaFlexPurple)
                                         }
                                     }
                                 }
@@ -560,7 +624,7 @@ fun LiveMapScreen(
         SmallFloatingActionButton(
             onClick = { planOpen = !planOpen },
             modifier = Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = 72.dp)
-        ) { Text("🧭") }
+        ) { Icon(Icons.Default.Directions, contentDescription = stringResource(R.string.plan_trip), modifier = Modifier.size(22.dp)) }
 
         if (planOpen) {
             TripPlannerBar(
@@ -943,7 +1007,6 @@ private fun TransitMap(
                 addStringProperty("stopId", ns.stop.stopId)
                 addStringProperty("name", ns.stop.name)
                 addStringProperty("walk", "${ns.walkMinutes} min")
-                addStringProperty("marker", if (idx == 0) "🚏" else "🚩")
                 addBooleanProperty("nearest", idx == 0)
             }
         } else emptyList()
@@ -1372,7 +1435,7 @@ private fun applyStyle(map: MapLibreMap, context: android.content.Context, mapMo
             PropertyFactory.circleStrokeWidth(2f)
         ))
         style.addLayer(SymbolLayer("next-departures-symbol-layer", "next-departures-source").withProperties(
-            PropertyFactory.textField(Expression.concat(Expression.literal("🚌 "), Expression.get("time"))),
+            PropertyFactory.textField(Expression.get("time")),
             PropertyFactory.textSize(11f),
             PropertyFactory.textColor("#FFFFFF"),
             PropertyFactory.textHaloColor("#E65100"),
@@ -1392,7 +1455,7 @@ private fun applyStyle(map: MapLibreMap, context: android.content.Context, mapMo
             PropertyFactory.circleStrokeWidth(2f)
         ))
         style.addLayer(SymbolLayer("nearby-stops-label-layer", "nearby-stops-source").withProperties(
-            PropertyFactory.textField(Expression.concat(Expression.get("marker"), Expression.literal(" "), Expression.get("walk"))),
+            PropertyFactory.textField(Expression.get("walk")),
             PropertyFactory.textSize(11f),
             PropertyFactory.textColor("#FFFFFF"),
             PropertyFactory.textHaloColor("#263238"),
