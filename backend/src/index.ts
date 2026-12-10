@@ -171,7 +171,7 @@ function writeIconChoices(store: IconChoiceStore) {
   fs.writeFileSync(tmp, JSON.stringify(store, null, 2));
   fs.renameSync(tmp, ICON_CHOICES_FILE);
 }
-const ALLOWED_ICON_IDS = new Set(['classic', 'mint', 'night', 'sunset', 'mono']);
+const ALLOWED_ICON_IDS = new Set(['icon01','icon02','icon03','icon04','icon05','icon06','icon07','icon08','icon09','icon10','classic','mint','night','sunset','mono']);
 
 app.post('/api/v1/app/icon-choice', async (req: any, reply) => {
   const body = (req.body || {}) as { iconId?: string; deviceId?: string; appVersion?: string; platform?: string };

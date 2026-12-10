@@ -16,18 +16,20 @@ object AppIconManager {
         val id: String,
         val label: String,
         val description: String,
-        val previewBg: Long,
-        val previewAccent: Long,
         val aliasSuffix: String,
+        val previewResName: String,
     )
 
-    val options = listOf(
-        IconOption("classic", "Klassiek", "DDA teal op donkerblauw", 0xFF0B1F33, 0xFF1DE9B6, "MainActivityAliasClassic"),
-        IconOption("mint", "Mint", "Frisse mint/groen", 0xFF062A24, 0xFF1DE9B6, "MainActivityAliasMint"),
-        IconOption("night", "Nacht", "Donker met paars/blauw", 0xFF0A1020, 0xFF7C9CFF, "MainActivityAliasNight"),
-        IconOption("sunset", "Sunset", "Warm oranje", 0xFF2A1408, 0xFFFF9800, "MainActivityAliasSunset"),
-        IconOption("mono", "Mono", "Rustig zwart-wit", 0xFF111827, 0xFFFFFFFF, "MainActivityAliasMono"),
-    )
+    val options = (1..10).map { i ->
+        val n = i.toString().padStart(2, '0')
+        IconOption(
+            id = "icon$n",
+            label = "Icoon $i",
+            description = "DDA Live Transit appicoon $i",
+            aliasSuffix = "MainActivityAliasIcon$n",
+            previewResName = "ic_launcher_icon${n}_fg",
+        )
+    }
 
     fun currentIconId(context: Context): String {
         val pm = context.packageManager
@@ -36,14 +38,13 @@ object AppIconManager {
             val state = pm.getComponentEnabledSetting(ComponentName(pkg, "$pkg.${opt.aliasSuffix}"))
             if (state == PackageManager.COMPONENT_ENABLED_STATE_ENABLED) return opt.id
         }
-        // default alias is enabled by manifest; if nothing explicitly enabled, treat as classic
-        return "classic"
+        return "icon01"
     }
 
     fun applyIcon(context: Context, iconId: String) {
         val pm = context.packageManager
         val pkg = context.packageName
-        val wanted = options.firstOrNull { it.id == iconId }?.id ?: "classic"
+        val wanted = options.firstOrNull { it.id == iconId }?.id ?: "icon01"
         for (opt in options) {
             val cn = ComponentName(pkg, "$pkg.${opt.aliasSuffix}")
             val desired = if (opt.id == wanted) PackageManager.COMPONENT_ENABLED_STATE_ENABLED

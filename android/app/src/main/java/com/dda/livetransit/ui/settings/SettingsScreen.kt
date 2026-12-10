@@ -160,6 +160,9 @@ fun SettingsScreen(
             Text(stringResource(R.string.app_icon_subtitle), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             AppIconManager.options.forEach { opt ->
                 val selected = currentIcon == opt.id
+                val previewId = remember(opt.previewResName) {
+                    context.resources.getIdentifier(opt.previewResName, "drawable", context.packageName)
+                }
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -184,20 +187,14 @@ fun SettingsScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(42.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(Color(opt.previewBg))
-                            .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(10.dp)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(18.dp)
-                                .clip(CircleShape)
-                                .background(Color(opt.previewAccent))
+                    if (previewId != 0) {
+                        androidx.compose.foundation.Image(
+                            painter = androidx.compose.ui.res.painterResource(previewId),
+                            contentDescription = opt.label,
+                            modifier = Modifier.size(52.dp).clip(RoundedCornerShape(12.dp))
                         )
+                    } else {
+                        Box(modifier = Modifier.size(52.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant))
                     }
                     Column(modifier = Modifier.weight(1f)) {
                         Text(opt.label, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)

@@ -28,7 +28,7 @@ data class AppSettings(
     val beepSoundIndex: Int = 0,
     val beepVolume: Int = 100,
     val themeMode: String = "system", // system, light, dark
-    val appIconId: String = "classic",
+    val appIconId: String = "icon01",
 )
 
 @Singleton
@@ -65,7 +65,7 @@ class SettingsRepository @Inject constructor(
             beepSoundIndex = (p[beepSoundIndexKey] ?: 0).coerceIn(0, 1),
             beepVolume = (p[beepVolumeKey] ?: 80).coerceIn(0, 100),
             themeMode = p[themeModeKey]?.takeIf { it in setOf("system","light","dark") } ?: "system",
-            appIconId = p[appIconIdKey]?.takeIf { it in setOf("classic","mint","night","sunset","mono") } ?: "classic",
+            appIconId = p[appIconIdKey]?.takeIf { it in setOf("icon01","icon02","icon03","icon04","icon05","icon06","icon07","icon08","icon09","icon10") } ?: "icon01",
         )
     }
 
