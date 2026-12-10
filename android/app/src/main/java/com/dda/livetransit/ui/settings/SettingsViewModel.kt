@@ -43,6 +43,8 @@ class SettingsViewModel @Inject constructor(
     fun setBeepVolume(value: Int) { viewModelScope.launch { repo.setBeepVolume(value) } }
     fun setThemeMode(value: String) { viewModelScope.launch { repo.setThemeMode(value) } }
 
+    fun setAppIconId(value: String) { viewModelScope.launch { repo.setAppIconId(value) } }
+
     fun checkForUpdates(onUpdateUrl: (String) -> Unit = {}) {
         viewModelScope.launch {
             _updateStatus.value = "Controleren..."

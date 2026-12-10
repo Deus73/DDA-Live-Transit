@@ -28,6 +28,7 @@ data class AppSettings(
     val beepSoundIndex: Int = 0,
     val beepVolume: Int = 100,
     val themeMode: String = "system", // system, light, dark
+    val appIconId: String = "classic",
 )
 
 @Singleton
@@ -47,6 +48,7 @@ class SettingsRepository @Inject constructor(
     private val beepSoundIndexKey = intPreferencesKey("beep_sound_index")
     private val beepVolumeKey = intPreferencesKey("beep_volume")
     private val themeModeKey = stringPreferencesKey("theme_mode")
+    private val appIconIdKey = stringPreferencesKey("app_icon_id")
 
     val settings: Flow<AppSettings> = context.settingsDataStore.data.map { p ->
         AppSettings(
@@ -63,6 +65,7 @@ class SettingsRepository @Inject constructor(
             beepSoundIndex = (p[beepSoundIndexKey] ?: 0).coerceIn(0, 1),
             beepVolume = (p[beepVolumeKey] ?: 80).coerceIn(0, 100),
             themeMode = p[themeModeKey]?.takeIf { it in setOf("system","light","dark") } ?: "system",
+            appIconId = p[appIconIdKey]?.takeIf { it in setOf("classic","mint","night","sunset","mono") } ?: "classic",
         )
     }
 
@@ -79,4 +82,5 @@ class SettingsRepository @Inject constructor(
     suspend fun setBeepSoundIndex(value: Int) { context.settingsDataStore.edit { it[beepSoundIndexKey] = value.coerceIn(0, 1) } }
     suspend fun setBeepVolume(value: Int) { context.settingsDataStore.edit { it[beepVolumeKey] = value.coerceIn(0, 100) } }
     suspend fun setThemeMode(value: String) { context.settingsDataStore.edit { it[themeModeKey] = value } }
+    suspend fun setAppIconId(value: String) { context.settingsDataStore.edit { it[appIconIdKey] = value } }
 }

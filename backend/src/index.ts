@@ -153,6 +153,58 @@ async function getAlerts(source: 'ovapi'|'delijn'|'nmbs') {
   }
 }
 
+const ICON_CHOICES_FILE = process.env.ICON_CHOICES_FILE || path.join(process.cwd(), 'data', 'icon-choices.json');
+type IconChoiceStore = { counts: Record<string, number>; devices: Record<string, { iconId: string; updatedAt: string }> };
+
+function readIconChoices(): IconChoiceStore {
+  try {
+    if (fs.existsSync(ICON_CHOICES_FILE)) {
+      const j = JSON.parse(fs.readFileSync(ICON_CHOICES_FILE, 'utf8'));
+      return { counts: j.counts || {}, devices: j.devices || {} };
+    }
+  } catch {}
+  return { counts: {}, devices: {} };
+}
+function writeIconChoices(store: IconChoiceStore) {
+  fs.mkdirSync(path.dirname(ICON_CHOICES_FILE), { recursive: true });
+  const tmp = ICON_CHOICES_FILE + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify(store, null, 2));
+  fs.renameSync(tmp, ICON_CHOICES_FILE);
+}
+const ALLOWED_ICON_IDS = new Set(['classic', 'mint', 'night', 'sunset', 'mono']);
+
+app.post('/api/v1/app/icon-choice', async (req: any, reply) => {
+  const body = (req.body || {}) as { iconId?: string; deviceId?: string; appVersion?: string; platform?: string };
+  const iconId = String(body.iconId || '').trim().toLowerCase();
+  if (!ALLOWED_ICON_IDS.has(iconId)) return reply.code(400).send({ ok: false, error: 'invalid iconId' });
+  const deviceIdRaw = String(body.deviceId || '').trim();
+  const deviceId = deviceIdRaw && deviceIdRaw.length <= 128 ? deviceIdRaw : null;
+  const store = readIconChoices();
+  // Count unique devices per current choice; if a device switches, move its vote.
+  if (deviceId) {
+    const prev = store.devices[deviceId]?.iconId;
+    if (prev && store.counts[prev]) store.counts[prev] = Math.max(0, store.counts[prev] - 1);
+    store.devices[deviceId] = { iconId, updatedAt: new Date().toISOString() };
+  }
+  store.counts[iconId] = (store.counts[iconId] || 0) + 1;
+  // keep store bounded
+  const deviceKeys = Object.keys(store.devices);
+  if (deviceKeys.length > 50000) {
+    for (const k of deviceKeys.slice(0, deviceKeys.length - 50000)) delete store.devices[k];
+  }
+  writeIconChoices(store);
+  return { ok: true, iconId, counts: store.counts, total: Object.values(store.counts).reduce((a,b)=>a+b,0) };
+});
+
+app.get('/api/v1/app/icon-stats', async () => {
+  const store = readIconChoices();
+  const counts = store.counts || {};
+  const total = Object.values(counts).reduce((a,b)=>a+b,0);
+  const icons = Array.from(ALLOWED_ICON_IDS).map(id => ({ id, count: counts[id] || 0, pct: total ? Math.round(((counts[id] || 0) * 1000) / total) / 10 : 0 }));
+  icons.sort((a,b)=>b.count-a.count);
+  return { ok: true, total, icons, updatedAt: new Date().toISOString() };
+});
+
 app.get('/api/v1/health', async () => ({ status: 'ok', time: new Date().toISOString() }));
 
 app.get('/api/v1/providers', async () => ([

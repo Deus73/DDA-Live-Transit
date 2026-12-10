@@ -170,6 +170,10 @@
     <string name="settings_quick_links">Snelkoppelingen</string>
     <string name="tab_nearby">Dichtbij</string>
     <string name="settings">Instellingen</string>
+    <string name="app_icon">App-icoon</string>
+    <string name="app_icon_subtitle">Kies je favoriete icoon. Je keuze wordt anoniem bewaard zodat we kunnen zien welke het populairst is.</string>
+    <string name="app_icon_applied">App-icoon ingesteld: %1$s</string>
+    <string name="app_icon_apply_hint">Tik om te activeren (de launcher kan even sluiten).</string>
     <string name="refresh_seconds">Verversing (seconden)</string>
     <string name="history_hours">Historie (uren)</string>
     <string name="save_profile">Profiel opslaan</string>
